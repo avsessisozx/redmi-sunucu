@@ -85,7 +85,8 @@ jobs:
 
   yayin:
     name: Sürüm yayınla
-    if: startsWith(github.ref, 'refs/tags/v')
+    # main'e gönderilen her sürüm (Cargo.toml'daki sürüm) testler geçince bir kez yayınlanır.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     needs: [pc-testi, emulator-testi]
     runs-on: ubuntu-latest
     steps:
@@ -98,7 +99,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          SURUM=v$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          if gh release view "$SURUM" >/dev/null 2>&1; then
+            echo "$SURUM zaten yayınlanmış, atlanıyor."; exit 0
+          fi
           ZIP=$(ls cikti/redmi-sunucu-v*.zip)
           cp cikti/target/aarch64-linux-android/release/redmi-sunucu redmi-sunucu-arm64
-          gh release create "$GITHUB_REF_NAME" "$ZIP" redmi-sunucu-arm64 \
-            --title "Redmi Sunucu $GITHUB_REF_NAME" --notes-file NOTLAR.md
+          gh release create "$SURUM" "$ZIP" redmi-sunucu-arm64 --target "$GITHUB_SHA" \
+            --title "Redmi Sunucu $SURUM" --notes-file NOTLAR.md
