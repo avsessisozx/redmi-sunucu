@@ -1,0 +1,212 @@
+//! Ayar dosyası (ayar.toml) okuma, varsayılanlar ve ilk çalıştırmada şifre üretme.
+
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+
+pub const VARSAYILAN_AYAR_YOLU: &str = "/data/adb/redmi-sunucu/ayar.toml";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Ayar {
+    /// Web panelinin dinlediği port.
+    pub port: u16,
+    /// Panel giriş kullanıcı adı.
+    pub kullanici: String,
+    /// Panel giriş şifresi. Boşsa ilk çalıştırmada rastgele üretilip dosyaya yazılır.
+    pub sifre: String,
+    /// Dosya sunucusunun kök klasörü.
+    pub dosya_klasoru: PathBuf,
+    /// Günlük dosyası (boşsa sadece bellekte tutulur).
+    pub gunluk_dosyasi: Option<PathBuf>,
+    pub pil: PilAyar,
+    #[serde(rename = "servis")]
+    pub servisler: Vec<ServisAyar>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PilAyar {
+    /// Pil koruması açık mı.
+    pub aktif: bool,
+    /// Bu yüzdenin altına inince şarj açılır.
+    pub alt_sinir: u8,
+    /// Bu yüzdeye ulaşınca şarj kesilir.
+    pub ust_sinir: u8,
+    /// Pil bu sıcaklığı (°C) geçerse şarj kesilir.
+    pub max_sicaklik: f32,
+    /// Kontrol aralığı (saniye).
+    pub aralik_sn: u64,
+    /// Elle seçilmiş şarj kontrol dosyası. Boşsa otomatik bulunur.
+    pub kontrol_dosyasi: Option<String>,
+    /// sysfs kökü (test için değiştirilebilir).
+    pub sysfs_kok: PathBuf,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct ServisAyar {
+    pub ad: String,
+    pub komut: String,
+    pub argumanlar: Vec<String>,
+    pub calisma_klasoru: Option<PathBuf>,
+    pub aktif: bool,
+}
+
+impl Default for Ayar {
+    fn default() -> Self {
+        Ayar {
+            port: 8080,
+            kullanici: "admin".into(),
+            sifre: String::new(),
+            dosya_klasoru: PathBuf::from("/sdcard/Sunucu"),
+            gunluk_dosyasi: Some(PathBuf::from("/data/adb/redmi-sunucu/gunluk.txt")),
+            pil: PilAyar::default(),
+            servisler: Vec::new(),
+        }
+    }
+}
+
+impl Default for PilAyar {
+    fn default() -> Self {
+        PilAyar {
+            aktif: true,
+            alt_sinir: 40,
+            ust_sinir: 80,
+            max_sicaklik: 45.0,
+            aralik_sn: 30,
+            kontrol_dosyasi: None,
+            sysfs_kok: PathBuf::from("/sys/class/power_supply"),
+        }
+    }
+}
+
+impl Ayar {
+    /// Ayar dosyasını okur. Dosya yoksa varsayılan ayarlarla oluşturur.
+    /// Şifre boşsa rastgele şifre üretip dosyaya geri yazar.
+    pub fn yukle(yol: &Path) -> Result<(Ayar, bool), String> {
+        let mut ayar = if yol.exists() {
+            let metin = std::fs::read_to_string(yol)
+                .map_err(|e| format!("Ayar dosyası okunamadı ({}): {e}", yol.display()))?;
+            toml::from_str::<Ayar>(&metin)
+                .map_err(|e| format!("Ayar dosyası hatalı ({}): {e}", yol.display()))?
+        } else {
+            Ayar::default()
+        };
+        ayar.dogrula()?;
+        let mut sifre_uretildi = false;
+        if ayar.sifre.trim().is_empty() || !yol.exists() {
+            if ayar.sifre.trim().is_empty() {
+                ayar.sifre = rastgele_sifre(12);
+                sifre_uretildi = true;
+            }
+            ayar.kaydet(yol)?;
+        }
+        Ok((ayar, sifre_uretildi))
+    }
+
+    pub fn kaydet(&self, yol: &Path) -> Result<(), String> {
+        if let Some(ust) = yol.parent() {
+            std::fs::create_dir_all(ust)
+                .map_err(|e| format!("Ayar klasörü oluşturulamadı: {e}"))?;
+        }
+        let metin = toml::to_string_pretty(self).map_err(|e| e.to_string())?;
+        let gecici = yol.with_extension("toml.yeni");
+        std::fs::write(&gecici, metin).map_err(|e| format!("Ayar yazılamadı: {e}"))?;
+        std::fs::rename(&gecici, yol).map_err(|e| format!("Ayar yazılamadı: {e}"))?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(yol, std::fs::Permissions::from_mode(0o600));
+        }
+        Ok(())
+    }
+
+    pub fn dogrula(&self) -> Result<(), String> {
+        if self.port == 0 {
+            return Err("port 0 olamaz".into());
+        }
+        if self.kullanici.trim().is_empty() {
+            return Err("kullanici boş olamaz".into());
+        }
+        let p = &self.pil;
+        if p.alt_sinir >= p.ust_sinir || p.ust_sinir > 100 || p.alt_sinir < 5 {
+            return Err(format!(
+                "pil sınırları hatalı: alt_sinir ({}) üst_sinir'dan ({}) küçük olmalı, alt en az 5, üst en fazla 100",
+                p.alt_sinir, p.ust_sinir
+            ));
+        }
+        if p.aralik_sn == 0 {
+            return Err("pil.aralik_sn 0 olamaz".into());
+        }
+        for s in &self.servisler {
+            if s.ad.trim().is_empty() || s.komut.trim().is_empty() {
+                return Err("her [[servis]] için ad ve komut dolu olmalı".into());
+            }
+        }
+        Ok(())
+    }
+}
+
+pub fn rastgele_sifre(uzunluk: usize) -> String {
+    use rand::Rng;
+    // Karışması kolay karakterler (0/O, 1/l/I) çıkarıldı.
+    const HARFLER: &[u8] = b"abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let mut r = rand::thread_rng();
+    (0..uzunluk)
+        .map(|_| HARFLER[r.gen_range(0..HARFLER.len())] as char)
+        .collect()
+}
+
+#[cfg(test)]
+mod testler {
+    use super::*;
+
+    #[test]
+    fn dosya_yoksa_olusturur_ve_sifre_uretir() {
+        let d = tempfile::tempdir().unwrap();
+        let yol = d.path().join("alt/ayar.toml");
+        let (a, uretildi) = Ayar::yukle(&yol).unwrap();
+        assert!(uretildi);
+        assert_eq!(a.sifre.len(), 12);
+        assert!(yol.exists());
+        // İkinci yüklemede aynı şifre kalmalı.
+        let (b, uretildi2) = Ayar::yukle(&yol).unwrap();
+        assert!(!uretildi2);
+        assert_eq!(a.sifre, b.sifre);
+    }
+
+    #[test]
+    fn eksik_alanlar_varsayilan_olur() {
+        let d = tempfile::tempdir().unwrap();
+        let yol = d.path().join("ayar.toml");
+        std::fs::write(&yol, "port = 9000\nsifre = \"abc\"\n[pil]\nust_sinir = 70\n").unwrap();
+        let (a, _) = Ayar::yukle(&yol).unwrap();
+        assert_eq!(a.port, 9000);
+        assert_eq!(a.sifre, "abc");
+        assert_eq!(a.pil.ust_sinir, 70);
+        assert_eq!(a.pil.alt_sinir, 40);
+        assert_eq!(a.kullanici, "admin");
+    }
+
+    #[test]
+    fn hatali_pil_sinirini_reddeder() {
+        let d = tempfile::tempdir().unwrap();
+        let yol = d.path().join("ayar.toml");
+        std::fs::write(&yol, "sifre = \"x\"\n[pil]\nalt_sinir = 90\nust_sinir = 80\n").unwrap();
+        assert!(Ayar::yukle(&yol).is_err());
+    }
+
+    #[test]
+    fn servis_okunur() {
+        let d = tempfile::tempdir().unwrap();
+        let yol = d.path().join("ayar.toml");
+        std::fs::write(
+            &yol,
+            "sifre = \"x\"\n[[servis]]\nad = \"deneme\"\nkomut = \"/bin/sleep\"\nargumanlar = [\"5\"]\naktif = true\n",
+        )
+        .unwrap();
+        let (a, _) = Ayar::yukle(&yol).unwrap();
+        assert_eq!(a.servisler.len(), 1);
+        assert_eq!(a.servisler[0].argumanlar, vec!["5"]);
+    }
+}

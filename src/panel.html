@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redmi Sunucu</title>
+<style>
+  :root { --bg:#0f1418; --kart:#182027; --cizgi:#26313a; --yazi:#e6edf3; --soluk:#8b98a5; --vurgu:#4cc38a; --uyari:#e5a23a; --hata:#e5534b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--yazi); font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header { padding:14px 16px; border-bottom:1px solid var(--cizgi); display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; background:var(--bg); z-index:2; }
+  header h1 { font-size:18px; margin:0; }
+  header small { color:var(--soluk); }
+  nav { display:flex; gap:6px; padding:10px 16px; overflow-x:auto; }
+  nav button { flex:0 0 auto; }
+  main { padding:0 16px 40px; max-width:900px; margin:0 auto; }
+  .kart { background:var(--kart); border:1px solid var(--cizgi); border-radius:12px; padding:14px; margin:12px 0; }
+  .kart h2 { font-size:14px; margin:0 0 10px; color:var(--soluk); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+  .izgara { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; }
+  .deger { font-size:24px; font-weight:700; }
+  .etiket { color:var(--soluk); font-size:13px; }
+  .cubuk { height:8px; background:var(--cizgi); border-radius:4px; overflow:hidden; margin-top:6px; }
+  .cubuk > div { height:100%; background:var(--vurgu); }
+  button, .dugme { background:#22303a; color:var(--yazi); border:1px solid var(--cizgi); border-radius:8px; padding:8px 12px; font:inherit; cursor:pointer; text-decoration:none; display:inline-block; }
+  button.secili { background:var(--vurgu); color:#08120d; border-color:var(--vurgu); font-weight:600; }
+  button.tehlike { color:var(--hata); }
+  table { width:100%; border-collapse:collapse; }
+  td { padding:8px 4px; border-bottom:1px solid var(--cizgi); vertical-align:middle; }
+  td.sag { text-align:right; white-space:nowrap; }
+  .ad { word-break:break-all; }
+  .ad a { color:var(--yazi); text-decoration:none; }
+  .rozet { display:inline-block; padding:2px 8px; border-radius:10px; font-size:12px; background:var(--cizgi); }
+  .yesil { color:var(--vurgu); } .sari { color:var(--uyari); } .kirmizi { color:var(--hata); }
+  pre { white-space:pre-wrap; word-break:break-all; font:12px/1.4 ui-monospace,Consolas,monospace; background:#0b1014; padding:10px; border-radius:8px; max-height:60vh; overflow:auto; margin:0; }
+  .yol { display:flex; flex-wrap:wrap; gap:4px; align-items:center; margin-bottom:10px; }
+  .yol a { color:var(--vurgu); text-decoration:none; }
+  .araclar { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+  #ilerleme { color:var(--soluk); font-size:13px; }
+  .gizli { display:none; }
+  #mesaj { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:#22303a; border:1px solid var(--cizgi); padding:10px 16px; border-radius:10px; display:none; z-index:5; max-width:90vw; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Redmi Sunucu</h1>
+  <small>v{{SURUM}}</small>
+</header>
+<nav>
+  <button data-sekme="durum" class="secili">Durum</button>
+  <button data-sekme="dosyalar">Dosyalar</button>
+  <button data-sekme="gunluk">Günlük</button>
+  <button data-sekme="rapor">Hata raporu</button>
+</nav>
+<main>
+  <section id="durum">
+    <div class="kart">
+      <h2>Pil</h2>
+      <div class="izgara">
+        <div><div class="deger" id="pilYuzde">-</div><div class="etiket">Doluluk</div><div class="cubuk"><div id="pilCubuk" style="width:0"></div></div></div>
+        <div><div class="deger" id="pilSicak">-</div><div class="etiket">Sıcaklık</div></div>
+        <div><div class="deger" id="pilSarj" style="font-size:18px">-</div><div class="etiket">Şarj</div></div>
+      </div>
+      <p class="etiket" id="pilKarar" style="margin:10px 0 0"></p>
+    </div>
+    <div class="kart">
+      <h2>Sistem</h2>
+      <div class="izgara">
+        <div><div class="deger" id="disk">-</div><div class="etiket">Boş alan</div><div class="cubuk"><div id="diskCubuk" style="width:0"></div></div></div>
+        <div><div class="deger" id="bellek">-</div><div class="etiket">Boş bellek</div></div>
+        <div><div class="deger" id="sure" style="font-size:18px">-</div><div class="etiket">Telefon açık</div></div>
+        <div><div class="deger" id="psure" style="font-size:18px">-</div><div class="etiket">Program açık</div></div>
+      </div>
+    </div>
+    <div class="kart">
+      <h2>Servisler</h2>
+      <div id="servisler" class="etiket">-</div>
+    </div>
+    <div class="kart">
+      <h2>Ağ adresleri</h2>
+      <div id="adresler" class="etiket">-</div>
+    </div>
+  </section>
+
+  <section id="dosyalar" class="gizli">
+    <div class="kart">
+      <div class="yol" id="yolCubugu"></div>
+      <div class="araclar">
+        <label class="dugme">Dosya yükle<input type="file" id="dosyaSec" multiple hidden></label>
+        <button id="klasorYap">Yeni klasör</button>
+        <button id="yenile">Yenile</button>
+        <span id="ilerleme"></span>
+      </div>
+      <table><tbody id="liste"></tbody></table>
+    </div>
+  </section>
+
+  <section id="gunluk" class="gizli">
+    <div class="kart"><h2>Son olaylar</h2><pre id="gunlukMetin">-</pre></div>
+  </section>
+
+  <section id="rapor" class="gizli">
+    <div class="kart">
+      <h2>Hata raporu</h2>
+      <p class="etiket">Bir sorun olursa bu metni kopyalayıp Claude'a yapıştır.</p>
+      <div class="araclar"><button id="raporKopyala">Kopyala</button><button id="raporYenile">Yenile</button></div>
+      <pre id="raporMetin">-</pre>
+    </div>
+  </section>
+</main>
+<div id="mesaj"></div>
+<script>
+const $ = s => document.querySelector(s);
+let sekme = 'durum', yol = '';
+
+function mesaj(t) { const m = $('#mesaj'); m.textContent = t; m.style.display = 'block'; clearTimeout(m._z); m._z = setTimeout(() => m.style.display = 'none', 3500); }
+function boyut(b) { if (b == null) return '-'; const b2 = ['B','KB','MB','GB','TB']; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return (i ? b.toFixed(1) : b) + ' ' + b2[i]; }
+function sure(s) { if (s == null) return '-'; const g = Math.floor(s/86400), sa = Math.floor(s%86400/3600), dk = Math.floor(s%3600/60); return (g ? g + ' g ' : '') + (sa ? sa + ' sa ' : '') + dk + ' dk'; }
+function kacis(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+async function api(u, secenek) {
+  const r = await fetch(u, secenek);
+  if (!r.ok) { let h = r.status + ''; try { h = (await r.json()).hata || h; } catch (e) {} throw new Error(h); }
+  return r;
+}
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('secili', x === b));
+  document.querySelectorAll('main > section').forEach(s => s.classList.toggle('gizli', s.id !== b.dataset.sekme));
+  sekme = b.dataset.sekme; yukle();
+});
+
+async function durumYukle() {
+  const d = await (await api('/api/durum')).json();
+  const p = d.pil || {};
+  $('#pilYuzde').textContent = p.yuzde != null ? '%' + p.yuzde : '-';
+  $('#pilCubuk').style.width = (p.yuzde || 0) + '%';
+  $('#pilSicak').textContent = p.sicaklik != null ? p.sicaklik.toFixed(1) + ' °C' : '-';
+  $('#pilSicak').className = 'deger ' + (p.sicaklik >= 45 ? 'kirmizi' : p.sicaklik >= 40 ? 'sari' : '');
+  $('#pilSarj').textContent = (p.durum || '-') + (p.koruma_aktif ? (p.sarj_izni ? ' · izinli' : ' · kesik') : '');
+  $('#pilKarar').textContent = p.koruma_aktif ? 'Koruma: ' + p.son_karar : 'Koruma pasif: ' + (p.son_karar || 'şarj kontrol dosyası yok');
+  if (d.disk) { $('#disk').textContent = boyut(d.disk.bos); $('#diskCubuk').style.width = (100 - d.disk.bos / d.disk.toplam * 100) + '%'; }
+  $('#bellek').textContent = d.bellek && d.bellek.toplam ? boyut(d.bellek.bos) : '-';
+  $('#sure').textContent = sure(d.sistem_suresi);
+  $('#psure').textContent = sure(d.program_suresi);
+  $('#servisler').innerHTML = d.servisler.length ? '<table>' + d.servisler.map(s =>
+    `<tr><td>${kacis(s.ad)}</td><td>${s.aktif ? (s.calisiyor ? '<span class="yesil">çalışıyor</span>' : '<span class="kirmizi">durdu</span>') : 'kapalı'}</td><td class="sag">${s.yeniden_baslatma} yeniden başlatma</td></tr>`).join('') + '</table>' : 'Henüz ekli servis yok.';
+  $('#adresler').innerHTML = '<table>' + d.adresler.map(a => `<tr><td>${kacis(a.arayuz)}</td><td class="ad">${kacis(a.ip)}</td><td class="sag"><span class="rozet">${kacis(a.tur)}</span></td></tr>`).join('') + '</table>' +
+    `<p>Port ${d.port} (${kacis(d.dinleme)})</p>`;
+}
+
+async function dosyaYukle() {
+  const d = await (await api('/api/dosyalar?yol=' + encodeURIComponent(yol))).json();
+  const parcalar = yol.split('/').filter(Boolean);
+  let h = '<a href="#" data-git="">Ana klasör</a>', acc = '';
+  parcalar.forEach(p => { acc += (acc ? '/' : '') + p; h += ` / <a href="#" data-git="${kacis(acc)}">${kacis(p)}</a>`; });
+  $('#yolCubugu').innerHTML = h;
+  const tam = ad => (yol ? yol + '/' : '') + ad;
+  $('#liste').innerHTML = d.girdiler.length ? d.girdiler.map(g => `<tr>
+    <td class="ad">${g.klasor ? `📁 <a href="#" data-git="${kacis(tam(g.ad))}">${kacis(g.ad)}</a>` : `📄 <a href="/api/indir?yol=${encodeURIComponent(tam(g.ad))}">${kacis(g.ad)}</a>`}</td>
+    <td class="sag etiket">${g.klasor ? '' : boyut(g.boyut)}</td>
+    <td class="sag"><button class="tehlike" data-sil="${kacis(tam(g.ad))}">Sil</button></td></tr>`).join('')
+    : '<tr><td class="etiket">Klasör boş.</td></tr>';
+}
+
+document.addEventListener('click', async e => {
+  const git = e.target.closest('[data-git]');
+  if (git) { e.preventDefault(); yol = git.dataset.git; dosyaYukle().catch(h => mesaj('Hata: ' + h.message)); return; }
+  const sil = e.target.closest('[data-sil]');
+  if (sil) {
+    if (!confirm(sil.dataset.sil + ' silinsin mi? Klasörse içindekilerle birlikte silinir.')) return;
+    try { await api('/api/sil', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ yol: sil.dataset.sil }) }); mesaj('Silindi'); dosyaYukle(); }
+    catch (h) { mesaj('Silinemedi: ' + h.message); }
+  }
+});
+
+$('#klasorYap').onclick = async () => {
+  const ad = prompt('Klasör adı:'); if (!ad) return;
+  try { await api('/api/klasor', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ yol, ad }) }); dosyaYukle(); }
+  catch (h) { mesaj('Oluşturulamadı: ' + h.message); }
+};
+$('#yenile').onclick = () => dosyaYukle().catch(h => mesaj('Hata: ' + h.message));
+
+$('#dosyaSec').onchange = e => {
+  const dosyalar = e.target.files; if (!dosyalar.length) return;
+  const f = new FormData(); for (const d of dosyalar) f.append('dosya', d, d.name);
+  const x = new XMLHttpRequest();
+  x.open('POST', '/api/yukle?yol=' + encodeURIComponent(yol));
+  x.upload.onprogress = p => { if (p.lengthComputable) $('#ilerleme').textContent = 'Yükleniyor: %' + Math.round(p.loaded / p.total * 100); };
+  x.onload = () => { $('#ilerleme').textContent = ''; e.target.value = ''; if (x.status === 200) { mesaj('Yüklendi'); dosyaYukle(); } else { let h = x.status; try { h = JSON.parse(x.responseText).hata; } catch (_) {} mesaj('Yüklenemedi: ' + h); } };
+  x.onerror = () => { $('#ilerleme').textContent = ''; mesaj('Bağlantı koptu'); };
+  x.send(f);
+};
+
+async function gunlukYukle() { const s = await (await api('/api/gunluk')).json(); const p = $('#gunlukMetin'); p.textContent = s.join('\n') || '-'; p.scrollTop = p.scrollHeight; }
+async function raporYukle() { $('#raporMetin').textContent = await (await api('/api/hata-raporu')).text(); }
+$('#raporYenile').onclick = () => raporYukle();
+$('#raporKopyala').onclick = async () => {
+  const t = $('#raporMetin').textContent;
+  try { await navigator.clipboard.writeText(t); mesaj('Kopyalandı'); }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($('#raporMetin')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); mesaj('Metin seçildi, kopyala tuşuna bas'); }
+};
+
+function yukle() {
+  const f = { durum: durumYukle, dosyalar: dosyaYukle, gunluk: gunlukYukle, rapor: raporYukle }[sekme];
+  f().catch(h => mesaj('Hata: ' + h.message));
+}
+yukle();
+setInterval(() => { if (sekme === 'durum' || sekme === 'gunluk') yukle(); }, 5000);
+</script>
+</body>
+</html>
