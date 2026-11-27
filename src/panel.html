@@ -135,7 +135,8 @@ async function durumYukle() {
   $('#pilCubuk').style.width = (p.yuzde || 0) + '%';
   $('#pilSicak').textContent = p.sicaklik != null ? p.sicaklik.toFixed(1) + ' °C' : '-';
   $('#pilSicak').className = 'deger ' + (p.sicaklik >= 45 ? 'kirmizi' : p.sicaklik >= 40 ? 'sari' : '');
-  $('#pilSarj').textContent = (p.durum || '-') + (p.koruma_aktif ? (p.sarj_izni ? ' · izinli' : ' · kesik') : '');
+  const TR = { 'Charging':'Şarj oluyor', 'Discharging':'Pilden', 'Not charging':'Şarj olmuyor', 'Full':'Dolu', 'Unknown':'Bilinmiyor' };
+  $('#pilSarj').textContent = (TR[p.durum] || p.durum || '-') + (p.koruma_aktif ? (p.sarj_izni ? ' · izinli' : ' · kesik') : '');
   $('#pilKarar').textContent = p.koruma_aktif ? 'Koruma: ' + p.son_karar : 'Koruma pasif: ' + (p.son_karar || 'şarj kontrol dosyası yok');
   if (d.disk) { $('#disk').textContent = boyut(d.disk.bos); $('#diskCubuk').style.width = (100 - d.disk.bos / d.disk.toplam * 100) + '%'; }
   $('#bellek').textContent = d.bellek && d.bellek.toplam ? boyut(d.bellek.bos) : '-';
