@@ -20,9 +20,12 @@
 - Dış erişim: kullanıcı Superonline'da, traceroute'a göre muhtemelen CGNAT (2. atlama 10.176.0.1); IPv6 var. Seçenekler: IPv6 doğrudan / gerçek IP talebi + WireGuard / aracı VPS
 - Telegram indirme botu servisi (yt-dlp gerekiyor → Python)
 
+## Yayın yöntemi
+- Bu oturumdan tag push 403 veriyor. CI, main'e gelen yeni Cargo.toml sürümünü testler geçince kendisi yayınlıyor (NOTLAR.md = sadece o sürümün notu). Yeni sürüm: Cargo.toml version + NOTLAR.md güncelle, main'e push.
+
 ## Bilinen sorunlar
 - Panel HTTP (şifreleme yok) — sadece LAN için
 - Saat damgaları sabit UTC+3
 
 ## Devam noktası
-- v0.1.0 yayınlandı; sıradaki adım: telefon bağlanınca ADB ile kurulum ve pil-test
+- v0.1.0 yayınlandı (release: redmi-sunucu-v0.1.0.zip + redmi-sunucu-arm64); sıradaki adım: telefon bağlanınca ADB ile kurulum ve pil-test
