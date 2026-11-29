@@ -10,3 +10,4 @@ PS=/sys/class/power_supply
 [ -f $PS/main/charge_enabled ] && echo 1 > $PS/main/charge_enabled
 echo redmi-sunucu > /sys/power/wake_unlock 2>/dev/null
 dumpsys deviceidle enable >/dev/null 2>&1
+setprop service.adb.tcp.port -1

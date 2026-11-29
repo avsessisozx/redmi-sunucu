@@ -15,6 +15,11 @@ while [ ! -d /sdcard/Android ] && [ $i -lt 24 ]; do sleep 5; i=$((i+1)); done
 [ -f "$VERI/ayar-yok-uyku-kilidi" ] || echo redmi-sunucu > /sys/power/wake_lock 2>/dev/null
 # - Doze kapalı: Android ekran kapalıyken ağı kısmasın
 [ -f "$VERI/ayar-yok-doze" ] || dumpsys deviceidle disable >/dev/null 2>&1
+# - Kablosuz ADB: her açılışta 5555 portunda açık olsun (kablo gerekmesin)
+if [ ! -f "$VERI/ayar-yok-kablosuz-adb" ] && [ "$(getprop service.adb.tcp.port)" != "5555" ]; then
+  setprop service.adb.tcp.port 5555
+  stop adbd; start adbd
+fi
 
 (
   while true; do

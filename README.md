@@ -10,6 +10,7 @@ Ekranı çalışmayan, root'lu bir Android telefonu (Redmi Note 10 Pro) 7/24 aç
 - **Servis yöneticisi:** ayarlara eklenen programları başlatır, çökerse yeniden açar
 - **Kendini koruma:** program çökerse 5 sn içinde yeniden başlar; Android'in düşük bellekte öldürmesine, ekran kapalıyken uyumasına ve ağı kısmasına karşı ayarlıdır
 - **Hata raporu:** panelde tek tuşla kopyalanabilir rapor
+- **Kablosuz ADB:** her açılışta 5555 portunda kendiliğinden açılır; kablo gerekmez (`adb connect TELEFON_IP:5555`)
 
 ## Kurulum
 
@@ -48,6 +49,7 @@ aktif = false
 İstemediğin sistem ayarı için `/data/adb/redmi-sunucu/` içine boş dosya oluştur:
 - `ayar-yok-uyku-kilidi` → ekran kapalıyken işlemciyi uyanık tutma
 - `ayar-yok-doze` → Doze modunu kapatma
+- `ayar-yok-kablosuz-adb` → açılışta kablosuz ADB'yi açma
 
 ## Pil korumasını denemek
 
