@@ -11,6 +11,7 @@ Ekranı çalışmayan, root'lu bir Android telefonu (Redmi Note 10 Pro) 7/24 aç
 - **Kendini koruma:** program çökerse 5 sn içinde yeniden başlar; Android'in düşük bellekte öldürmesine, ekran kapalıyken uyumasına ve ağı kısmasına karşı ayarlıdır
 - **Hata raporu:** panelde tek tuşla kopyalanabilir rapor
 - **Uzaktan erişim (Tailscale):** evin dışından, mobil veriyle panele şifreli bağlantı; modemden port açmak gerekmez
+- **Panelden güncelleme:** yeni sürüm çıkınca panelde haber verir; "Güncelle" düğmesi indirip Magisk ile kurar, bilgisayar gerekmez
 - **Kablosuz ADB:** her açılışta 5555 portunda kendiliğinden açılır; kablo gerekmez (`adb connect TELEFON_IP:5555`)
 
 ## Kurulum
@@ -54,6 +55,9 @@ aktif = true            # uzaktan erişim
 tun = false             # true: TUN arayüzü dene (telefonun ağ yönlendirmesine dokunur)
 makine_adi = "redmi-sunucu"
 
+[guncelleme]
+otomatik_kontrol = true # açılışta ve 12 saatte bir yeni sürüme bak (kendisi kurmaz)
+
 [[servis]]              # örnek; istediğin kadar ekleyebilirsin
 ad = "ornek"
 komut = "/system/bin/sleep"
@@ -74,6 +78,10 @@ adb shell su -c /data/adb/modules/redmi-sunucu/redmi-sunucu pil-test          # 
 adb shell su -c /data/adb/modules/redmi-sunucu/redmi-sunucu pil-test --dene   # şarjı 10 sn kesip açar
 ```
 
+## Güncelleme
+
+Panelde "Güncelleme" kartında **Güncelle** düğmesine bas. Yeni sürüm indirilir, doğrulanır ve Magisk ile kurulur. Bitince **Telefonu yeniden başlat** düğmesine bas; yeni sürüm açılışta etkin olur.
+
 ## Kaldırma
 
 Magisk'ten modülü kaldır ve yeniden başlat. Şarj, uyku ve Doze ayarları eski hâline döner. Ayar ve günlükler `/data/adb/redmi-sunucu` içinde kalır.
@@ -84,6 +92,5 @@ Panel şifrelidir. Ev ağında bağlantı şifrelenmez (HTTP). Dışarıdan eri�
 
 ## Yol haritası
 
-- Panelden güncelleme
 - İndirme sekmesi (link, torrent, magnet)
 - Panelde video oynatma

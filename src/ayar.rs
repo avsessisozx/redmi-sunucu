@@ -20,6 +20,7 @@ pub struct Ayar {
     pub gunluk_dosyasi: Option<PathBuf>,
     pub pil: PilAyar,
     pub tailscale: TailscaleAyar,
+    pub guncelleme: GuncellemeAyar,
     #[serde(rename = "servis")]
     pub servisler: Vec<ServisAyar>,
 }
@@ -71,6 +72,40 @@ impl Default for TailscaleAyar {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GuncellemeAyar {
+    /// Açılışta ve 12 saatte bir yeni sürüm var mı bak (kurmaz, sadece haber verir).
+    pub otomatik_kontrol: bool,
+    /// GitHub deposu (sahip/ad).
+    pub depo: String,
+    /// GitHub API adresi (test için değiştirilebilir).
+    pub api_adresi: String,
+    /// Magisk komutu.
+    pub magisk: String,
+    /// Yeniden başlatma komutu ve argümanları.
+    pub yeniden_baslat: Vec<String>,
+    /// İndirilen zip'in geçici yeri.
+    pub gecici_klasor: PathBuf,
+    /// Sadece test için: kurulu sürümü farklı göster.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mevcut_surum: Option<String>,
+}
+
+impl Default for GuncellemeAyar {
+    fn default() -> Self {
+        GuncellemeAyar {
+            otomatik_kontrol: true,
+            depo: "avsessisozx/redmi-sunucu".into(),
+            api_adresi: "https://api.github.com".into(),
+            magisk: "magisk".into(),
+            yeniden_baslat: vec!["svc".into(), "power".into(), "reboot".into()],
+            gecici_klasor: PathBuf::from("/data/local/tmp"),
+            mevcut_surum: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct ServisAyar {
@@ -91,6 +126,7 @@ impl Default for Ayar {
             gunluk_dosyasi: Some(PathBuf::from("/data/adb/redmi-sunucu/gunluk.txt")),
             pil: PilAyar::default(),
             tailscale: TailscaleAyar::default(),
+            guncelleme: GuncellemeAyar::default(),
             servisler: Vec::new(),
         }
     }
@@ -167,6 +203,10 @@ impl Ayar {
         }
         if p.aralik_sn == 0 {
             return Err("pil.aralik_sn 0 olamaz".into());
+        }
+        let g = &self.guncelleme;
+        if g.depo.split('/').count() != 2 || g.depo.contains(char::is_whitespace) || g.yeniden_baslat.is_empty() {
+            return Err("guncelleme.depo 'sahip/ad' biçiminde, yeniden_baslat boş olmamalı".into());
         }
         let m = &self.tailscale.makine_adi;
         if m.is_empty() || m.len() > 63 || !m.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {

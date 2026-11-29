@@ -1,6 +1,6 @@
 [package]
 name = "redmi-sunucu"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "Ekransız Android telefonu ev sunucusuna çeviren yönetici program"
 license = "MIT"
@@ -18,6 +18,8 @@ libc = "0.2"
 socket2 = "0.5"
 if-addrs = "0.13"
 rand = "0.8"
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+sha2 = "0.10"
 
 [dev-dependencies]
 tempfile = "3"

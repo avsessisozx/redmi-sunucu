@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Android emülatöründe (root) gerçek test.
-# Kullanım: emulator_test.sh <x86_64 android programı> [ek programlar klasörü (tailscaled, tailscale)]
+# Kullanım: emulator_test.sh <x86_64 android programı> [ek programlar klasörü] [modül zip'i (güncelleme testi)]
 set -euo pipefail
 PROG="$1"
 EK="${2:-}"
+ZIP="${3:-}"
 KOK="$(cd "$(dirname "$0")/.." && pwd)"
 adb wait-for-device
 adb root >/dev/null; sleep 3; adb wait-for-device
@@ -16,6 +17,14 @@ adb push "$PROG" $R/redmi-sunucu >/dev/null
 adb shell chmod 755 $R/redmi-sunucu
 adb shell $R/redmi-sunucu surum
 
+if [ -n "$ZIP" ]; then
+  GH="$(mktemp -d)"
+  bash "$KOK/tests/sahte_github.sh" "$GH" 18090 http://127.0.0.1:18090 "$ZIP"
+  adb reverse tcp:18090 tcp:18090
+  printf '#!/system/bin/sh\necho "$@" > %s/magisk.log\n[ "$1" = "--install-module" ] && [ "$(head -c 2 "$2")" = "PK" ]\n' "$R" > /tmp/sahte-magisk
+  adb push /tmp/sahte-magisk $R/sahte-magisk >/dev/null
+  adb shell chmod 755 $R/sahte-magisk
+fi
 cat > /tmp/ayar.toml <<TOML
 port = 8080
 sifre = ""
@@ -25,6 +34,12 @@ gunluk_dosyasi = "$R/gunluk.txt"
 aralik_sn = 2
 [tailscale]
 aktif = false
+[guncelleme]
+otomatik_kontrol = false
+api_adresi = "http://127.0.0.1:18090"
+magisk = "$R/sahte-magisk"
+yeniden_baslat = ["touch", "$R/yeniden"]
+gecici_klasor = "$R"
 TOML
 adb push /tmp/ayar.toml $R/ayar.toml >/dev/null
 
@@ -38,6 +53,12 @@ for i in $(seq 1 60); do curl -s http://127.0.0.1:18080/saglik | grep -q tamam &
 curl -s http://127.0.0.1:18080/saglik | grep -q tamam || { adb shell cat $R/cikti.txt; echo "KALDI: sunucu açılmadı"; exit 1; }
 SIFRE="$(adb shell $R/redmi-sunucu sifre --ayar $R/ayar.toml | tr -d '\r' | sed -n 's/^Şifre: //p')"
 bash "$KOK/tests/api_test.sh" http://127.0.0.1:18080 admin "$SIFRE"
+if [ -n "$ZIP" ]; then
+  KONTROL_MAGISK="adb shell cat $R/magisk.log | grep -q 'install-module $R/redmi-sunucu-v9.9.9.zip'" \
+  KONTROL_YENIDEN="adb shell test -f $R/yeniden" \
+    bash "$KOK/tests/guncelleme_test.sh" http://127.0.0.1:18080 admin "$SIFRE"
+  kill "$(cat "$GH/pid")" 2>/dev/null || true
+fi
 sleep 3
 DURUM="$(curl -s -u "admin:$SIFRE" http://127.0.0.1:18080/api/durum)"
 echo "$DURUM"
@@ -77,6 +98,9 @@ if [ -n "$EK" ] && [ -f "$EK/tailscaled" ]; then
   U="$(curl -s -u "admin:$SIFRE2" http://127.0.0.1:18080/api/uzak)"; echo "  $U"
   echo "$U" | grep -q '"giris_linki":"https://login.tailscale.com/' && echo "  GEÇTİ: Android'de tailscaled çalıştı, giriş linki alındı" || { adb shell tail -30 /data/adb/redmi-sunucu/tailscale/tailscaled.txt; echo "KALDI: Tailscale"; exit 1; }
 fi
+echo "-- Gerçek GitHub'dan sürüm kontrolü (Android'de HTTPS)"
+J="$(curl -s -u "admin:$SIFRE2" -X POST http://127.0.0.1:18080/api/guncelleme/kontrol)"; echo "  $J"
+echo "$J" | grep -q '"son":"[0-9]' && echo "  GEÇTİ: GitHub'daki son sürüm okundu" || { echo "KALDI: GitHub kontrolü"; exit 1; }
 echo "-- çökme simülasyonu: süreç öldürülüyor"
 adb shell kill -9 "$PID"
 sleep 2

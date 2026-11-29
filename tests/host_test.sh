@@ -6,7 +6,17 @@ set -euo pipefail
 PROG="$(readlink -f "$1")"
 TS="${2:-}"; [ -n "$TS" ] && TS="$(readlink -f "$TS")"
 D="$(mktemp -d)"
-trap 'kill $PID 2>/dev/null || true; pkill -f "$D/ts" 2>/dev/null || true; rm -rf "$D"' EXIT
+trap 'kill $PID 2>/dev/null || true; pkill -f "$D/ts" 2>/dev/null || true; [ -f "$D/gh/pid" ] && kill "$(cat "$D/gh/pid")" 2>/dev/null; rm -rf "$D"' EXIT
+# Sahte güncelleme: modül zip'i, sahte GitHub, sahte magisk
+mkdir -p "$D/zipic"; echo "id=redmi-sunucu" > "$D/zipic/module.prop"; echo "#!/system/bin/sh" > "$D/zipic/service.sh"; cp "$PROG" "$D/zipic/redmi-sunucu"
+(cd "$D/zipic" && zip -qr "$D/modul.zip" .)
+bash "$(dirname "$0")/sahte_github.sh" "$D/gh" 18090 http://127.0.0.1:18090 "$D/modul.zip"
+cat > "$D/sahte-magisk" <<SH
+#!/bin/sh
+echo "\$@" > "$D/magisk.log"
+[ "\$1" = "--install-module" ] && unzip -l "\$2" | grep -q module.prop
+SH
+chmod +x "$D/sahte-magisk"
 mkdir -p "$D/sysfs/battery" "$D/dosyalar"
 echo 90 > "$D/sysfs/battery/capacity"
 echo 310 > "$D/sysfs/battery/temp"
@@ -25,6 +35,12 @@ aktif = $([ -n "$TS" ] && echo true || echo false)
 program_klasoru = "${TS:-/yok}"
 durum_klasoru = "$D/ts"
 makine_adi = "redmi-sunucu-ci"
+[guncelleme]
+otomatik_kontrol = false
+api_adresi = "http://127.0.0.1:18090"
+magisk = "$D/sahte-magisk"
+yeniden_baslat = ["touch", "$D/yeniden"]
+gecici_klasor = "$D"
 [[servis]]
 ad = "deneme"
 komut = "/bin/sleep"
@@ -38,6 +54,15 @@ SIFRE="$("$PROG" sifre --ayar "$D/ayar.toml" | sed -n 's/^Şifre: //p')"
 [ -n "$SIFRE" ] || { echo "KALDI: şifre üretilmedi"; exit 1; }
 echo "  GEÇTİ: şifre üretildi"
 bash "$(dirname "$0")/api_test.sh" http://127.0.0.1:18080 admin "$SIFRE"
+KONTROL_MAGISK="grep -q 'install-module $D/redmi-sunucu-v9.9.9.zip' '$D/magisk.log'" KONTROL_YENIDEN="test -f '$D/yeniden'" \
+  bash "$(dirname "$0")/guncelleme_test.sh" http://127.0.0.1:18080 admin "$SIFRE"
+test -f "$D/redmi-sunucu-v9.9.9.zip" && { echo "KALDI: geçici zip silinmedi"; exit 1; } || echo "  GEÇTİ: geçici zip silindi"
+echo "-- bozuk indirme reddedilmeli"
+rm -f "$D/magisk.log"; echo bozuk > "$D/gh/dl/redmi-sunucu-v9.9.9.zip"
+curl -s -u "admin:$SIFRE" -X POST http://127.0.0.1:18080/api/guncelleme/kur >/dev/null
+for i in $(seq 1 30); do curl -s -u "admin:$SIFRE" http://127.0.0.1:18080/api/guncelleme | grep -q '"asama":"hata"' && break; sleep 1; done
+G="$(curl -s -u "admin:$SIFRE" http://127.0.0.1:18080/api/guncelleme)"
+echo "$G" | grep -q '"asama":"hata"' && [ ! -f "$D/magisk.log" ] && echo "  GEÇTİ: bozuk dosya kurulmadı ($(echo "$G" | grep -o '"mesaj":"[^"]*"'))" || { echo "$G"; echo "KALDI: bozuk dosya"; exit 1; }
 sleep 2
 [ "$(cat "$D/sysfs/battery/input_suspend")" = "1" ] && echo "  GEÇTİ: %90'da şarj kesildi" || { echo "KALDI: şarj kesilmedi"; exit 1; }
 curl -s -u "admin:$SIFRE" http://127.0.0.1:18080/api/durum | grep -q '"calisiyor":true' && echo "  GEÇTİ: servis çalışıyor" || { echo "KALDI: servis çalışmıyor"; exit 1; }

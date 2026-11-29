@@ -43,7 +43,7 @@
 <body>
 <header>
   <h1>Redmi Sunucu</h1>
-  <small>v{{SURUM}}</small>
+  <small>v{{SURUM}} <span id="yeniRozet" class="rozet sari gizli">Yeni sürüm var</span></small>
 </header>
 <nav>
   <button data-sekme="durum" class="secili">Durum</button>
@@ -61,6 +61,18 @@
         <p class="etiket ad" id="uzakLinkMetin" style="margin:8px 0 0"></p>
       </div>
       <div id="uzakIpler" class="etiket" style="margin-top:8px"></div>
+    </div>
+    <div class="kart" id="gunKart">
+      <h2>Güncelleme</h2>
+      <div class="etiket" id="gunBilgi">-</div>
+      <div class="cubuk gizli" id="gunCubukKap"><div id="gunCubuk" style="width:0"></div></div>
+      <p class="etiket" id="gunMesaj" style="margin:8px 0"></p>
+      <div class="araclar" style="margin:0">
+        <button id="gunKontrol">Kontrol et</button>
+        <button id="gunKur" class="secili gizli">Güncelle</button>
+        <button id="yenidenBaslat" class="tehlike gizli">Telefonu yeniden başlat</button>
+      </div>
+      <details id="gunNotlarKap" class="gizli" style="margin-top:8px"><summary class="etiket">Sürüm notları</summary><pre id="gunNotlar"></pre></details>
     </div>
     <div class="kart">
       <h2>Pil</h2>
@@ -153,6 +165,7 @@ async function durumYukle() {
   $('#psure').textContent = sure(d.program_suresi);
   $('#servisler').innerHTML = d.servisler.length ? '<table>' + d.servisler.map(s =>
     `<tr><td>${kacis(s.ad)}</td><td>${s.aktif ? (s.calisiyor ? '<span class="yesil">çalışıyor</span>' : '<span class="kirmizi">durdu</span>') : 'kapalı'}</td><td class="sag">${s.yeniden_baslatma} yeniden başlatma</td></tr>`).join('') + '</table>' : 'Henüz ekli servis yok.';
+  gunGoster(d.guncelleme || {});
   const u = d.uzak || {};
   const UR = { bagli:['Bağlı','yesil'], giris_gerekli:['Giriş gerekli','sari'], baslatiliyor:['Başlatılıyor','sari'], durdu:['Durdu','sari'], kapali:['Kapalı',''], hata:['Hata','kirmizi'] };
   const ur = UR[u.durum] || ['-',''];
@@ -165,6 +178,41 @@ async function durumYukle() {
   $('#adresler').innerHTML = '<table>' + d.adresler.map(a => `<tr><td>${kacis(a.arayuz)}</td><td class="ad">${kacis(a.ip)}</td><td class="sag"><span class="rozet">${kacis(a.tur)}</span></td></tr>`).join('') + '</table>' +
     `<p>Port ${d.port} (${kacis(d.dinleme)})</p>`;
 }
+
+let gunZamanlayici = null;
+function gunGoster(g) {
+  const calisiyor = g.asama === 'indiriliyor' || g.asama === 'kuruluyor';
+  $('#gunBilgi').textContent = 'Kurulu: v' + (g.mevcut || '-') + (g.son ? ' · GitHub\'daki son: v' + g.son : '') + (g.son_kontrol ? ' · son kontrol ' + g.son_kontrol : '');
+  $('#yeniRozet').classList.toggle('gizli', !g.yeni_var || g.asama === 'kuruldu');
+  $('#gunKur').classList.toggle('gizli', !g.yeni_var || calisiyor || g.asama === 'kuruldu');
+  $('#gunKur').textContent = g.son ? 'v' + g.son + ' sürümüne güncelle' : 'Güncelle';
+  $('#gunKontrol').disabled = calisiyor;
+  $('#yenidenBaslat').classList.toggle('gizli', g.asama !== 'kuruldu');
+  $('#gunCubukKap').classList.toggle('gizli', g.ilerleme == null);
+  $('#gunCubuk').style.width = (g.ilerleme || 0) + '%';
+  const m = g.mesaj || (g.yeni_var ? 'Yeni sürüm var.' : (g.son ? 'En son sürüm kurulu.' : ''));
+  $('#gunMesaj').textContent = m + (g.ilerleme != null ? ' %' + g.ilerleme : '');
+  $('#gunMesaj').className = 'etiket ' + (g.asama === 'hata' ? 'kirmizi' : g.asama === 'kuruldu' ? 'yesil' : '');
+  $('#gunNotlarKap').classList.toggle('gizli', !(g.yeni_var && g.notlar));
+  $('#gunNotlar').textContent = g.notlar || '';
+  clearTimeout(gunZamanlayici);
+  if (calisiyor) gunZamanlayici = setTimeout(async () => { try { gunGoster(await (await api('/api/guncelleme')).json()); } catch (e) {} }, 1500);
+}
+$('#gunKontrol').onclick = async () => {
+  $('#gunMesaj').textContent = 'Kontrol ediliyor...';
+  try { gunGoster(await (await api('/api/guncelleme/kontrol', { method: 'POST' })).json()); }
+  catch (h) { mesaj('Kontrol edilemedi: ' + h.message); try { gunGoster(await (await api('/api/guncelleme')).json()); } catch (e) {} }
+};
+$('#gunKur').onclick = async () => {
+  if (!confirm('Yeni sürüm indirilip Magisk ile kurulsun mu? Etkin olması için sonra telefonu yeniden başlatman gerekecek.')) return;
+  try { await api('/api/guncelleme/kur', { method: 'POST' }); gunGoster(await (await api('/api/guncelleme')).json()); }
+  catch (h) { mesaj('Başlatılamadı: ' + h.message); }
+};
+$('#yenidenBaslat').onclick = async () => {
+  if (!confirm('Telefon yeniden başlatılsın mı? Panel 1-2 dakika açılmaz.')) return;
+  try { await api('/api/yeniden-baslat', { method: 'POST' }); mesaj('Yeniden başlatılıyor. 1-2 dakika sonra sayfayı yenile.'); }
+  catch (h) { mesaj('Yeniden başlatılamadı: ' + h.message); }
+};
 
 async function dosyaYukle() {
   const d = await (await api('/api/dosyalar?yol=' + encodeURIComponent(yol))).json();

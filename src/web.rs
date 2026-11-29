@@ -5,6 +5,7 @@ use crate::baglanti;
 use crate::denetci::PaylasilanServisler;
 use crate::gunluk;
 use crate::pil::PaylasilanPil;
+use crate::guncelleme::PaylasilanGuncelleme;
 use crate::tailscale::PaylasilanUzak;
 use axum::body::Body;
 use axum::extract::{DefaultBodyLimit, Multipart, Query, Request, State};
@@ -29,6 +30,7 @@ pub struct Durum {
     pub pil: PaylasilanPil,
     pub servisler: PaylasilanServisler,
     pub uzak: PaylasilanUzak,
+    pub guncelleme: PaylasilanGuncelleme,
     pub baslangic: Instant,
     pub dinleme: &'static str,
 }
@@ -46,6 +48,10 @@ pub fn yonlendirici(durum: Durum) -> Router {
         .route("/api/klasor", post(api_klasor))
         .route("/api/sil", post(api_sil))
         .route("/api/uzak", get(api_uzak))
+        .route("/api/guncelleme", get(api_guncelleme))
+        .route("/api/guncelleme/kontrol", post(api_guncelleme_kontrol))
+        .route("/api/guncelleme/kur", post(api_guncelleme_kur))
+        .route("/api/yeniden-baslat", post(api_yeniden_baslat))
         .route("/api/gunluk", get(api_gunluk))
         .route("/api/hata-raporu", get(api_hata_raporu))
         .layer(middleware::from_fn_with_state(durum.clone(), giris_kontrol));
@@ -215,6 +221,7 @@ async fn api_durum(State(d): State<Durum>) -> impl IntoResponse {
     let uzak = d.uzak.lock().unwrap_or_else(|e| e.into_inner()).clone();
     Json(serde_json::json!({
         "uzak": uzak,
+        "guncelleme": guncelleme_json(&d),
         "surum": SURUM,
         "program_suresi": d.baslangic.elapsed().as_secs(),
         "sistem_suresi": sistem_acik_kalma(),
@@ -394,6 +401,52 @@ async fn api_uzak(State(d): State<Durum>) -> impl IntoResponse {
     Json(d.uzak.lock().unwrap_or_else(|e| e.into_inner()).clone())
 }
 
+// ---------- Güncelleme ----------
+
+fn guncelleme_json(d: &Durum) -> serde_json::Value {
+    serde_json::to_value(d.guncelleme.lock().unwrap_or_else(|e| e.into_inner()).clone()).unwrap_or_default()
+}
+
+async fn api_guncelleme(State(d): State<Durum>) -> impl IntoResponse {
+    Json(guncelleme_json(&d))
+}
+
+async fn api_guncelleme_kontrol(State(d): State<Durum>) -> Result<impl IntoResponse, Hata> {
+    crate::guncelleme::kontrol(&d.ayar.guncelleme, &d.guncelleme)
+        .await
+        .map_err(|e| Hata(StatusCode::BAD_GATEWAY, e))?;
+    Ok(Json(guncelleme_json(&d)))
+}
+
+async fn api_guncelleme_kur(State(d): State<Durum>) -> Result<impl IntoResponse, Hata> {
+    {
+        let mut g = d.guncelleme.lock().unwrap_or_else(|e| e.into_inner());
+        if matches!(g.asama.as_str(), "indiriliyor" | "kuruluyor") {
+            return Err(Hata(StatusCode::CONFLICT, "güncelleme zaten sürüyor".into()));
+        }
+        g.asama = "indiriliyor".into();
+        g.mesaj = Some("Başlıyor...".into());
+    }
+    bilgi!("Panelden güncelleme başlatıldı.");
+    tokio::spawn(crate::guncelleme::kur(d.ayar.guncelleme.clone(), d.guncelleme.clone()));
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+async fn api_yeniden_baslat(State(d): State<Durum>) -> Result<impl IntoResponse, Hata> {
+    let k = d.ayar.guncelleme.yeniden_baslat.clone();
+    uyari!("Panelden yeniden başlatma istendi: {}", k.join(" "));
+    // Yanıt tarayıcıya ulaşsın diye 2 sn sonra.
+    tokio::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        match tokio::process::Command::new(&k[0]).args(&k[1..]).status().await {
+            Ok(st) if st.success() => bilgi!("Yeniden başlatma komutu çalıştı."),
+            Ok(st) => hata!("Yeniden başlatma komutu başarısız: {st}"),
+            Err(e) => hata!("Yeniden başlatma komutu çalıştırılamadı: {e}"),
+        }
+    });
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
 // ---------- Günlük ve hata raporu ----------
 
 async fn api_gunluk() -> impl IntoResponse {
@@ -431,6 +484,13 @@ pub fn hata_raporu_metni(d: &Durum) -> String {
     ekle(format!("Pil ayarı: alt %{} üst %{} max {} °C aktif {}", d.ayar.pil.alt_sinir, d.ayar.pil.ust_sinir, d.ayar.pil.max_sicaklik, d.ayar.pil.aktif));
     ekle(format!("Pil durumu: {}", serde_json::to_string(&pil).unwrap_or_default()));
     ekle(format!("Servisler: {}", serde_json::to_string(&servisler).unwrap_or_default()));
+    {
+        let g = d.guncelleme.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        ekle(format!(
+            "Güncelleme: son {:?} yeni var {} aşama {} mesaj {:?} son kontrol {:?}",
+            g.son, g.yeni_var, g.asama, g.mesaj, g.son_kontrol
+        ));
+    }
     {
         let u = d.uzak.lock().unwrap_or_else(|e| e.into_inner()).clone();
         // Giriş linki rapora yazılmaz (rapor başkasıyla paylaşılabilir).

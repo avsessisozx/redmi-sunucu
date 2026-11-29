@@ -44,6 +44,9 @@ jobs:
           BIN="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$BIN/aarch64-linux-android24-clang"
           export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$BIN/x86_64-linux-android24-clang"
+          # ring (HTTPS) C kodu için derleyiciler
+          export CC_aarch64_linux_android="$BIN/aarch64-linux-android24-clang" AR_aarch64_linux_android="$BIN/llvm-ar"
+          export CC_x86_64_linux_android="$BIN/x86_64-linux-android24-clang" AR_x86_64_linux_android="$BIN/llvm-ar"
           cargo build --release --target aarch64-linux-android --target x86_64-linux-android
           file target/aarch64-linux-android/release/redmi-sunucu | tee /dev/stderr | grep -q "ARM aarch64"
           file target/x86_64-linux-android/release/redmi-sunucu | grep -q "x86-64"
@@ -91,7 +94,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash tests/emulator_test.sh cikti/target/x86_64-linux-android/release/redmi-sunucu cikti/ek-x86_64
+          script: bash tests/emulator_test.sh cikti/target/x86_64-linux-android/release/redmi-sunucu cikti/ek-x86_64 cikti/redmi-sunucu-v*.zip
 
   yayin:
     name: Sürüm yayınla
