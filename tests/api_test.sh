@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Panel API uçtan uca testi. Kullanım: api_test.sh http://127.0.0.1:8080 kullanici sifre
-set -euo pipefail
+set -eu  # pipefail yok: "curl | grep -q" büyük yanıtlarda SIGPIPE ile yanlış hata verir
 BASE="$1"; KUL="$2"; SIF="$3"
 GECICI="$(mktemp -d)"
 trap 'rm -rf "$GECICI"' EXIT
@@ -14,7 +14,9 @@ echo "== API testi: $BASE"
 [ "$(curl -s "$BASE/saglik")" = "tamam" ] && ok "sağlık ucu" || fail "sağlık ucu"
 [ "$(kod "$BASE/")" = "401" ] && ok "girişsiz 401" || fail "girişsiz 401"
 [ "$(kod -u "$KUL:yanlis" "$BASE/api/durum")" = "401" ] && ok "yanlış şifre 401" || fail "yanlış şifre 401"
-curl -s "${A[@]}" "$BASE/" | grep -q "Redmi Sunucu" && ok "panel sayfası" || fail "panel sayfası"
+# Not: "curl | grep -q" pipefail ile büyük yanıtlarda SIGPIPE verir; önce değişkene al.
+PANEL="$(curl -s "${A[@]}" "$BASE/")"
+grep -q "Redmi Sunucu" <<< "$PANEL" && ok "panel sayfası" || fail "panel sayfası"
 curl -s "${A[@]}" "$BASE/api/durum" | grep -q '"surum"' && ok "durum JSON" || fail "durum JSON"
 
 head -c 3145728 /dev/urandom > "$GECICI/buyuk.bin"
@@ -40,7 +42,8 @@ curl -s "${A[@]}" "$BASE/api/dosyalar?yol=klasor1" | grep -q '"buyuk.bin"' && ok
 [ "$(kod "${A[@]}" -H 'Content-Type: application/json' -d '{"yol":"buyuk.bin"}' "$BASE/api/sil")" = "200" ] && ok "dosya silme" || fail "dosya silme"
 curl -s "${A[@]}" "$BASE/api/dosyalar?yol=" | grep -q '"buyuk.bin"' && fail "silinen dosya hâlâ listede" || ok "silinen dosya listede yok"
 
-curl -s "${A[@]}" "$BASE/api/hata-raporu" | grep -q "HATA RAPORU" && ok "hata raporu" || fail "hata raporu"
+RAPOR="$(curl -s "${A[@]}" "$BASE/api/hata-raporu")"
+grep -q "HATA RAPORU" <<< "$RAPOR" && ok "hata raporu" || fail "hata raporu"
 curl -s "${A[@]}" "$BASE/api/gunluk" | grep -q "Yüklendi" && ok "günlük kayıtları" || fail "günlük kayıtları"
 
 echo "== Sonuç: $GECTI geçti, $KALDI kaldı"

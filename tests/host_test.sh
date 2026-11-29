@@ -2,7 +2,7 @@
 # PC (Linux) üzerinde tam test: sahte pil dosyalarıyla programı çalıştırır,
 # API testini koşar, pil korumasını ve kapanışta şarjın geri açılmasını doğrular.
 # Kullanım: host_test.sh <program> [tailscale klasörü (tailscaled + tailscale)]
-set -euo pipefail
+set -eu  # pipefail yok: "curl | grep -q" büyük yanıtlarda SIGPIPE ile yanlış hata verir
 PROG="$(readlink -f "$1")"
 TS="${2:-}"; [ -n "$TS" ] && TS="$(readlink -f "$TS")"
 D="$(mktemp -d)"
@@ -75,8 +75,9 @@ if [ -n "$TS" ]; then
   for i in $(seq 1 60); do curl -s -u "admin:$SIFRE" http://127.0.0.1:18080/api/uzak | grep -q '"giris_linki":"https://login.tailscale.com/' && break; sleep 1; done
   U="$(curl -s -u "admin:$SIFRE" http://127.0.0.1:18080/api/uzak)"; echo "  $U"
   echo "$U" | grep -q '"durum":"giris_gerekli"' && echo "$U" | grep -q '"giris_linki":"https://login.tailscale.com/' && echo "  GEÇTİ: Tailscale başladı, giriş linki alındı" || { tail -20 "$D/ts/tailscaled.txt"; echo "KALDI: Tailscale giriş linki yok"; exit 1; }
-  curl -s -u "admin:$SIFRE" http://127.0.0.1:18080/api/hata-raporu | grep -q "Uzaktan erişim: aktif true" && echo "  GEÇTİ: hata raporunda Tailscale" || { echo "KALDI: raporda Tailscale yok"; exit 1; }
-  curl -s -u "admin:$SIFRE" http://127.0.0.1:18080/api/hata-raporu | grep -q "login.tailscale.com" && { echo "KALDI: giriş linki rapora sızdı"; exit 1; } || echo "  GEÇTİ: giriş linki raporda yok"
+  RAPOR="$(curl -s -u "admin:$SIFRE" http://127.0.0.1:18080/api/hata-raporu)"
+  grep -q "Uzaktan erişim: aktif true" <<< "$RAPOR" && echo "  GEÇTİ: hata raporunda Tailscale" || { echo "KALDI: raporda Tailscale yok"; exit 1; }
+  grep -q "login.tailscale.com" <<< "$RAPOR" && { echo "KALDI: giriş linki rapora sızdı"; exit 1; } || echo "  GEÇTİ: giriş linki raporda yok"
   echo "-- çökme: program kill -9, yeniden açılınca tek tailscaled kalmalı"
   kill -9 $PID; wait $PID 2>/dev/null || true
   "$PROG" --ayar "$D/ayar.toml" & PID=$!

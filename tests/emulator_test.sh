@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Android emülatöründe (root) gerçek test.
 # Kullanım: emulator_test.sh <x86_64 android programı> [ek programlar klasörü] [modül zip'i (güncelleme testi)]
-set -euo pipefail
+set -eu  # pipefail yok: "curl | grep -q" büyük yanıtlarda SIGPIPE ile yanlış hata verir
 PROG="$1"
 EK="${2:-}"
 ZIP="${3:-}"

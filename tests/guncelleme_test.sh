@@ -5,7 +5,7 @@
 # yeniden_baslat'ı bir işaret dosyası oluşturan komuta yönlendirmiş olmalı.
 # $KONTROL_MAGISK: sahte magisk'in çağrıldığını doğrulayan komut (ör. "test -f /yol/magisk.log").
 # $KONTROL_YENIDEN: yeniden başlatma işaretini doğrulayan komut.
-set -euo pipefail
+set -eu  # pipefail yok: "curl | grep -q" büyük yanıtlarda SIGPIPE ile yanlış hata verir
 BASE="$1"; A=(-u "$2:$3")
 ok() { echo "  GEÇTİ: $1"; }; fail() { echo "  KALDI: $1"; exit 1; }
 echo "== Güncelleme testi"
