@@ -53,6 +53,15 @@
 </nav>
 <main>
   <section id="durum">
+    <div class="kart" id="uzakKart">
+      <h2>Uzaktan erişim</h2>
+      <div><span class="rozet" id="uzakRozet">-</span> <span class="etiket" id="uzakAciklama"></span></div>
+      <div id="uzakLink" class="gizli" style="margin-top:10px">
+        <a class="dugme" id="uzakLinkA" href="#" target="_blank" rel="noopener noreferrer">Tailscale'e giriş yap</a>
+        <p class="etiket ad" id="uzakLinkMetin" style="margin:8px 0 0"></p>
+      </div>
+      <div id="uzakIpler" class="etiket" style="margin-top:8px"></div>
+    </div>
     <div class="kart">
       <h2>Pil</h2>
       <div class="izgara">
@@ -144,6 +153,15 @@ async function durumYukle() {
   $('#psure').textContent = sure(d.program_suresi);
   $('#servisler').innerHTML = d.servisler.length ? '<table>' + d.servisler.map(s =>
     `<tr><td>${kacis(s.ad)}</td><td>${s.aktif ? (s.calisiyor ? '<span class="yesil">çalışıyor</span>' : '<span class="kirmizi">durdu</span>') : 'kapalı'}</td><td class="sag">${s.yeniden_baslatma} yeniden başlatma</td></tr>`).join('') + '</table>' : 'Henüz ekli servis yok.';
+  const u = d.uzak || {};
+  const UR = { bagli:['Bağlı','yesil'], giris_gerekli:['Giriş gerekli','sari'], baslatiliyor:['Başlatılıyor','sari'], durdu:['Durdu','sari'], kapali:['Kapalı',''], hata:['Hata','kirmizi'] };
+  const ur = UR[u.durum] || ['-',''];
+  $('#uzakRozet').textContent = ur[0]; $('#uzakRozet').className = 'rozet ' + ur[1];
+  $('#uzakAciklama').textContent = (u.aciklama || '') + (u.kip ? ' (' + u.kip + ')' : '');
+  const link = u.giris_linki && /^https:\/\//.test(u.giris_linki) ? u.giris_linki : '';
+  $('#uzakLink').classList.toggle('gizli', !link);
+  if (link) { $('#uzakLinkA').href = link; $('#uzakLinkMetin').textContent = link; }
+  $('#uzakIpler').innerHTML = (u.ipler || []).length ? '<table>' + u.ipler.map(ip => `<tr><td class="ad">http://${kacis(ip.includes(':') ? '[' + ip + ']' : ip)}:${d.port}</td></tr>`).join('') + (u.ad ? `<tr><td class="ad">http://${kacis(u.ad)}:${d.port}</td></tr>` : '') + '</table>' : '';
   $('#adresler').innerHTML = '<table>' + d.adresler.map(a => `<tr><td>${kacis(a.arayuz)}</td><td class="ad">${kacis(a.ip)}</td><td class="sag"><span class="rozet">${kacis(a.tur)}</span></td></tr>`).join('') + '</table>' +
     `<p>Port ${d.port} (${kacis(d.dinleme)})</p>`;
 }

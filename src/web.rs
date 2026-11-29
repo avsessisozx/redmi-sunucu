@@ -5,6 +5,7 @@ use crate::baglanti;
 use crate::denetci::PaylasilanServisler;
 use crate::gunluk;
 use crate::pil::PaylasilanPil;
+use crate::tailscale::PaylasilanUzak;
 use axum::body::Body;
 use axum::extract::{DefaultBodyLimit, Multipart, Query, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
@@ -27,6 +28,7 @@ pub struct Durum {
     pub ayar: Arc<Ayar>,
     pub pil: PaylasilanPil,
     pub servisler: PaylasilanServisler,
+    pub uzak: PaylasilanUzak,
     pub baslangic: Instant,
     pub dinleme: &'static str,
 }
@@ -43,6 +45,7 @@ pub fn yonlendirici(durum: Durum) -> Router {
         )
         .route("/api/klasor", post(api_klasor))
         .route("/api/sil", post(api_sil))
+        .route("/api/uzak", get(api_uzak))
         .route("/api/gunluk", get(api_gunluk))
         .route("/api/hata-raporu", get(api_hata_raporu))
         .layer(middleware::from_fn_with_state(durum.clone(), giris_kontrol));
@@ -209,7 +212,9 @@ async fn api_durum(State(d): State<Durum>) -> impl IntoResponse {
     let pil = d.pil.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let servisler = d.servisler.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let (bellek_toplam, bellek_bos) = bellek().unwrap_or((0, 0));
+    let uzak = d.uzak.lock().unwrap_or_else(|e| e.into_inner()).clone();
     Json(serde_json::json!({
+        "uzak": uzak,
         "surum": SURUM,
         "program_suresi": d.baslangic.elapsed().as_secs(),
         "sistem_suresi": sistem_acik_kalma(),
@@ -383,6 +388,12 @@ async fn api_sil(State(d): State<Durum>, Json(i): Json<SilIstek>) -> Result<impl
     Ok(Json(serde_json::json!({ "tamam": true })))
 }
 
+// ---------- Uzaktan erişim ----------
+
+async fn api_uzak(State(d): State<Durum>) -> impl IntoResponse {
+    Json(d.uzak.lock().unwrap_or_else(|e| e.into_inner()).clone())
+}
+
 // ---------- Günlük ve hata raporu ----------
 
 async fn api_gunluk() -> impl IntoResponse {
@@ -420,6 +431,14 @@ pub fn hata_raporu_metni(d: &Durum) -> String {
     ekle(format!("Pil ayarı: alt %{} üst %{} max {} °C aktif {}", d.ayar.pil.alt_sinir, d.ayar.pil.ust_sinir, d.ayar.pil.max_sicaklik, d.ayar.pil.aktif));
     ekle(format!("Pil durumu: {}", serde_json::to_string(&pil).unwrap_or_default()));
     ekle(format!("Servisler: {}", serde_json::to_string(&servisler).unwrap_or_default()));
+    {
+        let u = d.uzak.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        // Giriş linki rapora yazılmaz (rapor başkasıyla paylaşılabilir).
+        ekle(format!(
+            "Uzaktan erişim: aktif {} durum {} kip {} sürüm {:?} ip {:?} yeniden başlatma {} son hata {:?}",
+            u.aktif, u.durum, u.kip, u.surum, u.ipler, u.yeniden_baslatma, u.son_hata
+        ));
+    }
     ekle(format!("Adresler: {}", serde_json::to_string(&baglanti::adresler()).unwrap_or_default()));
     ekle("--- Son günlük satırları ---".into());
     for s in gunluk::son_satirlar(80) {

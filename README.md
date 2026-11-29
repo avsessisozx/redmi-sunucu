@@ -10,6 +10,7 @@ Ekranı çalışmayan, root'lu bir Android telefonu (Redmi Note 10 Pro) 7/24 aç
 - **Servis yöneticisi:** ayarlara eklenen programları başlatır, çökerse yeniden açar
 - **Kendini koruma:** program çökerse 5 sn içinde yeniden başlar; Android'in düşük bellekte öldürmesine, ekran kapalıyken uyumasına ve ağı kısmasına karşı ayarlıdır
 - **Hata raporu:** panelde tek tuşla kopyalanabilir rapor
+- **Uzaktan erişim (Tailscale):** evin dışından, mobil veriyle panele şifreli bağlantı; modemden port açmak gerekmez
 - **Kablosuz ADB:** her açılışta 5555 portunda kendiliğinden açılır; kablo gerekmez (`adb connect TELEFON_IP:5555`)
 
 ## Kurulum
@@ -19,6 +20,15 @@ Ekranı çalışmayan, root'lu bir Android telefonu (Redmi Note 10 Pro) 7/24 aç
 3. Telefonu yeniden başlat.
 4. Aynı Wi-Fi'deki bir cihazda tarayıcıyı aç: `http://TELEFONUN_IP_ADRESİ:8080`
 5. Kullanıcı adı `admin`. Şifreyi görmek için: `adb shell su -c /data/adb/modules/redmi-sunucu/redmi-sunucu sifre`
+
+## Uzaktan erişim (Tailscale)
+
+1. Telefonundaki ve bilgisayarındaki tarayıcıda bir Tailscale hesabı aç (ücretsiz): https://tailscale.com
+2. Paneli ev ağından aç. "Uzaktan erişim" kartında **Tailscale'e giriş yap** düğmesine bas ve hesabınla onayla.
+3. Cebindeki telefona Tailscale uygulamasını kur, aynı hesapla gir.
+4. Kartta görünen `http://100.x.x.x:8080` adresini cebindeki telefonun tarayıcısında aç (mobil veride de çalışır).
+
+Tailscale "userspace" kipinde çalışır: telefonun kendi ağ ayarlarına dokunmaz, sadece gelen bağlantıları panele (ve kablosuz ADB'ye) iletir. Sadece senin Tailscale hesabındaki cihazlar bağlanabilir.
 
 ## Ayarlar
 
@@ -39,6 +49,11 @@ max_sicaklik = 45.0     # °C, üstünde şarj kesilir
 aralik_sn = 30
 # kontrol_dosyasi = "battery/input_suspend"   # boşsa otomatik bulunur
 
+[tailscale]
+aktif = true            # uzaktan erişim
+tun = false             # true: TUN arayüzü dene (telefonun ağ yönlendirmesine dokunur)
+makine_adi = "redmi-sunucu"
+
 [[servis]]              # örnek; istediğin kadar ekleyebilirsin
 ad = "ornek"
 komut = "/system/bin/sleep"
@@ -50,6 +65,7 @@ aktif = false
 - `ayar-yok-uyku-kilidi` → ekran kapalıyken işlemciyi uyanık tutma
 - `ayar-yok-doze` → Doze modunu kapatma
 - `ayar-yok-kablosuz-adb` → açılışta kablosuz ADB'yi açma
+- `ayar-yok-tailscale` → uzaktan erişimi (Tailscale) başlatma
 
 ## Pil korumasını denemek
 
@@ -64,9 +80,10 @@ Magisk'ten modülü kaldır ve yeniden başlat. Şarj, uyku ve Doze ayarları es
 
 ## Güvenlik
 
-Şu an sadece ev ağından erişilir. Panel şifrelidir, ama bağlantı şifrelenmez (HTTP). Modemden port açarak doğrudan internete açma; dış erişim ileride WireGuard ile eklenecek.
+Panel şifrelidir. Ev ağında bağlantı şifrelenmez (HTTP). Dışarıdan erişim Tailscale üzerindendir; Tailscale bağlantısı uçtan uca şifrelidir. Modemden port açarak doğrudan internete açma.
 
 ## Yol haritası
 
-- Dış erişim katmanı (IPv6 / gerçek IP + WireGuard / aracı sunucu)
-- Telegram indirme botu servisi
+- Panelden güncelleme
+- İndirme sekmesi (link, torrent, magnet)
+- Panelde video oynatma

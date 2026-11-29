@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # PC (Linux) üzerinde tam test: sahte pil dosyalarıyla programı çalıştırır,
 # API testini koşar, pil korumasını ve kapanışta şarjın geri açılmasını doğrular.
-# Kullanım: host_test.sh <program>
+# Kullanım: host_test.sh <program> [tailscale klasörü (tailscaled + tailscale)]
 set -euo pipefail
 PROG="$(readlink -f "$1")"
+TS="${2:-}"; [ -n "$TS" ] && TS="$(readlink -f "$TS")"
 D="$(mktemp -d)"
-trap 'kill $PID 2>/dev/null || true; rm -rf "$D"' EXIT
+trap 'kill $PID 2>/dev/null || true; pkill -f "$D/ts" 2>/dev/null || true; rm -rf "$D"' EXIT
 mkdir -p "$D/sysfs/battery" "$D/dosyalar"
 echo 90 > "$D/sysfs/battery/capacity"
 echo 310 > "$D/sysfs/battery/temp"
@@ -19,6 +20,11 @@ gunluk_dosyasi = "$D/gunluk.txt"
 [pil]
 aralik_sn = 1
 sysfs_kok = "$D/sysfs"
+[tailscale]
+aktif = $([ -n "$TS" ] && echo true || echo false)
+program_klasoru = "${TS:-/yok}"
+durum_klasoru = "$D/ts"
+makine_adi = "redmi-sunucu-ci"
 [[servis]]
 ad = "deneme"
 komut = "/bin/sleep"
@@ -39,7 +45,28 @@ echo 35 > "$D/sysfs/battery/capacity"; sleep 2
 [ "$(cat "$D/sysfs/battery/input_suspend")" = "0" ] && echo "  GEÇTİ: %35'te şarj açıldı" || { echo "KALDI: şarj açılmadı"; exit 1; }
 echo 85 > "$D/sysfs/battery/capacity"; sleep 2
 [ "$(cat "$D/sysfs/battery/input_suspend")" = "1" ] || { echo "KALDI: ikinci kesme"; exit 1; }
+if [ -n "$TS" ]; then
+  echo "== Tailscale"
+  for i in $(seq 1 60); do curl -s -u "admin:$SIFRE" http://127.0.0.1:18080/api/uzak | grep -q '"giris_linki":"https://login.tailscale.com/' && break; sleep 1; done
+  U="$(curl -s -u "admin:$SIFRE" http://127.0.0.1:18080/api/uzak)"; echo "  $U"
+  echo "$U" | grep -q '"durum":"giris_gerekli"' && echo "$U" | grep -q '"giris_linki":"https://login.tailscale.com/' && echo "  GEÇTİ: Tailscale başladı, giriş linki alındı" || { tail -20 "$D/ts/tailscaled.txt"; echo "KALDI: Tailscale giriş linki yok"; exit 1; }
+  curl -s -u "admin:$SIFRE" http://127.0.0.1:18080/api/hata-raporu | grep -q "Uzaktan erişim: aktif true" && echo "  GEÇTİ: hata raporunda Tailscale" || { echo "KALDI: raporda Tailscale yok"; exit 1; }
+  curl -s -u "admin:$SIFRE" http://127.0.0.1:18080/api/hata-raporu | grep -q "login.tailscale.com" && { echo "KALDI: giriş linki rapora sızdı"; exit 1; } || echo "  GEÇTİ: giriş linki raporda yok"
+  echo "-- çökme: program kill -9, yeniden açılınca tek tailscaled kalmalı"
+  kill -9 $PID; wait $PID 2>/dev/null || true
+  "$PROG" --ayar "$D/ayar.toml" & PID=$!
+  for i in $(seq 1 50); do curl -s http://127.0.0.1:18080/saglik >/dev/null && break; sleep 0.2; done
+  sleep 6
+  N="$(pgrep -f -- "--statedir=$D/ts" | wc -l)"
+  [ "$N" = "1" ] && echo "  GEÇTİ: eski tailscaled kapatıldı, tek kopya çalışıyor" || { pgrep -af tailscaled; echo "KALDI: $N tailscaled var"; exit 1; }
+  # Yeniden başlatma sonrası pil kesik durumda olmalı (tekrar %85)
+  sleep 2
+fi
 kill -TERM $PID; wait $PID || true
 [ "$(cat "$D/sysfs/battery/input_suspend")" = "0" ] && echo "  GEÇTİ: kapanışta şarj geri açıldı" || { echo "KALDI: kapanışta şarj açılmadı"; exit 1; }
+if [ -n "$TS" ]; then
+  sleep 1
+  pgrep -f -- "--statedir=$D/ts" >/dev/null && { echo "KALDI: tailscaled kapanışta durmadı"; exit 1; } || echo "  GEÇTİ: tailscaled kapanışta durdu"
+fi
 pgrep -f "sleep 1000" >/dev/null && { echo "KALDI: servis kapanışta öldürülmedi"; exit 1; } || echo "  GEÇTİ: servis kapanışta durdu"
 echo "== PC testi tamam"

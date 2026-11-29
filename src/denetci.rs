@@ -18,6 +18,20 @@ pub struct ServisDurumu {
     pub aktif: bool,
 }
 
+/// Program beklenmedik şekilde ölürse (kill -9, çökme) çocuk süreç de ölsün;
+/// yoksa yeniden başlayınca aynı servisin ikinci kopyası açılır.
+pub fn ebeveynle_olsun(komut: &mut tokio::process::Command) {
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    unsafe {
+        komut.pre_exec(|| {
+            libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL as libc::c_ulong);
+            Ok(())
+        });
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
+    let _ = komut;
+}
+
 pub type PaylasilanServisler = Arc<Mutex<Vec<ServisDurumu>>>;
 
 pub fn baslangic_listesi(servisler: &[ServisAyar]) -> PaylasilanServisler {
@@ -60,6 +74,7 @@ pub async fn calistir(
         }
         let mut komut = tokio::process::Command::new(&s.komut);
         komut.args(&s.argumanlar).kill_on_drop(true);
+        ebeveynle_olsun(&mut komut);
         if let Some(k) = &s.calisma_klasoru {
             komut.current_dir(k);
         }

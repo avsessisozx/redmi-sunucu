@@ -19,6 +19,7 @@ pub struct Ayar {
     /// Günlük dosyası (boşsa sadece bellekte tutulur).
     pub gunluk_dosyasi: Option<PathBuf>,
     pub pil: PilAyar,
+    pub tailscale: TailscaleAyar,
     #[serde(rename = "servis")]
     pub servisler: Vec<ServisAyar>,
 }
@@ -42,6 +43,34 @@ pub struct PilAyar {
     pub sysfs_kok: PathBuf,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TailscaleAyar {
+    /// Uzaktan erişim (Tailscale) açık mı.
+    pub aktif: bool,
+    /// true: TUN arayüzü dene (telefonun yönlendirmesine dokunur). false: userspace (güvenli varsayılan).
+    pub tun: bool,
+    /// Tailscale'de görünecek cihaz adı.
+    pub makine_adi: String,
+    /// Giriş bilgisi ve durum dosyaları.
+    pub durum_klasoru: PathBuf,
+    /// tailscaled/tailscale programlarının klasörü. Boşsa bu programın klasörü.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub program_klasoru: Option<PathBuf>,
+}
+
+impl Default for TailscaleAyar {
+    fn default() -> Self {
+        TailscaleAyar {
+            aktif: true,
+            tun: false,
+            makine_adi: "redmi-sunucu".into(),
+            durum_klasoru: PathBuf::from("/data/adb/redmi-sunucu/tailscale"),
+            program_klasoru: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct ServisAyar {
@@ -61,6 +90,7 @@ impl Default for Ayar {
             dosya_klasoru: PathBuf::from("/sdcard/Sunucu"),
             gunluk_dosyasi: Some(PathBuf::from("/data/adb/redmi-sunucu/gunluk.txt")),
             pil: PilAyar::default(),
+            tailscale: TailscaleAyar::default(),
             servisler: Vec::new(),
         }
     }
@@ -137,6 +167,10 @@ impl Ayar {
         }
         if p.aralik_sn == 0 {
             return Err("pil.aralik_sn 0 olamaz".into());
+        }
+        let m = &self.tailscale.makine_adi;
+        if m.is_empty() || m.len() > 63 || !m.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            return Err("tailscale.makine_adi sadece harf, rakam ve - içermeli (en çok 63)".into());
         }
         for s in &self.servisler {
             if s.ad.trim().is_empty() || s.komut.trim().is_empty() {

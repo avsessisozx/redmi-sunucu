@@ -6,6 +6,7 @@ mod denetci;
 #[macro_use]
 mod gunluk;
 mod pil;
+mod tailscale;
 mod web;
 
 use std::path::PathBuf;
@@ -106,7 +107,7 @@ fn calistir(ayar: ayar::Ayar, uretildi: bool, ayar_yolu: PathBuf) -> i32 {
             return 1;
         }
     };
-    calisma.block_on(async move { calistir_async(ayar).await })
+    calisma.block_on(async move { calistir_async(ayar, ayar_yolu).await })
 }
 
 async fn kapatma_sinyali() {
@@ -131,12 +132,20 @@ async fn kapatma_sinyali() {
     }
 }
 
-async fn calistir_async(ayar: ayar::Ayar) -> i32 {
+async fn calistir_async(mut ayar: ayar::Ayar, ayar_yolu: PathBuf) -> i32 {
+    // Ayar klasöründe "ayar-yok-tailscale" dosyası varsa uzaktan erişim kapalı.
+    let veri_klasoru = ayar_yolu.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    if veri_klasoru.join("ayar-yok-tailscale").exists() {
+        ayar.tailscale.aktif = false;
+    }
     let ayar = Arc::new(ayar);
     let (kapat_tx, kapat_rx) = tokio::sync::watch::channel(false);
 
     let pil_durumu: pil::PaylasilanPil = Default::default();
     let pil_is = tokio::spawn(pil::dongu(ayar.pil.clone(), pil_durumu.clone(), kapat_rx.clone()));
+
+    let uzak: tailscale::PaylasilanUzak = Default::default();
+    let uzak_is = tokio::spawn(tailscale::dongu(ayar.tailscale.clone(), uzak.clone(), kapat_rx.clone()));
 
     let servisler = denetci::baslangic_listesi(&ayar.servisler);
     let mut servis_isleri = Vec::new();
@@ -162,6 +171,7 @@ async fn calistir_async(ayar: ayar::Ayar) -> i32 {
         ayar: ayar.clone(),
         pil: pil_durumu,
         servisler,
+        uzak,
         baslangic: Instant::now(),
         dinleme,
     };
@@ -175,6 +185,7 @@ async fn calistir_async(ayar: ayar::Ayar) -> i32 {
     bilgi!("Kapanıyor...");
     let _ = kapat_tx.send(true);
     let _ = tokio::time::timeout(Duration::from_secs(5), pil_is).await;
+    let _ = tokio::time::timeout(Duration::from_secs(5), uzak_is).await;
     for is in servis_isleri {
         let _ = tokio::time::timeout(Duration::from_secs(3), is).await;
     }

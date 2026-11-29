@@ -5,6 +5,9 @@ if [ "$ARCH" != "arm64" ]; then
 fi
 set_perm "$MODPATH/redmi-sunucu" 0 0 0755
 set_perm "$MODPATH/service.sh" 0 0 0755
+for f in tailscaled tailscale aria2c; do
+  [ -f "$MODPATH/$f" ] && set_perm "$MODPATH/$f" 0 0 0755
+done
 mkdir -p /data/adb/redmi-sunucu
 chmod 700 /data/adb/redmi-sunucu
 ui_print "- Redmi Sunucu kuruldu."

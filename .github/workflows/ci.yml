@@ -26,8 +26,10 @@ jobs:
         run: cargo clippy --release -- -D warnings
       - name: Derle
         run: cargo build --release
-      - name: Uçtan uca test (sahte pil)
-        run: bash tests/host_test.sh target/release/redmi-sunucu
+      - name: Tailscale indir (PC testi için)
+        run: bash scripts/tailscale_indir.sh amd64 ek-pc
+      - name: Uçtan uca test (sahte pil + Tailscale)
+        run: bash tests/host_test.sh target/release/redmi-sunucu ek-pc
 
   android-derle:
     name: Android derleme
@@ -46,10 +48,17 @@ jobs:
           file target/aarch64-linux-android/release/redmi-sunucu | tee /dev/stderr | grep -q "ARM aarch64"
           file target/x86_64-linux-android/release/redmi-sunucu | grep -q "x86-64"
           ls -la target/*-linux-android/release/redmi-sunucu
+      - name: Ek programlar (Tailscale)
+        run: |
+          STRIP="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          bash scripts/tailscale_indir.sh arm64 ek-arm64 "$STRIP"
+          bash scripts/tailscale_indir.sh amd64 ek-x86_64 "$STRIP"
+          file ek-arm64/tailscaled | grep -q "ARM aarch64"
       - name: Magisk zip
         run: |
           SURUM=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
-          bash scripts/paketle.sh "$SURUM" target/aarch64-linux-android/release/redmi-sunucu "redmi-sunucu-v$SURUM.zip"
+          bash scripts/paketle.sh "$SURUM" target/aarch64-linux-android/release/redmi-sunucu "redmi-sunucu-v$SURUM.zip" ek-arm64
+          unzip -l "redmi-sunucu-v$SURUM.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: android
@@ -57,6 +66,7 @@ jobs:
             target/aarch64-linux-android/release/redmi-sunucu
             target/x86_64-linux-android/release/redmi-sunucu
             redmi-sunucu-v*.zip
+            ek-x86_64
 
   emulator-testi:
     name: Android emülatör testi
@@ -81,7 +91,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash tests/emulator_test.sh cikti/target/x86_64-linux-android/release/redmi-sunucu
+          script: bash tests/emulator_test.sh cikti/target/x86_64-linux-android/release/redmi-sunucu cikti/ek-x86_64
 
   yayin:
     name: Sürüm yayınla
