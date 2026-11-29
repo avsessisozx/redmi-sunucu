@@ -50,7 +50,14 @@ adb shell su -c "svc power reboot"
 ## Evde bilgisayardan yapılacaklar (her yeni sürümden sonra)
 
 - [ ] Yeni sürümü telefona kur (yukarıdaki komutlar), yeniden başlat.
+- [ ] v0.2.0 Tailscale: panelde "Uzaktan erişim" kartındaki linkle giriş yap; cebindeki telefona Tailscale kur, mobil veriyle `http://100.x.x.x:8080` aç. Kart "Bağlı" demeli.
+
+## Sürümler
+
+- v0.2.0 — 2026-11-29 — Tailscale (userspace kipi, Rust programı tailscaled'i kendisi başlatıp denetler; service.sh değişmedi). Yetim servis düzeltmesi (PR_SET_PDEATHSIG).
+  - Doğrulandı (CI): PC'de ve Android x86_64 emülatörde tailscaled başlıyor, giriş linki geliyor, kill -9 sonrası tek kopya. Zip ~19 MB.
+  - Doğrulanmadı (telefon): giriş, dışarıdan erişim, arm64'te tailscaled.
 
 ## Devam noktası
 
-- Kişisel bilgi temizliği yapıldı, DURUM.md main'den kaldırıldı. Sıradaki: madde 1 (Tailscale).
+- v0.2.0 yayınlandı. Sıradaki: madde 2 (Güncelle düğmesi, src/guncelleme.rs yazılıyor; ureq+rustls).
