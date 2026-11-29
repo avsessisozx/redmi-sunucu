@@ -1,31 +1,56 @@
-# DURUM — redmi-sunucu
+# DURUM — Redmi Sunucu (devam notu)
 
-## Son sürüm
-- v0.1.0 — 2026-11-28 — ilk iskelet
+Son güncelleme: 2026-11-29. Bu dosya, işi devralan oturumun nereden devam edeceğini anlatır. Sadece `durum` dalında durur (main'de yok).
 
-## Yapılanlar (v0.1.0)
-- Rust program (axum): web paneli, dosya sunucusu (yükle/indir/klasör/sil), Basic Auth, yol güvenliği
-- Pil koruması: sysfs kontrol dosyası otomatik bulma (input_suspend öncelikli), %40-80, 45 °C, kapanışta şarjı açma; `pil-test [--dene]`
-- Servis denetçisi ([[servis]]), artan bekleme ile yeniden başlatma
-- Magisk modülü: service.sh (boot bekleme, wake_lock, deviceidle disable, oom -1000, çökme döngüsü), uninstall.sh
-- Hata raporu + günlük sekmesi
-- Bağlantı katmanı: src/baglanti.rs — şimdilik LAN, çift yığın (IPv4+IPv6) dinleme
+**Uyarı:** Repo herkese açık; bu dal da okunabilir. Buraya ev IP'si, internet sağlayıcısı, şifre, anahtar, hesap bilgisi gibi kişisel/güvenlik bilgisi YAZMA.
 
-## Doğrulama
-- DOĞRULANDI (CI): birim testleri, PC uçtan uca test (sahte pil), Android x86_64 emülatör (API 31, root): API testi, pil okuma, service.sh ile açılış, oom, çökme sonrası yeniden başlama
-- DOĞRULANMADI: gerçek Redmi Note 10 Pro (arm64) üzerinde çalışma, Magisk kurulumu, gerçek şarj kesme (sweet kernel'inde hangi dosya çalışıyor), wake_lock etkisi, ekran kapalı uzun süre çalışma
+## Şu an ne çalışıyor (gerçek telefonda doğrulandı)
 
-## Kalanlar
-- Gerçek telefona kurulum + `pil-test --dene`
-- Dış erişim: kullanıcı Superonline'da, traceroute'a göre muhtemelen CGNAT (2. atlama 10.176.0.1); IPv6 var. Seçenekler: IPv6 doğrudan / gerçek IP talebi + WireGuard / aracı VPS
-- Telegram indirme botu servisi (yt-dlp gerekiyor → Python)
+- **Telefon:** Redmi Note 10 Pro (`sweet`), ekranı kırık. ROM: AOSP 13 (user build), arm64. Bootloader açık. Recovery: OrangeFox.
+- **Root:** Magisk v31.1. ADB'nin (`com.android.shell`) root izni Magisk > Süper Kullanıcı > + ile elle verildi (onay penceresi çıkmıyor).
+- **Modül:** v0.1.1 kurulu. Açılışta kendiliğinden başlıyor; kablosuz ADB her açılışta 5555'te açık.
+- **Ağ:** Telefon ev Wi-Fi'sinde (IP sabit değil). Panel: `http://TELEFON_IP:8080`, kullanıcı `admin`, şifre telefonda (`su -c /data/adb/modules/redmi-sunucu/redmi-sunucu sifre`).
+- **Pil koruması:** `battery/input_suspend` ile çalışıyor; %97'de şarjı kesti. %40'ta yeniden açması henüz gözlenmedi.
+- **API testi** (`tests/api_test.sh`) ev ağı üzerinden gerçek telefonda 22/22 geçti (v0.1.1).
+- **Dahili depolama** açılışta kilit açılmadan erişilebilir.
+- **Bilgisayardan ekran:** [telefon-ekrani](https://github.com/avsessisozx/telefon-ekrani) kablosuz bağlanıyor (scrcpy).
+
+## Kurulum/güncelleme (bilgisayardan)
+
+```
+adb connect TELEFON_IP:5555
+adb push redmi-sunucu-vX.Y.Z.zip /data/local/tmp/
+adb shell su -c "magisk --install-module /data/local/tmp/redmi-sunucu-vX.Y.Z.zip"
+adb shell su -c "svc power reboot"
+```
+
+## Sıradaki işler (öncelik sırasıyla)
+
+1. **Dış erişim (Tailscale).** `tailscaled` + `tailscale` arm64 statik ikilileri modülde, `service.sh`'den root olarak başlat (önce TUN, olmazsa `--tun=userspace-networking`). Durum `/data/adb/redmi-sunucu/tailscale/`. Panelde "Uzaktan erişim" kartı: durum, Tailscale IP'si, giriş linki. `ayar-yok-tailscale` ile kapatılır.
+2. **Panelden güncelleme.** "Güncelle" düğmesi: GitHub son sürüm → zip indir → `magisk --install-module` → yeniden başlatmayı sor.
+3. **Uzaktan indirme ("İndir" sekmesi).** aria2 (arm64 statik): http/https, torrent, magnet → `/sdcard/Sunucu/İndirilenler`. İlerleme, hız, iptal, günlük. En çok 2 aynı anda; boş alan %5 altında durdur.
+4. **Panelde video oynatma.** `api/indir`'e HTTP Range desteği + panelde oynatıcı.
+5. **Sonra, deneme gerektirir:** yt-dlp (Android bionic'te belirsiz), ffmpeg ile düşük kaliteye çevirme.
+
+## Kurallar (kullanıcı tercihi)
+
+- Kullanıcıyla Türkçe, kısa, sade konuş; o programcı değil.
+- Derle, test et (CI: PC testleri + Android emülatör testi), geçince `Cargo.toml` sürümünü artır ve yayınla (main'e push → CI kendisi yayınlar). `NOTLAR.md` sadece o sürümün notu: eklenen, düzelen, **denenmeyen**.
+- Gerçek telefonda denenmeyen hiçbir şeyi "çalışıyor" diye söyleme; "emülatörde geçti, telefonda denenmedi" de.
+- Emülatör testinde `service.sh` çalıştırılırken kablosuz ADB kapalı tutulur (`ayar-yok-kablosuz-adb`), yoksa adbd yeniden başlar ve test kopar.
+- Modemden port açma önerme; dış erişim şifreli tünelle.
+- Repoya (kod, README, NOTLAR, commit mesajı, bu dal) kişisel/güvenlik bilgisi ve konuşma linki yazma.
+- Bulut oturumu telefona erişemez. Telefon gerektiren adımları "Evde bilgisayardan yapılacaklar" listesine yaz.
+- DURUM.md sadece `durum` dalında; main'e koyma.
 
 ## Yayın yöntemi
-- Bu oturumdan tag push 403 veriyor. CI, main'e gelen yeni Cargo.toml sürümünü testler geçince kendisi yayınlıyor (NOTLAR.md = sadece o sürümün notu). Yeni sürüm: Cargo.toml version + NOTLAR.md güncelle, main'e push.
 
-## Bilinen sorunlar
-- Panel HTTP (şifreleme yok) — sadece LAN için
-- Saat damgaları sabit UTC+3
+- Bulut oturumundan tag push 403 verebilir. CI, main'e gelen yeni Cargo.toml sürümünü testler geçince kendisi yayınlar (`NOTLAR.md` = sürüm notu).
+
+## Evde bilgisayardan yapılacaklar (her yeni sürümden sonra)
+
+- [ ] Yeni sürümü telefona kur (yukarıdaki komutlar), yeniden başlat.
 
 ## Devam noktası
-- v0.1.0 yayınlandı (release: redmi-sunucu-v0.1.0.zip + redmi-sunucu-arm64); sıradaki adım: telefon bağlanınca ADB ile kurulum ve pil-test
+
+- Kişisel bilgi temizliği yapıldı, DURUM.md main'den kaldırıldı. Sıradaki: madde 1 (Tailscale).
