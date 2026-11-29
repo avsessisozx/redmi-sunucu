@@ -51,6 +51,8 @@ adb push "$KOK/magisk/service.sh" $M/service.sh >/dev/null
 adb push "$PROG" $M/redmi-sunucu >/dev/null
 adb shell chmod 755 $M/service.sh $M/redmi-sunucu
 adb shell "rm -rf /data/adb/redmi-sunucu"
+# Kablosuz ADB adbd'yi yeniden başlatır ve testin bağlantısını koparır; testte kapalı tut
+adb shell "mkdir -p /data/adb/redmi-sunucu && touch /data/adb/redmi-sunucu/ayar-yok-kablosuz-adb"
 adb shell "setsid sh $M/service.sh > /dev/null 2>&1 < /dev/null &"
 for i in $(seq 1 90); do curl -s http://127.0.0.1:18080/saglik | grep -q tamam && break; sleep 1; done
 curl -s http://127.0.0.1:18080/saglik | grep -q tamam && echo "  GEÇTİ: açılış betiği sunucuyu başlattı" || { adb shell cat /data/adb/redmi-sunucu/cikti.txt; echo "KALDI: betik"; exit 1; }
