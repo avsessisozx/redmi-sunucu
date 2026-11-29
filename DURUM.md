@@ -51,6 +51,7 @@ adb shell su -c "svc power reboot"
 
 - [ ] Yeni sürümü telefona kur (yukarıdaki komutlar), yeniden başlat.
 - [ ] v0.2.0 Tailscale: panelde "Uzaktan erişim" kartındaki linkle giriş yap; cebindeki telefona Tailscale kur, mobil veriyle `http://100.x.x.x:8080` aç. Kart "Bağlı" demeli.
+- [ ] v0.3.0 Güncelle: v0.3.0'ı bilgisayarla kur. Sonraki sürüm çıkınca panelde "Güncelle"ye bas, sonra "Telefonu yeniden başlat". Panel yeni sürümü göstermeli. (Gerçek Magisk kurulumu ilk kez burada denenecek.)
 
 ## Sürümler
 
@@ -58,6 +59,11 @@ adb shell su -c "svc power reboot"
   - Doğrulandı (CI): PC'de ve Android x86_64 emülatörde tailscaled başlıyor, giriş linki geliyor, kill -9 sonrası tek kopya. Zip ~19 MB.
   - Doğrulanmadı (telefon): giriş, dışarıdan erişim, arm64'te tailscaled.
 
+- v0.3.0 — 2026-11-29 — Panelden güncelleme (src/guncelleme.rs, ureq+rustls+webpki-roots; CI'da ring için CC_* ayarlı). Açılışta + 12 saatte bir kontrol.
+  - Doğrulandı (CI): Android emülatörde gerçek GitHub HTTPS kontrolü; sahte GitHub + sahte magisk ile indir/doğrula/kur/yeniden başlat komutu; bozuk dosya reddi (PC).
+  - Doğrulanmadı: gerçek Magisk kurulumu ve yeniden başlatma.
+  - Test notu: test betiklerinde pipefail kaldırıldı ("curl | grep -q" SIGPIPE yanlış hatası).
+
 ## Devam noktası
 
-- v0.2.0 yayınlandı. Sıradaki: madde 2 (Güncelle düğmesi, src/guncelleme.rs yazılıyor; ureq+rustls).
+- v0.3.0 yayınlandı. Sıradaki: madde 3 (İndir, src/indirme.rs yazıldı, PC testi geçti; CI'ya gönderilecek → v0.4.0).
