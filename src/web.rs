@@ -302,21 +302,120 @@ fn yuzde_kodla(s: &str) -> String {
     o
 }
 
-async fn api_indir(State(d): State<Durum>, Query(q): Query<YolSorgu>) -> Result<Response, Hata> {
+#[derive(Deserialize)]
+struct IndirSorgu {
+    #[serde(default)]
+    yol: String,
+    /// 1 ise tarayıcıda göster/oynat (inline), yoksa indir.
+    #[serde(default)]
+    gor: Option<u8>,
+}
+
+/// Dosya uzantısına göre içerik türü (tarayıcıda oynatma/gösterme için).
+pub fn icerik_turu(ad: &str) -> &'static str {
+    let uzanti = ad.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    match uzanti.as_str() {
+        "mp4" | "m4v" => "video/mp4",
+        "webm" => "video/webm",
+        "mkv" => "video/x-matroska",
+        "mov" => "video/quicktime",
+        "avi" => "video/x-msvideo",
+        "3gp" => "video/3gpp",
+        "ts" => "video/mp2t",
+        "mp3" => "audio/mpeg",
+        "m4a" | "aac" => "audio/mp4",
+        "ogg" | "oga" => "audio/ogg",
+        "opus" => "audio/opus",
+        "flac" => "audio/flac",
+        "wav" => "audio/wav",
+        "jpg" | "jpeg" => "image/jpeg",
+        "png" => "image/png",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "pdf" => "application/pdf",
+        "txt" | "log" | "md" | "srt" | "vtt" | "toml" | "json" | "csv" => "text/plain; charset=utf-8",
+        _ => "application/octet-stream",
+    }
+}
+
+/// "Range: bytes=..." başlığını çözer. Tek aralık desteklenir.
+/// Ok(None): aralık yok ya da desteklenmiyor (tüm dosya gönderilir). Err: karşılanamaz (416).
+pub fn aralik_coz(deger: Option<&str>, boyut: u64) -> Result<Option<(u64, u64)>, ()> {
+    let Some(d) = deger else { return Ok(None) };
+    let Some(r) = d.trim().strip_prefix("bytes=") else { return Ok(None) };
+    if r.contains(',') {
+        return Ok(None);
+    }
+    let Some((a, b)) = r.split_once('-') else { return Ok(None) };
+    let (a, b) = (a.trim(), b.trim());
+    if boyut == 0 {
+        return Err(());
+    }
+    let (bas, son) = if a.is_empty() {
+        let n: u64 = b.parse().map_err(|_| ())?;
+        if n == 0 {
+            return Err(());
+        }
+        (boyut.saturating_sub(n), boyut - 1)
+    } else {
+        let bas: u64 = a.parse().map_err(|_| ())?;
+        let son = if b.is_empty() { boyut - 1 } else { b.parse::<u64>().map_err(|_| ())?.min(boyut - 1) };
+        (bas, son)
+    };
+    if bas > son || bas >= boyut {
+        return Err(());
+    }
+    Ok(Some((bas, son)))
+}
+
+async fn api_indir(State(d): State<Durum>, Query(q): Query<IndirSorgu>, basliklar: HeaderMap) -> Result<Response, Hata> {
+    use tokio::io::{AsyncReadExt, AsyncSeekExt};
     let yol = guvenli_yol(&d.ayar.dosya_klasoru, &q.yol)?;
     let m = tokio::fs::metadata(&yol).await.map_err(|_| bulunamadi("dosya yok"))?;
     if m.is_dir() {
         return Err(kotu("klasör indirilemez"));
     }
-    let dosya = tokio::fs::File::open(&yol).await.map_err(ic)?;
+    let boyut = m.len();
     let ad = yol.file_name().map(|a| a.to_string_lossy().to_string()).unwrap_or_default();
-    let ascii: String = ad.chars().map(|c| if c.is_ascii_graphic() && c != '"' { c } else { '_' }).collect();
-    let mut yanit = Response::new(Body::from_stream(tokio_util::io::ReaderStream::new(dosya)));
+    let aralik = basliklar.get(header::RANGE).and_then(|v| v.to_str().ok());
+    let secim = match aralik_coz(aralik, boyut) {
+        Ok(s) => s,
+        Err(()) => {
+            let mut y = Response::new(Body::empty());
+            *y.status_mut() = StatusCode::RANGE_NOT_SATISFIABLE;
+            y.headers_mut().insert(header::CONTENT_RANGE, HeaderValue::from_str(&format!("bytes */{boyut}")).map_err(ic)?);
+            return Ok(y);
+        }
+    };
+    let mut dosya = tokio::fs::File::open(&yol).await.map_err(ic)?;
+    let (durum, uzunluk) = match secim {
+        Some((bas, son)) => {
+            dosya.seek(std::io::SeekFrom::Start(bas)).await.map_err(ic)?;
+            (StatusCode::PARTIAL_CONTENT, son - bas + 1)
+        }
+        None => (StatusCode::OK, boyut),
+    };
+    let akis = tokio_util::io::ReaderStream::with_capacity(dosya.take(uzunluk), 64 * 1024);
+    let mut yanit = Response::new(Body::from_stream(akis));
+    *yanit.status_mut() = durum;
     let h = yanit.headers_mut();
-    h.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/octet-stream"));
-    h.insert(header::CONTENT_LENGTH, HeaderValue::from(m.len()));
+    let gor = q.gor == Some(1);
+    h.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static(if gor { icerik_turu(&ad) } else { "application/octet-stream" }),
+    );
+    h.insert(header::CONTENT_LENGTH, HeaderValue::from(uzunluk));
+    h.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+    // Tarayıcı türü tahmin etmesin: .html/.svg gibi dosyalar hiçbir zaman sayfa olarak açılmaz
+    // (icerik_turu listesinde yoklar, indirilirler).
+    h.insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+    if let Some((bas, son)) = secim {
+        h.insert(header::CONTENT_RANGE, HeaderValue::from_str(&format!("bytes {bas}-{son}/{boyut}")).map_err(ic)?);
+    }
+    let ascii: String = ad.chars().map(|c| if c.is_ascii_graphic() && c != '"' { c } else { '_' }).collect();
     if let Ok(v) = HeaderValue::from_str(&format!(
-        "attachment; filename=\"{ascii}\"; filename*=UTF-8''{}",
+        "{}; filename=\"{ascii}\"; filename*=UTF-8''{}",
+        if gor { "inline" } else { "attachment" },
         yuzde_kodla(&ad)
     )) {
         h.insert(header::CONTENT_DISPOSITION, v);
@@ -699,6 +798,22 @@ mod testler {
         h.insert(header::AUTHORIZATION, format!("Basic {kod}").parse().unwrap());
         assert!(giris_gecerli(&h, "admin", "gizli"));
         assert!(!giris_gecerli(&h, "admin", "gizlii"));
+    }
+
+    #[test]
+    fn aralik() {
+        assert_eq!(aralik_coz(None, 100), Ok(None));
+        assert_eq!(aralik_coz(Some("bytes=0-9"), 100), Ok(Some((0, 9))));
+        assert_eq!(aralik_coz(Some("bytes=90-"), 100), Ok(Some((90, 99))));
+        assert_eq!(aralik_coz(Some("bytes=-10"), 100), Ok(Some((90, 99))));
+        assert_eq!(aralik_coz(Some("bytes=50-500"), 100), Ok(Some((50, 99))));
+        assert_eq!(aralik_coz(Some("bytes=100-"), 100), Err(()));
+        assert_eq!(aralik_coz(Some("bytes=20-10"), 100), Err(()));
+        assert_eq!(aralik_coz(Some("bytes=0-1,5-6"), 100), Ok(None));
+        assert_eq!(aralik_coz(Some("satirlar=0-1"), 100), Ok(None));
+        assert_eq!(aralik_coz(Some("bytes=0-"), 0), Err(()));
+        assert_eq!(icerik_turu("Film.MP4"), "video/mp4");
+        assert_eq!(icerik_turu("a.exe"), "application/octet-stream");
     }
 
     #[test]

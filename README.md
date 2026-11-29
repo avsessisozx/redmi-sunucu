@@ -6,6 +6,7 @@ Ekranı çalışmayan, root'lu bir Android telefonu (Redmi Note 10 Pro) 7/24 aç
 
 - **Web paneli:** pil yüzdesi, sıcaklık, şarj durumu, boş alan, bellek, ağ adresleri
 - **Dosya sunucusu:** tarayıcıdan dosya yükle, indir, klasör aç, sil
+- **Video ve müzik oynatma:** dosya listesinde ▶ Oynat; ileri-geri sarılabilir. Resim, PDF ve metin dosyaları "Aç" ile tarayıcıda görünür
 - **Pil koruması:** pil %40'a inince şarj açılır, %80'e çıkınca kesilir; pil 45 °C'yi geçerse şarj durur. Program kapanırsa şarj her zaman geri açılır.
 - **Servis yöneticisi:** ayarlara eklenen programları başlatır, çökerse yeniden açar
 - **Kendini koruma:** program çökerse 5 sn içinde yeniden başlar; Android'in düşük bellekte öldürmesine, ekran kapalıyken uyumasına ve ağı kısmasına karşı ayarlıdır
@@ -102,4 +103,4 @@ Panel şifrelidir. Ev ağında bağlantı şifrelenmez (HTTP). Dışarıdan eri�
 
 ## Yol haritası
 
-- Panelde video oynatma
+- YouTube/Instagram indirme (yt-dlp; Android'de çalışması denenecek)

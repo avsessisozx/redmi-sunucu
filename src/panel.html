@@ -37,6 +37,10 @@
   .araclar { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
   #ilerleme { color:var(--soluk); font-size:13px; }
   .gizli { display:none; }
+  #oynatici { position:fixed; inset:0; background:rgba(0,0,0,.92); z-index:6; display:none; flex-direction:column; align-items:center; justify-content:center; padding:12px; }
+  #oynatici.acik { display:flex; }
+  #oynatici video, #oynatici audio { max-width:100%; max-height:80vh; width:100%; background:#000; border-radius:8px; }
+  #oynatici .ust { width:100%; max-width:1000px; display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
   #mesaj { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:#22303a; border:1px solid var(--cizgi); padding:10px 16px; border-radius:10px; display:none; z-index:5; max-width:90vw; }
 </style>
 </head>
@@ -147,6 +151,11 @@
     </div>
   </section>
 </main>
+<div id="oynatici">
+  <div class="ust"><span class="ad" id="oynaticiAd"></span><span><a class="dugme" id="oynaticiIndir" href="#">İndir</a> <button id="oynaticiKapat">Kapat</button></span></div>
+  <div id="oynaticiYer" style="width:100%;max-width:1000px"></div>
+  <p class="etiket" id="oynaticiNot" style="margin-top:8px"></p>
+</div>
 <div id="mesaj"></div>
 <script>
 const $ = s => document.querySelector(s);
@@ -177,7 +186,7 @@ async function durumYukle() {
   $('#pilSicak').className = 'deger ' + (p.sicaklik >= 45 ? 'kirmizi' : p.sicaklik >= 40 ? 'sari' : '');
   const TR = { 'Charging':'Şarj oluyor', 'Discharging':'Pilden', 'Not charging':'Şarj olmuyor', 'Full':'Dolu', 'Unknown':'Bilinmiyor' };
   $('#pilSarj').textContent = (TR[p.durum] || p.durum || '-') + (p.koruma_aktif ? (p.sarj_izni ? ' · izinli' : ' · kesik') : '');
-  $('#pilKarar').textContent = p.koruma_aktif ? 'Koruma: ' + p.son_karar : 'Koruma pasif: ' + (p.son_karar || 'şarj kontrol dosyası yok');
+  $('#pilKarar').textContent = p.koruma_aktif ? 'Koruma: ' + p.son_karar : 'Koruma pasif' + (p.son_karar && p.son_karar !== 'koruma pasif' ? ': ' + p.son_karar : '');
   if (d.disk) { $('#disk').textContent = boyut(d.disk.bos); $('#diskCubuk').style.width = (100 - d.disk.bos / d.disk.toplam * 100) + '%'; }
   $('#bellek').textContent = d.bellek && d.bellek.toplam ? boyut(d.bellek.bos) : '-';
   $('#sure').textContent = sure(d.sistem_suresi);
@@ -234,6 +243,27 @@ $('#yenidenBaslat').onclick = async () => {
   catch (h) { mesaj('Yeniden başlatılamadı: ' + h.message); }
 };
 
+const VIDEO = ['mp4','m4v','webm','mkv','mov','3gp','avi','ts'], SES = ['mp3','m4a','aac','ogg','oga','opus','flac','wav'], GOSTER = ['jpg','jpeg','png','gif','webp','pdf','txt','log','md','srt'];
+const uzanti = ad => (ad.split('.').pop() || '').toLowerCase();
+const medyaTuru = ad => VIDEO.includes(uzanti(ad)) ? 'video' : SES.includes(uzanti(ad)) ? 'audio' : '';
+const gosterilir = ad => GOSTER.includes(uzanti(ad));
+const simge = ad => medyaTuru(ad) === 'video' ? '🎬' : medyaTuru(ad) === 'audio' ? '🎵' : gosterilir(ad) ? '🖼️' : '📄';
+function oynat(yolu) {
+  const ad = yolu.split('/').pop(), tur = medyaTuru(ad);
+  const el = document.createElement(tur);
+  el.controls = true; el.autoplay = true; el.preload = 'metadata'; el.setAttribute('playsinline', '');
+  el.src = '/api/indir?gor=1&yol=' + encodeURIComponent(yolu);
+  el.onerror = () => { $('#oynaticiNot').textContent = 'Bu tarayıcı bu dosyayı oynatamıyor (kodek desteklenmiyor olabilir; örn. bazı MKV/H.265/AVI dosyaları). İndirip VLC gibi bir oynatıcıyla açabilirsin.'; };
+  $('#oynaticiYer').replaceChildren(el);
+  $('#oynaticiAd').textContent = ad;
+  $('#oynaticiNot').textContent = '';
+  $('#oynaticiIndir').href = '/api/indir?yol=' + encodeURIComponent(yolu);
+  $('#oynatici').classList.add('acik');
+}
+function oynaticiKapat() { const el = $('#oynaticiYer').firstChild; if (el) { el.pause(); el.removeAttribute('src'); el.load(); } $('#oynaticiYer').replaceChildren(); $('#oynatici').classList.remove('acik'); }
+$('#oynaticiKapat').onclick = oynaticiKapat;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#oynatici').classList.contains('acik')) oynaticiKapat(); });
+
 async function dosyaYukle() {
   const d = await (await api('/api/dosyalar?yol=' + encodeURIComponent(yol))).json();
   const parcalar = yol.split('/').filter(Boolean);
@@ -242,7 +272,8 @@ async function dosyaYukle() {
   $('#yolCubugu').innerHTML = h;
   const tam = ad => (yol ? yol + '/' : '') + ad;
   $('#liste').innerHTML = d.girdiler.length ? d.girdiler.map(g => `<tr>
-    <td class="ad">${g.klasor ? `📁 <a href="#" data-git="${kacis(tam(g.ad))}">${kacis(g.ad)}</a>` : `📄 <a href="/api/indir?yol=${encodeURIComponent(tam(g.ad))}">${kacis(g.ad)}</a>`}</td>
+    <td class="ad">${g.klasor ? `📁 <a href="#" data-git="${kacis(tam(g.ad))}">${kacis(g.ad)}</a>` : `${simge(g.ad)} <a href="/api/indir?yol=${encodeURIComponent(tam(g.ad))}">${kacis(g.ad)}</a>`}
+      ${!g.klasor && medyaTuru(g.ad) ? ` <button data-oynat="${kacis(tam(g.ad))}">▶ Oynat</button>` : ''}${!g.klasor && gosterilir(g.ad) ? ` <a class="dugme" target="_blank" rel="noopener" href="/api/indir?gor=1&yol=${encodeURIComponent(tam(g.ad))}">Aç</a>` : ''}</td>
     <td class="sag etiket">${g.klasor ? '' : boyut(g.boyut)}</td>
     <td class="sag"><button class="tehlike" data-sil="${kacis(tam(g.ad))}">Sil</button></td></tr>`).join('')
     : '<tr><td class="etiket">Klasör boş.</td></tr>';
@@ -251,6 +282,8 @@ async function dosyaYukle() {
 document.addEventListener('click', async e => {
   const git = e.target.closest('[data-git]');
   if (git) { e.preventDefault(); yol = git.dataset.git; dosyaYukle().catch(h => mesaj('Hata: ' + h.message)); return; }
+  const oy = e.target.closest('[data-oynat]');
+  if (oy) { oynat(oy.dataset.oynat); return; }
   const sil = e.target.closest('[data-sil]');
   if (sil) {
     if (!confirm(sil.dataset.sil + ' silinsin mi? Klasörse içindekilerle birlikte silinir.')) return;

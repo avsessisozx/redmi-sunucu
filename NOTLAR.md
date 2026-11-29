@@ -1,8 +1,8 @@
-## v0.4.0 — İndir sekmesi
+## v0.5.0 — Panelde video oynatma
 
-- Yeni: panelde "İndir" sekmesi. Doğrudan link (http, https, ftp), magnet ya da .torrent dosyası ver; telefon evdeki internetle `Sunucu/İndirilenler` klasörüne indirir. İlerleme, hız, kalan süre, duraklat, devam, iptal (iptalde yarım dosya silinir).
-- Aynı anda en çok 2 indirme, gerisi sırada bekler. Boş alan %5'in altına düşerse tüm indirmeler duraklar, yer açılınca devam eder. Biten ve başarısız indirmeler günlüğe yazılır.
-- Telefon ya da program yeniden başlarsa yarım indirmeler kaldığı yerden sürer.
-- Hızlı indirme için aria2 modüle eklendi. Ayarlar `[indirme]` bölümünde (hız sınırı, aynı anda indirme sayısı, torrent paylaşım süresi).
-- Emülatörde ve PC'de denendi: doğrudan link (http ve gerçek https), aynı anda 2 sınırı, duraklat/devam/iptal, yarım dosya silme, magnet ve .torrent ekleme, bozuk torrent reddi, yeniden başlatınca devam.
-- **Denenmedi:** gerçek bir torrent/magnet'in sonuna kadar inmesi (testte eş yok), boş alan %5 koruması, gerçek telefonda indirme.
+- Yeni: Dosyalar sekmesinde video ve müzik dosyalarının yanında **▶ Oynat** düğmesi. Tarayıcıda oynar, ileri-geri sarılabilir (HTTP Range desteği). Resim, PDF ve metin dosyaları **Aç** ile yeni sekmede görünür.
+- Dosya indirme artık kaldığı yerden devam edebilir (Range); büyük dosyalar yarıda kesilirse tarayıcı/indirme programı devam ettirebilir.
+- Güvenlik: .html gibi dosyalar tarayıcıda sayfa olarak açılmaz, her zaman indirilir.
+- Düzeldi: pil kartında "Koruma pasif: koruma pasif" tekrarı.
+- PC'de gerçek tarayıcıda (Chromium) denendi: video açıldı, 8. saniyeye sarıldı, hata yok. PC ve emülatörde Range testleri geçti.
+- **Denenmedi:** gerçek telefondaki videolarla, cebindeki telefonun tarayıcısında oynatma. Not: tarayıcının desteklemediği kodekler (bazı MKV, H.265, AVI) oynamayabilir; o zaman indirip VLC ile aç.

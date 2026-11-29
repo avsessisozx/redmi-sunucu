@@ -25,6 +25,25 @@ curl -s "${A[@]}" "$BASE/api/dosyalar?yol=" | grep -q '"buyuk.bin"' && ok "liste
 curl -s "${A[@]}" -o "$GECICI/geri.bin" "$BASE/api/indir?yol=buyuk.bin"
 cmp -s "$GECICI/buyuk.bin" "$GECICI/geri.bin" && ok "indirilen dosya aynı" || fail "indirilen dosya aynı"
 
+echo "-- HTTP Range (video oynatma ve sarma için)"
+basl() { curl -s -D - -o /dev/null "$@" | tr -d '\r'; }
+[ "$(kod "${A[@]}" -H 'Range: bytes=0-99' "$BASE/api/indir?yol=buyuk.bin")" = "206" ] && ok "Range 206" || fail "Range 206"
+cmp -s <(curl -s "${A[@]}" -H 'Range: bytes=0-99' "$BASE/api/indir?yol=buyuk.bin") <(head -c 100 "$GECICI/buyuk.bin") && ok "ilk 100 bayt doğru" || fail "ilk 100 bayt"
+cmp -s <(curl -s "${A[@]}" -H 'Range: bytes=1048576-' "$BASE/api/indir?yol=buyuk.bin") <(tail -c +1048577 "$GECICI/buyuk.bin") && ok "ortadan sona doğru" || fail "ortadan sona"
+cmp -s <(curl -s "${A[@]}" -H 'Range: bytes=-100' "$BASE/api/indir?yol=buyuk.bin") <(tail -c 100 "$GECICI/buyuk.bin") && ok "son 100 bayt doğru" || fail "son 100 bayt"
+basl "${A[@]}" -H 'Range: bytes=1048576-' "$BASE/api/indir?yol=buyuk.bin" | grep -qi '^content-range: bytes 1048576-3145727/3145728$' && ok "Content-Range başlığı" || fail "Content-Range başlığı"
+[ "$(kod "${A[@]}" -H 'Range: bytes=99999999-' "$BASE/api/indir?yol=buyuk.bin")" = "416" ] && ok "dosya dışı aralık 416" || fail "416"
+head -c 2000 /dev/urandom > "$GECICI/film.mp4"
+kod "${A[@]}" -F "dosya=@$GECICI/film.mp4" "$BASE/api/yukle?yol=" >/dev/null
+H="$(basl "${A[@]}" "$BASE/api/indir?gor=1&yol=film.mp4")"
+grep -qi '^content-type: video/mp4' <<< "$H" && grep -qi '^accept-ranges: bytes' <<< "$H" && grep -qi '^content-disposition: inline' <<< "$H" && ok "oynatma başlıkları (video/mp4, inline)" || fail "oynatma başlıkları"
+basl "${A[@]}" "$BASE/api/indir?yol=film.mp4" | grep -qi '^content-disposition: attachment' && ok "normal indirme attachment" || fail "attachment"
+echo "<script>alert(1)</script>" > "$GECICI/x.html"
+kod "${A[@]}" -F "dosya=@$GECICI/x.html" "$BASE/api/yukle?yol=" >/dev/null
+basl "${A[@]}" "$BASE/api/indir?gor=1&yol=x.html" | grep -qi '^content-type: application/octet-stream' && ok "html dosyası sayfa olarak açılmıyor" || fail "html güvenliği"
+kod "${A[@]}" -H 'Content-Type: application/json' -d '{"yol":"film.mp4"}' "$BASE/api/sil" >/dev/null
+kod "${A[@]}" -H 'Content-Type: application/json' -d '{"yol":"x.html"}' "$BASE/api/sil" >/dev/null
+
 echo "merhaba" > "$GECICI/ğüş dosya.txt"
 [ "$(kod "${A[@]}" -F "dosya=@$GECICI/ğüş dosya.txt" "$BASE/api/yukle?yol=")" = "200" ] && ok "Türkçe adlı yükleme" || fail "Türkçe adlı yükleme"
 [ "$(curl -s "${A[@]}" "$BASE/api/indir?yol=%C4%9F%C3%BC%C5%9F%20dosya.txt")" = "merhaba" ] && ok "Türkçe adlı indirme" || fail "Türkçe adlı indirme"
