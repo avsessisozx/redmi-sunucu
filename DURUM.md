@@ -26,6 +26,7 @@ adb shell su -c "svc power reboot"
 
 ## Sıradaki işler (öncelik sırasıyla)
 
+(1-4 yapıldı: v0.2.0-v0.5.0.)
 1. **Dış erişim (Tailscale).** `tailscaled` + `tailscale` arm64 statik ikilileri modülde, `service.sh`'den root olarak başlat (önce TUN, olmazsa `--tun=userspace-networking`). Durum `/data/adb/redmi-sunucu/tailscale/`. Panelde "Uzaktan erişim" kartı: durum, Tailscale IP'si, giriş linki. `ayar-yok-tailscale` ile kapatılır.
 2. **Panelden güncelleme.** "Güncelle" düğmesi: GitHub son sürüm → zip indir → `magisk --install-module` → yeniden başlatmayı sor.
 3. **Uzaktan indirme ("İndir" sekmesi).** aria2 (arm64 statik): http/https, torrent, magnet → `/sdcard/Sunucu/İndirilenler`. İlerleme, hız, iptal, günlük. En çok 2 aynı anda; boş alan %5 altında durdur.
@@ -52,6 +53,9 @@ adb shell su -c "svc power reboot"
 - [ ] Yeni sürümü telefona kur (yukarıdaki komutlar), yeniden başlat.
 - [ ] v0.2.0 Tailscale: panelde "Uzaktan erişim" kartındaki linkle giriş yap; cebindeki telefona Tailscale kur, mobil veriyle `http://100.x.x.x:8080` aç. Kart "Bağlı" demeli.
 - [ ] v0.3.0 Güncelle: v0.3.0'ı bilgisayarla kur. Sonraki sürüm çıkınca panelde "Güncelle"ye bas, sonra "Telefonu yeniden başlat". Panel yeni sürümü göstermeli. (Gerçek Magisk kurulumu ilk kez burada denenecek.)
+- [ ] v0.4.0 İndir: İndir sekmesinde bir doğrudan link (ör. küçük bir https dosyası) ve bir magnet (ör. yasal bir Linux ISO) dene. Bitince Dosyalar > İndirilenler'de görünmeli.
+- [ ] v0.5.0 Video: Dosyalar'da bir .mp4 videonun yanındaki "▶ Oynat"a bas, ileri sar. Cebindeki telefonun tarayıcısında da dene (Tailscale ile).
+- [ ] Sorun çıkarsa: panel > Hata raporu > Kopyala, yeni sohbete yapıştır.
 
 ## Sürümler
 
@@ -64,6 +68,14 @@ adb shell su -c "svc power reboot"
   - Doğrulanmadı: gerçek Magisk kurulumu ve yeniden başlatma.
   - Test notu: test betiklerinde pipefail kaldırıldı ("curl | grep -q" SIGPIPE yanlış hatası).
 
+- v0.4.0 — 2026-11-29 — İndir sekmesi (src/indirme.rs; aria2c abcfy2/aria2-static-build musl statik, sha256 CI'da doğrulanıyor; RPC 127.0.0.1:6801 rastgele gizli anahtarla; Android sertifikaları /system/etc/security/cacerts'tan birleştirilip --ca-certificate; DNS --async-dns-server 1.1.1.1,8.8.8.8; oturum dosyasıyla yeniden başlatınca devam).
+  - Doğrulandı (CI emülatör + PC): http ve gerçek https indirme, 2 eşzamanlı sınırı, duraklat/devam/iptal + yarım dosya silme, magnet/.torrent ekleme, bozuk torrent reddi, yeniden başlatınca devam (PC).
+  - Doğrulanmadı: gerçek torrent/magnet'in sonuna kadar inmesi, %5 boş alan koruması, telefonda.
+- v0.5.0 — 2026-11-29 — Video oynatma: api/indir'e Range (206/416), ?gor=1 ile inline + içerik türü; .html vb. her zaman octet-stream. Panelde oynatıcı katmanı, "Aç" (resim/pdf/metin).
+  - Doğrulandı: PC ve emülatörde Range testleri; PC'de Chromium ile video açma + sarma (webm).
+  - Doğrulanmadı: telefonda, gerçek videolarla, Tailscale üzerinden.
+- Modül zip'i v0.5.0'da ~25 MB (tailscale ~50 MB + aria2 ~14 MB açılmış hâli).
+
 ## Devam noktası
 
-- v0.3.0 yayınlandı. Sıradaki: madde 3 (İndir, src/indirme.rs yazıldı, PC testi geçti; CI'ya gönderilecek → v0.4.0).
+- 1-4. maddeler bitti, v0.5.0 yayınlandı. Sıradaki: kullanıcının evde denemeleri (yukarıdaki liste), sonra madde 5 (yt-dlp / ffmpeg denemesi).
