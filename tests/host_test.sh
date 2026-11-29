@@ -17,6 +17,11 @@ echo "\$@" > "$D/magisk.log"
 [ "\$1" = "--install-module" ] && unzip -l "\$2" | grep -q module.prop
 SH
 chmod +x "$D/sahte-magisk"
+head -c 1048576 /dev/urandom > "$D/gh/dl/kucuk.bin"
+for n in 1 2 3; do head -c 20971520 /dev/urandom > "$D/gh/dl/yavas$n.bin"; done
+IND="$D/dosyalar/İndirilenler"
+printf '#!/bin/sh\ncat "%s/$1"\n' "$IND" > "$D/oku.sh"; printf '#!/bin/sh\ntest -f "%s/$1"\n' "$IND" > "$D/var.sh"; chmod +x "$D/oku.sh" "$D/var.sh"
+ARIA=false; [ -n "$TS" ] && [ -x "$TS/aria2c" ] && ARIA=true
 mkdir -p "$D/sysfs/battery" "$D/dosyalar"
 echo 90 > "$D/sysfs/battery/capacity"
 echo 310 > "$D/sysfs/battery/temp"
@@ -35,6 +40,12 @@ aktif = $([ -n "$TS" ] && echo true || echo false)
 program_klasoru = "${TS:-/yok}"
 durum_klasoru = "$D/ts"
 makine_adi = "redmi-sunucu-ci"
+[indirme]
+aktif = $ARIA
+program_klasoru = "${TS:-/yok}"
+durum_klasoru = "$D/ind"
+rpc_portu = 16801
+hiz_siniri_kb = 300
 [guncelleme]
 otomatik_kontrol = false
 api_adresi = "http://127.0.0.1:18090"
@@ -57,6 +68,22 @@ bash "$(dirname "$0")/api_test.sh" http://127.0.0.1:18080 admin "$SIFRE"
 KONTROL_MAGISK="grep -q 'install-module $D/redmi-sunucu-v9.9.9.zip' '$D/magisk.log'" KONTROL_YENIDEN="test -f '$D/yeniden'" \
   bash "$(dirname "$0")/guncelleme_test.sh" http://127.0.0.1:18080 admin "$SIFRE"
 test -f "$D/redmi-sunucu-v9.9.9.zip" && { echo "KALDI: geçici zip silinmedi"; exit 1; } || echo "  GEÇTİ: geçici zip silindi"
+if [ "$ARIA" = true ]; then
+  INDIRME_OKU="$D/oku.sh" DOSYA_VAR="$D/var.sh" KUCUK_SHA="$(sha256sum "$D/gh/dl/kucuk.bin" | cut -d' ' -f1)" \
+    bash "$(dirname "$0")/indirme_test.sh" http://127.0.0.1:18080 admin "$SIFRE" http://127.0.0.1:18090
+  echo "-- yeniden başlatınca yarım indirme kaldığı yerden sürmeli"
+  curl -s -u "admin:$SIFRE" -H 'Content-Type: application/json' -d '{"link":"http://127.0.0.1:18090/dl/yavas3.bin"}' http://127.0.0.1:18080/api/indirmeler/ekle >/dev/null
+  sleep 4
+  kill -TERM $PID; wait $PID || true
+  "$PROG" --ayar "$D/ayar.toml" & PID=$!
+  for i in $(seq 1 50); do curl -s http://127.0.0.1:18080/saglik >/dev/null && break; sleep 0.2; done
+  for i in $(seq 1 20); do curl -s -u "admin:$SIFRE" http://127.0.0.1:18080/api/indirmeler | grep -q '"ad":"yavas3.bin"' && break; sleep 1; done
+  L="$(curl -s -u "admin:$SIFRE" http://127.0.0.1:18080/api/indirmeler)"
+  echo "$L" | python3 -c "import json,sys; g=[x for x in json.load(sys.stdin)['liste'] if x['ad']=='yavas3.bin']; sys.exit(0 if g and g[0]['durum'] in ('aktif','sirada') and g[0]['inen']>0 else 1)" \
+    && echo "  GEÇTİ: yeniden başlatmadan sonra indirme kaldığı yerden sürüyor" || { echo "$L"; echo "KALDI: indirme oturumu geri gelmedi"; exit 1; }
+  G="$(echo "$L" | python3 -c "import json,sys; print([x for x in json.load(sys.stdin)['liste'] if x['ad']=='yavas3.bin'][0]['gid'])")"
+  curl -s -u "admin:$SIFRE" -H 'Content-Type: application/json' -d "{\"gid\":\"$G\"}" http://127.0.0.1:18080/api/indirmeler/iptal >/dev/null
+fi
 echo "-- bozuk indirme reddedilmeli"
 rm -f "$D/magisk.log"; echo bozuk > "$D/gh/dl/redmi-sunucu-v9.9.9.zip"
 curl -s -u "admin:$SIFRE" -X POST http://127.0.0.1:18080/api/guncelleme/kur >/dev/null
@@ -93,6 +120,9 @@ kill -TERM $PID; wait $PID || true
 if [ -n "$TS" ]; then
   sleep 1
   pgrep -f -- "--statedir=$D/ts" >/dev/null && { echo "KALDI: tailscaled kapanışta durmadı"; exit 1; } || echo "  GEÇTİ: tailscaled kapanışta durdu"
+fi
+if [ "$ARIA" = true ]; then
+  pgrep -f -- "--rpc-listen-port=16801" >/dev/null && { echo "KALDI: aria2 kapanışta durmadı"; exit 1; } || echo "  GEÇTİ: aria2 kapanışta durdu"
 fi
 pgrep -f "sleep 1000" >/dev/null && { echo "KALDI: servis kapanışta öldürülmedi"; exit 1; } || echo "  GEÇTİ: servis kapanışta durdu"
 echo "== PC testi tamam"

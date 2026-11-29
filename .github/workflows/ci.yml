@@ -26,8 +26,12 @@ jobs:
         run: cargo clippy --release -- -D warnings
       - name: Derle
         run: cargo build --release
-      - name: Tailscale indir (PC testi için)
-        run: bash scripts/tailscale_indir.sh amd64 ek-pc
+      - name: Ek programları indir (PC testi için)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash scripts/tailscale_indir.sh amd64 ek-pc
+          bash scripts/aria2_indir.sh x86_64 ek-pc
       - name: Uçtan uca test (sahte pil + Tailscale)
         run: bash tests/host_test.sh target/release/redmi-sunucu ek-pc
 
@@ -51,12 +55,17 @@ jobs:
           file target/aarch64-linux-android/release/redmi-sunucu | tee /dev/stderr | grep -q "ARM aarch64"
           file target/x86_64-linux-android/release/redmi-sunucu | grep -q "x86-64"
           ls -la target/*-linux-android/release/redmi-sunucu
-      - name: Ek programlar (Tailscale)
+      - name: Ek programlar (Tailscale, aria2)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           STRIP="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
           bash scripts/tailscale_indir.sh arm64 ek-arm64 "$STRIP"
           bash scripts/tailscale_indir.sh amd64 ek-x86_64 "$STRIP"
+          bash scripts/aria2_indir.sh aarch64 ek-arm64
+          bash scripts/aria2_indir.sh x86_64 ek-x86_64
           file ek-arm64/tailscaled | grep -q "ARM aarch64"
+          file ek-arm64/aria2c | grep -q "ARM aarch64"
       - name: Magisk zip
         run: |
           SURUM=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)

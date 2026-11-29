@@ -21,6 +21,7 @@ pub struct Ayar {
     pub pil: PilAyar,
     pub tailscale: TailscaleAyar,
     pub guncelleme: GuncellemeAyar,
+    pub indirme: IndirmeAyar,
     #[serde(rename = "servis")]
     pub servisler: Vec<ServisAyar>,
 }
@@ -67,6 +68,54 @@ impl Default for TailscaleAyar {
             tun: false,
             makine_adi: "redmi-sunucu".into(),
             durum_klasoru: PathBuf::from("/data/adb/redmi-sunucu/tailscale"),
+            program_klasoru: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct IndirmeAyar {
+    /// İndir sekmesi (aria2) açık mı.
+    pub aktif: bool,
+    /// İndirilenlerin klasörü. Boşsa dosya_klasoru/İndirilenler.
+    #[serde(skip_serializing_if = "crate::ayar::yol_bos")]
+    pub klasor: PathBuf,
+    /// Aynı anda en çok kaç indirme (diğerleri sırada bekler).
+    pub ayni_anda: u8,
+    /// Boş alan bu yüzdenin altına düşerse indirmeler duraklatılır.
+    pub min_bos_yuzde: u8,
+    /// Torrent bitince kaç dakika paylaşmaya (seed) devam edilsin. 0 = hemen durdur.
+    pub paylasim_dakika: u32,
+    /// Toplam indirme hızı sınırı (KB/sn). 0 = sınırsız.
+    pub hiz_siniri_kb: u32,
+    /// aria2'nin kullanacağı DNS sunucuları (Android'de sistem DNS'i okunamıyor).
+    pub dns_sunuculari: Vec<String>,
+    /// aria2 kontrol portu (sadece telefonun içinden erişilir).
+    pub rpc_portu: u16,
+    /// Oturum, günlük, sertifika dosyaları.
+    pub durum_klasoru: PathBuf,
+    /// aria2c programının klasörü. Boşsa bu programın klasörü.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub program_klasoru: Option<PathBuf>,
+}
+
+pub fn yol_bos(p: &Path) -> bool {
+    p.as_os_str().is_empty()
+}
+
+impl Default for IndirmeAyar {
+    fn default() -> Self {
+        IndirmeAyar {
+            aktif: true,
+            klasor: PathBuf::new(),
+            ayni_anda: 2,
+            min_bos_yuzde: 5,
+            paylasim_dakika: 0,
+            hiz_siniri_kb: 0,
+            dns_sunuculari: vec!["1.1.1.1".into(), "8.8.8.8".into()],
+            rpc_portu: 6801,
+            durum_klasoru: PathBuf::from("/data/adb/redmi-sunucu/indirme"),
             program_klasoru: None,
         }
     }
@@ -127,6 +176,7 @@ impl Default for Ayar {
             pil: PilAyar::default(),
             tailscale: TailscaleAyar::default(),
             guncelleme: GuncellemeAyar::default(),
+            indirme: IndirmeAyar::default(),
             servisler: Vec::new(),
         }
     }
@@ -167,6 +217,10 @@ impl Ayar {
             }
             ayar.kaydet(yol)?;
         }
+        // Kaydettikten sonra çözülür ki dosyaya sabit yol yazılmasın.
+        if yol_bos(&ayar.indirme.klasor) {
+            ayar.indirme.klasor = ayar.dosya_klasoru.join("İndirilenler");
+        }
         Ok((ayar, sifre_uretildi))
     }
 
@@ -203,6 +257,10 @@ impl Ayar {
         }
         if p.aralik_sn == 0 {
             return Err("pil.aralik_sn 0 olamaz".into());
+        }
+        let i = &self.indirme;
+        if i.ayni_anda == 0 || i.min_bos_yuzde > 50 || i.rpc_portu == 0 || i.rpc_portu == self.port {
+            return Err("indirme ayarı hatalı: ayni_anda en az 1, min_bos_yuzde en çok 50, rpc_portu panel portundan farklı olmalı".into());
         }
         let g = &self.guncelleme;
         if g.depo.split('/').count() != 2 || g.depo.contains(char::is_whitespace) || g.yeniden_baslat.is_empty() {

@@ -6,6 +6,7 @@ use crate::denetci::PaylasilanServisler;
 use crate::gunluk;
 use crate::pil::PaylasilanPil;
 use crate::guncelleme::PaylasilanGuncelleme;
+use crate::indirme::Indirici;
 use crate::tailscale::PaylasilanUzak;
 use axum::body::Body;
 use axum::extract::{DefaultBodyLimit, Multipart, Query, Request, State};
@@ -31,6 +32,7 @@ pub struct Durum {
     pub servisler: PaylasilanServisler,
     pub uzak: PaylasilanUzak,
     pub guncelleme: PaylasilanGuncelleme,
+    pub indirici: Indirici,
     pub baslangic: Instant,
     pub dinleme: &'static str,
 }
@@ -52,6 +54,16 @@ pub fn yonlendirici(durum: Durum) -> Router {
         .route("/api/guncelleme/kontrol", post(api_guncelleme_kontrol))
         .route("/api/guncelleme/kur", post(api_guncelleme_kur))
         .route("/api/yeniden-baslat", post(api_yeniden_baslat))
+        .route("/api/indirmeler", get(api_indirmeler))
+        .route("/api/indirmeler/ekle", post(api_indirme_ekle))
+        .route(
+            "/api/indirmeler/torrent",
+            post(api_indirme_torrent).layer(DefaultBodyLimit::max(16 * 1024 * 1024)),
+        )
+        .route("/api/indirmeler/iptal", post(api_indirme_iptal))
+        .route("/api/indirmeler/duraklat", post(api_indirme_duraklat))
+        .route("/api/indirmeler/devam", post(api_indirme_devam))
+        .route("/api/indirmeler/temizle", post(api_indirme_temizle))
         .route("/api/gunluk", get(api_gunluk))
         .route("/api/hata-raporu", get(api_hata_raporu))
         .layer(middleware::from_fn_with_state(durum.clone(), giris_kontrol));
@@ -170,12 +182,12 @@ async fn panel() -> impl IntoResponse {
 }
 
 #[derive(Serialize)]
-struct Disk {
-    toplam: u64,
-    bos: u64,
+pub struct Disk {
+    pub toplam: u64,
+    pub bos: u64,
 }
 
-fn disk_bilgisi(yol: &Path) -> Option<Disk> {
+pub fn disk_bilgisi(yol: &Path) -> Option<Disk> {
     use std::ffi::CString;
     use std::os::unix::ffi::OsStrExt;
     let c = CString::new(yol.as_os_str().as_bytes()).ok()?;
@@ -447,6 +459,131 @@ async fn api_yeniden_baslat(State(d): State<Durum>) -> Result<impl IntoResponse,
     Ok(Json(serde_json::json!({ "tamam": true })))
 }
 
+// ---------- İndirme ----------
+
+fn indirici_hazir(d: &Durum) -> Result<&Indirici, Hata> {
+    if d.indirici.hazir() {
+        Ok(&d.indirici)
+    } else {
+        let m = d.indirici.durum.lock().unwrap_or_else(|e| e.into_inner()).aciklama.clone();
+        Err(Hata(StatusCode::SERVICE_UNAVAILABLE, format!("indirici hazır değil: {m}")))
+    }
+}
+
+fn rpc_hatasi(e: String) -> Hata {
+    Hata(StatusCode::BAD_GATEWAY, e)
+}
+
+async fn api_indirmeler(State(d): State<Durum>) -> impl IntoResponse {
+    let durum = d.indirici.durum.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let (liste, hata) = if d.indirici.hazir() {
+        match d.indirici.liste().await {
+            Ok(l) => (l, None),
+            Err(e) => (Vec::new(), Some(e)),
+        }
+    } else {
+        (Vec::new(), None)
+    };
+    Json(serde_json::json!({
+        "durum": durum,
+        "liste": liste,
+        "hata": hata,
+        "disk": disk_bilgisi(&d.indirici.klasor),
+    }))
+}
+
+#[derive(Deserialize)]
+struct EkleIstek {
+    link: String,
+}
+
+async fn api_indirme_ekle(State(d): State<Durum>, Json(i): Json<EkleIstek>) -> Result<impl IntoResponse, Hata> {
+    let ind = indirici_hazir(&d)?;
+    let link = i.link.trim().to_string();
+    if !crate::indirme::link_gecerli(&link) {
+        return Err(kotu("geçersiz link: sadece http, https, ftp ve magnet linkleri"));
+    }
+    if d.indirici.durum.lock().unwrap_or_else(|e| e.into_inner()).alan_az {
+        return Err(kotu("boş alan az; önce yer aç"));
+    }
+    let gid = ind.rpc("aria2.addUri", vec![serde_json::json!([link])]).await.map_err(rpc_hatasi)?;
+    let kisa: String = link.chars().take(120).collect();
+    bilgi!("İndirme eklendi: {kisa}");
+    Ok(Json(serde_json::json!({ "gid": gid })))
+}
+
+async fn api_indirme_torrent(State(d): State<Durum>, mut cok: Multipart) -> Result<impl IntoResponse, Hata> {
+    let ind = indirici_hazir(&d)?;
+    let mut gidler = Vec::new();
+    while let Some(alan) = cok.next_field().await.map_err(|e| kotu(format!("yükleme okunamadı: {e}")))? {
+        let ad = alan.file_name().unwrap_or("").to_string();
+        let veri = alan.bytes().await.map_err(|e| kotu(format!("yükleme okunamadı: {e}")))?;
+        // .torrent dosyası bencode sözlüğüdür: 'd' ile başlar ve 'info' içerir.
+        if veri.is_empty() || veri[0] != b'd' || !veri.windows(6).any(|w| w == b"4:info") {
+            return Err(kotu(format!("{ad} geçerli bir .torrent dosyası değil")));
+        }
+        let kod = base64::engine::general_purpose::STANDARD.encode(&veri);
+        let gid = ind
+            .rpc("aria2.addTorrent", vec![serde_json::json!(kod)])
+            .await
+            .map_err(rpc_hatasi)?;
+        bilgi!("Torrent eklendi: {ad}");
+        gidler.push(gid);
+    }
+    if gidler.is_empty() {
+        return Err(kotu("dosya gönderilmedi"));
+    }
+    Ok(Json(serde_json::json!({ "gidler": gidler })))
+}
+
+#[derive(Deserialize)]
+struct GidIstek {
+    gid: String,
+}
+
+fn gid_gecerli(g: &str) -> Result<(), Hata> {
+    if g.len() == 16 && g.chars().all(|c| c.is_ascii_hexdigit()) {
+        Ok(())
+    } else {
+        Err(kotu("geçersiz indirme kimliği"))
+    }
+}
+
+async fn api_indirme_iptal(State(d): State<Durum>, Json(i): Json<GidIstek>) -> Result<impl IntoResponse, Hata> {
+    gid_gecerli(&i.gid)?;
+    indirici_hazir(&d)?.iptal(&i.gid).await.map_err(rpc_hatasi)?;
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+async fn api_indirme_duraklat(State(d): State<Durum>, Json(i): Json<GidIstek>) -> Result<impl IntoResponse, Hata> {
+    gid_gecerli(&i.gid)?;
+    indirici_hazir(&d)?
+        .rpc("aria2.forcePause", vec![serde_json::json!(i.gid)])
+        .await
+        .map_err(rpc_hatasi)?;
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+async fn api_indirme_devam(State(d): State<Durum>, Json(i): Json<GidIstek>) -> Result<impl IntoResponse, Hata> {
+    gid_gecerli(&i.gid)?;
+    if d.indirici.durum.lock().unwrap_or_else(|e| e.into_inner()).alan_az {
+        return Err(kotu("boş alan az; önce yer aç"));
+    }
+    indirici_hazir(&d)?
+        .rpc("aria2.unpause", vec![serde_json::json!(i.gid)])
+        .await
+        .map_err(rpc_hatasi)?;
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+async fn api_indirme_temizle(State(d): State<Durum>) -> Result<impl IntoResponse, Hata> {
+    indirici_hazir(&d)?
+        .rpc("aria2.purgeDownloadResult", vec![])
+        .await
+        .map_err(rpc_hatasi)?;
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
 // ---------- Günlük ve hata raporu ----------
 
 async fn api_gunluk() -> impl IntoResponse {
@@ -484,6 +621,13 @@ pub fn hata_raporu_metni(d: &Durum) -> String {
     ekle(format!("Pil ayarı: alt %{} üst %{} max {} °C aktif {}", d.ayar.pil.alt_sinir, d.ayar.pil.ust_sinir, d.ayar.pil.max_sicaklik, d.ayar.pil.aktif));
     ekle(format!("Pil durumu: {}", serde_json::to_string(&pil).unwrap_or_default()));
     ekle(format!("Servisler: {}", serde_json::to_string(&servisler).unwrap_or_default()));
+    {
+        let i = d.indirici.durum.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        ekle(format!(
+            "İndirme: durum {} ({}) aria2 {:?} klasör {} alan az {} yeniden başlatma {}",
+            i.durum, i.aciklama, i.surum, i.klasor, i.alan_az, i.yeniden_baslatma
+        ));
+    }
     {
         let g = d.guncelleme.lock().unwrap_or_else(|e| e.into_inner()).clone();
         ekle(format!(

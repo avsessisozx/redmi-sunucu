@@ -48,6 +48,7 @@
 <nav>
   <button data-sekme="durum" class="secili">Durum</button>
   <button data-sekme="dosyalar">Dosyalar</button>
+  <button data-sekme="indir">İndir</button>
   <button data-sekme="gunluk">Günlük</button>
   <button data-sekme="rapor">Hata raporu</button>
 </nav>
@@ -115,6 +116,24 @@
     </div>
   </section>
 
+  <section id="indir" class="gizli">
+    <div class="kart">
+      <h2>Yeni indirme</h2>
+      <p class="etiket" style="margin:0 0 8px">Linki yapıştır; telefon evdeki internetle indirir. Doğrudan link (http, https, ftp), magnet ya da .torrent dosyası.</p>
+      <div class="araclar">
+        <input id="indLink" type="text" placeholder="https://... ya da magnet:?..." style="flex:1 1 260px; min-width:0; background:#0b1014; color:var(--yazi); border:1px solid var(--cizgi); border-radius:8px; padding:8px 10px; font:inherit">
+        <button id="indEkle" class="secili">İndir</button>
+        <label class="dugme">.torrent seç<input type="file" id="indTorrent" accept=".torrent,application/x-bittorrent" multiple hidden></label>
+      </div>
+      <p class="etiket" id="indBilgi" style="margin:0"></p>
+    </div>
+    <div class="kart">
+      <h2>İndirmeler</h2>
+      <div class="araclar"><button id="indTemizle">Bitenleri listeden kaldır</button><button id="indKlasor">İndirilenler klasörünü aç</button></div>
+      <table><tbody id="indListe"></tbody></table>
+    </div>
+  </section>
+
   <section id="gunluk" class="gizli">
     <div class="kart"><h2>Son olaylar</h2><pre id="gunlukMetin">-</pre></div>
   </section>
@@ -165,6 +184,7 @@ async function durumYukle() {
   $('#psure').textContent = sure(d.program_suresi);
   $('#servisler').innerHTML = d.servisler.length ? '<table>' + d.servisler.map(s =>
     `<tr><td>${kacis(s.ad)}</td><td>${s.aktif ? (s.calisiyor ? '<span class="yesil">çalışıyor</span>' : '<span class="kirmizi">durdu</span>') : 'kapalı'}</td><td class="sag">${s.yeniden_baslatma} yeniden başlatma</td></tr>`).join('') + '</table>' : 'Henüz ekli servis yok.';
+  window._kok = d.dosya_klasoru;
   gunGoster(d.guncelleme || {});
   const u = d.uzak || {};
   const UR = { bagli:['Bağlı','yesil'], giris_gerekli:['Giriş gerekli','sari'], baslatiliyor:['Başlatılıyor','sari'], durdu:['Durdu','sari'], kapali:['Kapalı',''], hata:['Hata','kirmizi'] };
@@ -257,6 +277,51 @@ $('#dosyaSec').onchange = e => {
   x.send(f);
 };
 
+let indKlasorYolu = 'İndirilenler', indDosyaKoku = '';
+function kalan(g) { if (!g.hiz || !g.toplam) return ''; const s = Math.round((g.toplam - g.inen) / g.hiz); return ' · kalan ' + (s >= 3600 ? Math.floor(s/3600) + ' sa ' : '') + (s >= 60 ? Math.floor(s%3600/60) + ' dk' : s + ' sn'); }
+async function indirYukle() {
+  const d = await (await api('/api/indirmeler')).json();
+  const du = d.durum || {};
+  const bos = d.disk ? boyut(d.disk.bos) + ' boş' : '';
+  $('#indBilgi').innerHTML = (du.durum === 'hazir' ? '<span class="yesil">Hazır</span>' : `<span class="${du.durum === 'hata' ? 'kirmizi' : 'sari'}">${kacis(du.aciklama || du.durum)}</span>`) +
+    ` · ${kacis(bos)} · klasör: ${kacis(du.klasor || '-')}` + (du.alan_az ? ' · <span class="kirmizi">Boş alan az, indirmeler duraklatıldı</span>' : '') + (d.hata ? ' · <span class="kirmizi">' + kacis(d.hata) + '</span>' : '');
+  if (du.klasor && window._kok) indKlasorYolu = du.klasor.startsWith(window._kok + '/') ? du.klasor.slice(window._kok.length + 1) : '';
+  const TR = { aktif:['İniyor','yesil'], sirada:['Sırada',''], duraklatildi:['Duraklatıldı','sari'], bitti:['Bitti','yesil'], hata:['Hata','kirmizi'], iptal:['İptal',''] };
+  $('#indListe').innerHTML = d.liste.length ? d.liste.map(g => {
+    const t = TR[g.durum] || [g.durum, ''];
+    const yuzde = g.toplam ? Math.floor(g.inen / g.toplam * 100) : 0;
+    const surer = ['aktif','sirada','duraklatildi'].includes(g.durum);
+    const detay = g.metadata ? 'magnet: eşler aranıyor...' : (boyut(g.inen) + (g.toplam ? ' / ' + boyut(g.toplam) + ' (%' + yuzde + ')' : '') + (g.durum === 'aktif' ? ' · ' + boyut(g.hiz) + '/sn' + kalan(g) + (g.tur === 'torrent' ? ' · ' + g.baglanti + ' bağlantı' : '') : ''));
+    return `<tr><td class="ad">${g.tur === 'torrent' ? '🧲' : '🔗'} ${kacis(g.ad)}
+      <div class="cubuk"><div style="width:${g.durum === 'bitti' ? 100 : yuzde}%"></div></div>
+      <div class="etiket">${kacis(detay)}${g.hata ? ' · <span class="kirmizi">' + kacis(g.hata) + '</span>' : ''}</div></td>
+      <td class="sag"><span class="rozet ${t[1]}">${t[0]}</span></td>
+      <td class="sag">${g.durum === 'aktif' || g.durum === 'sirada' ? `<button data-ind="duraklat" data-gid="${g.gid}">Duraklat</button>` : ''}${g.durum === 'duraklatildi' ? `<button data-ind="devam" data-gid="${g.gid}">Devam</button>` : ''}
+      <button class="${surer ? 'tehlike' : ''}" data-ind="iptal" data-gid="${g.gid}" data-surer="${surer}">${surer ? 'İptal' : 'Kaldır'}</button></td></tr>`;
+  }).join('') : '<tr><td class="etiket">Henüz indirme yok.</td></tr>';
+}
+$('#indEkle').onclick = async () => {
+  const link = $('#indLink').value.trim(); if (!link) return;
+  try { await api('/api/indirmeler/ekle', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ link }) }); $('#indLink').value = ''; mesaj('İndirme eklendi'); indirYukle(); }
+  catch (h) { mesaj('Eklenemedi: ' + h.message); }
+};
+$('#indLink').addEventListener('keydown', e => { if (e.key === 'Enter') $('#indEkle').click(); });
+$('#indTorrent').onchange = async e => {
+  const f = new FormData(); for (const d of e.target.files) f.append('dosya', d, d.name);
+  try { await api('/api/indirmeler/torrent', { method: 'POST', body: f }); mesaj('Torrent eklendi'); indirYukle(); }
+  catch (h) { mesaj('Eklenemedi: ' + h.message); }
+  e.target.value = '';
+};
+$('#indTemizle').onclick = async () => { try { await api('/api/indirmeler/temizle', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' }); indirYukle(); } catch (h) { mesaj('Hata: ' + h.message); } };
+$('#indKlasor').onclick = () => { yol = indKlasorYolu; document.querySelector('nav button[data-sekme="dosyalar"]').click(); };
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-ind]'); if (!b) return;
+  const islem = b.dataset.ind;
+  if (islem === 'iptal' && b.dataset.surer === 'true' && !confirm('İndirme iptal edilsin mi? Yarım inen dosya silinir.')) return;
+  try { await api('/api/indirmeler/' + islem, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ gid: b.dataset.gid }) }); indirYukle(); }
+  catch (h) { mesaj('Hata: ' + h.message); }
+});
+
 async function gunlukYukle() { const s = await (await api('/api/gunluk')).json(); const p = $('#gunlukMetin'); p.textContent = s.join('\n') || '-'; p.scrollTop = p.scrollHeight; }
 async function raporYukle() { $('#raporMetin').textContent = await (await api('/api/hata-raporu')).text(); }
 $('#raporYenile').onclick = () => raporYukle();
@@ -267,11 +332,12 @@ $('#raporKopyala').onclick = async () => {
 };
 
 function yukle() {
-  const f = { durum: durumYukle, dosyalar: dosyaYukle, gunluk: gunlukYukle, rapor: raporYukle }[sekme];
+  const f = { durum: durumYukle, dosyalar: dosyaYukle, indir: indirYukle, gunluk: gunlukYukle, rapor: raporYukle }[sekme];
   f().catch(h => mesaj('Hata: ' + h.message));
 }
 yukle();
 setInterval(() => { if (sekme === 'durum' || sekme === 'gunluk') yukle(); }, 5000);
+setInterval(() => { if (sekme === 'indir') yukle(); }, 2000);
 </script>
 </body>
 </html>

@@ -1,7 +1,8 @@
-## v0.3.0 — Panelden güncelleme
+## v0.4.0 — İndir sekmesi
 
-- Yeni: panelde "Güncelleme" kartı. Yeni sürüm varsa üstte "Yeni sürüm var" yazar; **Güncelle** düğmesi GitHub'dan indirir, doğrular (boyut, sha256, zip içeriği) ve `magisk --install-module` ile kurar. Ardından **Telefonu yeniden başlat** düğmesi çıkar.
-- Program açılışta ve 12 saatte bir yeni sürüme bakar, sadece haber verir (kendisi kurmaz). Kapatmak için ayarda `[guncelleme] otomatik_kontrol = false`.
-- Bu sürümden sonraki güncellemeler bilgisayarsız ve (Tailscale ile) dışarıdan yapılabilir.
-- Emülatörde ve PC'de denendi: gerçek GitHub'dan sürüm okuma (Android'de HTTPS), indirme, doğrulama, bozuk dosyayı reddetme, kurulum komutunun çağrılması, yeniden başlatma komutu.
-- **Denenmedi:** gerçek Magisk ile kurulum ve telefonun yeniden başlaması (emülatörde Magisk yok, sahte magisk ile test edildi).
+- Yeni: panelde "İndir" sekmesi. Doğrudan link (http, https, ftp), magnet ya da .torrent dosyası ver; telefon evdeki internetle `Sunucu/İndirilenler` klasörüne indirir. İlerleme, hız, kalan süre, duraklat, devam, iptal (iptalde yarım dosya silinir).
+- Aynı anda en çok 2 indirme, gerisi sırada bekler. Boş alan %5'in altına düşerse tüm indirmeler duraklar, yer açılınca devam eder. Biten ve başarısız indirmeler günlüğe yazılır.
+- Telefon ya da program yeniden başlarsa yarım indirmeler kaldığı yerden sürer.
+- Hızlı indirme için aria2 modüle eklendi. Ayarlar `[indirme]` bölümünde (hız sınırı, aynı anda indirme sayısı, torrent paylaşım süresi).
+- Emülatörde ve PC'de denendi: doğrudan link (http ve gerçek https), aynı anda 2 sınırı, duraklat/devam/iptal, yarım dosya silme, magnet ve .torrent ekleme, bozuk torrent reddi, yeniden başlatınca devam.
+- **Denenmedi:** gerçek bir torrent/magnet'in sonuna kadar inmesi (testte eş yok), boş alan %5 koruması, gerçek telefonda indirme.

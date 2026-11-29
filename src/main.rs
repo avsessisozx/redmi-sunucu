@@ -6,6 +6,7 @@ mod denetci;
 #[macro_use]
 mod gunluk;
 mod guncelleme;
+mod indirme;
 mod pil;
 mod tailscale;
 mod web;
@@ -151,6 +152,9 @@ async fn calistir_async(mut ayar: ayar::Ayar, ayar_yolu: PathBuf) -> i32 {
     let guncelleme = guncelleme::yeni(web::SURUM);
     let guncelleme_is = tokio::spawn(guncelleme::dongu(ayar.guncelleme.clone(), guncelleme.clone(), kapat_rx.clone()));
 
+    let indirici = indirme::Indirici::yeni(&ayar.indirme);
+    let indirme_is = tokio::spawn(indirme::dongu(ayar.indirme.clone(), indirici.clone(), kapat_rx.clone()));
+
     let servisler = denetci::baslangic_listesi(&ayar.servisler);
     let mut servis_isleri = Vec::new();
     for (i, s) in ayar.servisler.iter().enumerate() {
@@ -177,6 +181,7 @@ async fn calistir_async(mut ayar: ayar::Ayar, ayar_yolu: PathBuf) -> i32 {
         servisler,
         uzak,
         guncelleme,
+        indirici,
         baslangic: Instant::now(),
         dinleme,
     };
@@ -192,6 +197,7 @@ async fn calistir_async(mut ayar: ayar::Ayar, ayar_yolu: PathBuf) -> i32 {
     let _ = tokio::time::timeout(Duration::from_secs(5), pil_is).await;
     let _ = tokio::time::timeout(Duration::from_secs(5), uzak_is).await;
     guncelleme_is.abort();
+    let _ = tokio::time::timeout(Duration::from_secs(8), indirme_is).await;
     for is in servis_isleri {
         let _ = tokio::time::timeout(Duration::from_secs(3), is).await;
     }

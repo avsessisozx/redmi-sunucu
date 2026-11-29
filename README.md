@@ -11,6 +11,7 @@ Ekranı çalışmayan, root'lu bir Android telefonu (Redmi Note 10 Pro) 7/24 aç
 - **Kendini koruma:** program çökerse 5 sn içinde yeniden başlar; Android'in düşük bellekte öldürmesine, ekran kapalıyken uyumasına ve ağı kısmasına karşı ayarlıdır
 - **Hata raporu:** panelde tek tuşla kopyalanabilir rapor
 - **Uzaktan erişim (Tailscale):** evin dışından, mobil veriyle panele şifreli bağlantı; modemden port açmak gerekmez
+- **İndir sekmesi:** link, magnet ya da .torrent ver; telefon evdeki internetle `Sunucu/İndirilenler` klasörüne indirir (ilerleme, hız, duraklat, iptal)
 - **Panelden güncelleme:** yeni sürüm çıkınca panelde haber verir; "Güncelle" düğmesi indirip Magisk ile kurar, bilgisayar gerekmez
 - **Kablosuz ADB:** her açılışta 5555 portunda kendiliğinden açılır; kablo gerekmez (`adb connect TELEFON_IP:5555`)
 
@@ -55,6 +56,15 @@ aktif = true            # uzaktan erişim
 tun = false             # true: TUN arayüzü dene (telefonun ağ yönlendirmesine dokunur)
 makine_adi = "redmi-sunucu"
 
+[indirme]
+aktif = true
+ayni_anda = 2           # aynı anda en çok kaç indirme
+min_bos_yuzde = 5       # boş alan bunun altına düşerse indirmeler duraklar
+paylasim_dakika = 0     # torrent bitince paylaşmaya (seed) devam süresi; 0 = hemen durdur
+hiz_siniri_kb = 0       # toplam indirme hızı sınırı (KB/sn); 0 = sınırsız
+dns_sunuculari = ["1.1.1.1", "8.8.8.8"]
+# klasor = "/sdcard/Sunucu/İndirilenler"   # boşsa dosya_klasoru/İndirilenler
+
 [guncelleme]
 otomatik_kontrol = true # açılışta ve 12 saatte bir yeni sürüme bak (kendisi kurmaz)
 
@@ -92,5 +102,4 @@ Panel şifrelidir. Ev ağında bağlantı şifrelenmez (HTTP). Dışarıdan eri�
 
 ## Yol haritası
 
-- İndirme sekmesi (link, torrent, magnet)
 - Panelde video oynatma

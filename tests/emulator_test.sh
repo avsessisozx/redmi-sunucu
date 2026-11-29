@@ -24,6 +24,12 @@ if [ -n "$ZIP" ]; then
   printf '#!/system/bin/sh\necho "$@" > %s/magisk.log\n[ "$1" = "--install-module" ] && [ "$(head -c 2 "$2")" = "PK" ]\n' "$R" > /tmp/sahte-magisk
   adb push /tmp/sahte-magisk $R/sahte-magisk >/dev/null
   adb shell chmod 755 $R/sahte-magisk
+  head -c 1048576 /dev/urandom > "$GH/dl/kucuk.bin"
+  for n in 1 2 3; do head -c 20971520 /dev/urandom > "$GH/dl/yavas$n.bin"; done
+fi
+ARIA=false
+if [ -n "$EK" ] && [ -f "$EK/aria2c" ]; then
+  adb push "$EK/aria2c" $R/aria2c >/dev/null; adb shell chmod 755 $R/aria2c; ARIA=true
 fi
 cat > /tmp/ayar.toml <<TOML
 port = 8080
@@ -34,6 +40,11 @@ gunluk_dosyasi = "$R/gunluk.txt"
 aralik_sn = 2
 [tailscale]
 aktif = false
+[indirme]
+aktif = $ARIA
+program_klasoru = "$R"
+durum_klasoru = "$R/ind"
+hiz_siniri_kb = 300
 [guncelleme]
 otomatik_kontrol = false
 api_adresi = "http://127.0.0.1:18090"
@@ -57,8 +68,20 @@ if [ -n "$ZIP" ]; then
   KONTROL_MAGISK="adb shell cat $R/magisk.log | grep -q 'install-module $R/redmi-sunucu-v9.9.9.zip'" \
   KONTROL_YENIDEN="adb shell test -f $R/yeniden" \
     bash "$KOK/tests/guncelleme_test.sh" http://127.0.0.1:18080 admin "$SIFRE"
-  kill "$(cat "$GH/pid")" 2>/dev/null || true
 fi
+if [ "$ARIA" = true ] && [ -n "$ZIP" ]; then
+  IND="$R/dosyalar/İndirilenler"
+  printf '#!/bin/sh\nadb shell cat "%s/$1"\n' "$IND" > /tmp/oku.sh; printf '#!/bin/sh\nadb shell test -f "%s/$1"\n' "$IND" > /tmp/var.sh; chmod +x /tmp/oku.sh /tmp/var.sh
+  INDIRME_OKU=/tmp/oku.sh DOSYA_VAR=/tmp/var.sh KUCUK_SHA="$(sha256sum "$GH/dl/kucuk.bin" | cut -d' ' -f1)" \
+    bash "$KOK/tests/indirme_test.sh" http://127.0.0.1:18080 admin "$SIFRE" http://127.0.0.1:18090
+  echo "-- gerçek https indirme (Android'de aria2 TLS + DNS)"
+  curl -s -u "admin:$SIFRE" -H 'Content-Type: application/json' -d '{"link":"https://raw.githubusercontent.com/avsessisozx/redmi-sunucu/main/README.md"}' http://127.0.0.1:18080/api/indirmeler/ekle
+  echo
+  for i in $(seq 1 60); do curl -s -u "admin:$SIFRE" http://127.0.0.1:18080/api/indirmeler | grep -q '"durum":"bitti"' && break; sleep 1; done
+  L="$(curl -s -u "admin:$SIFRE" http://127.0.0.1:18080/api/indirmeler)"; echo "  $L"
+  echo "$L" | grep -q '"durum":"bitti"' && adb shell cat "'$IND/README.md'" | grep -q "Redmi Sunucu" && echo "  GEÇTİ: https link Android'de indirildi" || { adb shell tail -20 $R/ind/aria2.txt; echo "KALDI: https indirme"; exit 1; }
+fi
+[ -n "$ZIP" ] && kill "$(cat "$GH/pid")" 2>/dev/null || true
 sleep 3
 DURUM="$(curl -s -u "admin:$SIFRE" http://127.0.0.1:18080/api/durum)"
 echo "$DURUM"
@@ -66,7 +89,7 @@ echo "$DURUM" | grep -q '"yuzde":[0-9]' && echo "  GEÇTİ: pil yüzdesi okundu"
 echo "$DURUM" | grep -q '"adresler":\[{' && echo "  GEÇTİ: ağ adresleri listelendi" || { echo "KALDI: adres yok"; exit 1; }
 PID="$(adb shell pidof redmi-sunucu | tr -d '\r')"
 adb shell kill -TERM "$PID"
-sleep 3
+for i in $(seq 1 15); do adb shell cat $R/gunluk.txt | grep -q "Kapandı" && break; sleep 1; done
 adb shell cat $R/gunluk.txt | grep -q "Kapandı" && echo "  GEÇTİ: düzgün kapandı" || { adb shell cat $R/gunluk.txt; echo "KALDI: kapanış"; exit 1; }
 
 echo "== 2) Magisk açılış betiği (service.sh) ile çalıştırma"
@@ -77,7 +100,7 @@ adb push "$PROG" $M/redmi-sunucu >/dev/null
 adb shell chmod 755 $M/service.sh $M/redmi-sunucu
 if [ -n "$EK" ]; then
   for f in "$EK"/*; do adb push "$f" $M/ >/dev/null; done
-  adb shell "chmod 755 $M/tailscaled $M/tailscale 2>/dev/null; ls -la $M"
+  adb shell "chmod 755 $M/tailscaled $M/tailscale $M/aria2c 2>/dev/null; ls -la $M"
 fi
 adb shell "rm -rf /data/adb/redmi-sunucu"
 # Kablosuz ADB adbd'yi yeniden başlatır ve testin bağlantısını koparır; testte kapalı tut
@@ -97,6 +120,10 @@ if [ -n "$EK" ] && [ -f "$EK/tailscaled" ]; then
   for i in $(seq 1 90); do curl -s -u "admin:$SIFRE2" http://127.0.0.1:18080/api/uzak | grep -q '"giris_linki":"https://login.tailscale.com/' && break; sleep 1; done
   U="$(curl -s -u "admin:$SIFRE2" http://127.0.0.1:18080/api/uzak)"; echo "  $U"
   echo "$U" | grep -q '"giris_linki":"https://login.tailscale.com/' && echo "  GEÇTİ: Android'de tailscaled çalıştı, giriş linki alındı" || { adb shell tail -30 /data/adb/redmi-sunucu/tailscale/tailscaled.txt; echo "KALDI: Tailscale"; exit 1; }
+fi
+if [ -n "$EK" ] && [ -f "$EK/aria2c" ]; then
+  for i in $(seq 1 30); do curl -s -u "admin:$SIFRE2" http://127.0.0.1:18080/api/indirmeler | grep -q '"durum":"hazir"' && break; sleep 1; done
+  curl -s -u "admin:$SIFRE2" http://127.0.0.1:18080/api/indirmeler | grep -q '"klasor":"/sdcard/Sunucu/İndirilenler"' && curl -s -u "admin:$SIFRE2" http://127.0.0.1:18080/api/indirmeler | grep -q '"durum":"hazir"' && echo "  GEÇTİ: açılışta aria2 modül klasöründen başladı" || { curl -s -u "admin:$SIFRE2" http://127.0.0.1:18080/api/indirmeler; echo "KALDI: aria2 açılış"; exit 1; }
 fi
 echo "-- Gerçek GitHub'dan sürüm kontrolü (Android'de HTTPS)"
 J="$(curl -s -u "admin:$SIFRE2" -X POST http://127.0.0.1:18080/api/guncelleme/kontrol)"; echo "  $J"

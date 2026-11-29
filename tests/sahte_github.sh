@@ -11,7 +11,7 @@ cat > "$K/repos/avsessisozx/redmi-sunucu/releases/latest" <<JSON
 {"tag_name":"v9.9.9","body":"Deneme sürümü","assets":[
  {"name":"redmi-sunucu-v9.9.9.zip","browser_download_url":"$ADRES/dl/redmi-sunucu-v9.9.9.zip","size":$BOYUT,"digest":"sha256:$SHA"}]}
 JSON
-(cd "$K" && exec python3 -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1) &
+python3 -I "$(cd "$(dirname "$0")" && pwd)/aralikli_sunucu.py" "$PORT" "$K" >/dev/null 2>&1 &
 echo $! > "$K/pid"
 for i in $(seq 1 30); do curl -s "http://127.0.0.1:$PORT/repos/avsessisozx/redmi-sunucu/releases/latest" | grep -q v9.9.9 && break; sleep 0.2; done
 echo "Sahte GitHub hazır: port $PORT"
