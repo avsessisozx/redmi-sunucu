@@ -1,0 +1,55 @@
+name: Telegram Bot API sunucusu
+
+# telegram-bot-api'yi Android için (statik musl) derleyip "tgapi" sürümüne koyar.
+# Derleme uzun sürdüğü için ana CI bunu her seferinde derlemez, buradan indirir.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  derle:
+    strategy:
+      matrix:
+        include:
+          - mimari: aarch64
+            runner: ubuntu-24.04-arm
+          - mimari: x86_64
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Derle (Alpine)
+        run: |
+          docker run --rm -v "$PWD:/is" alpine:3.22 sh /is/scripts/tgapi_derle.sh /is/cikti
+          sudo chown -R "$USER" cikti
+          mv cikti/telegram-bot-api "telegram-bot-api-${{ matrix.mimari }}"
+          mv cikti/KAYIT "KAYIT-${{ matrix.mimari }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tgapi-${{ matrix.mimari }}
+          path: |
+            telegram-bot-api-${{ matrix.mimari }}
+            KAYIT-${{ matrix.mimari }}
+
+  yayin:
+    needs: derle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: a
+          merge-multiple: true
+      - name: tgapi sürümüne koy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd a
+          sha256sum telegram-bot-api-* > SHA256SUMS
+          cat SHA256SUMS KAYIT-*
+          NOT="tdlib/telegram-bot-api kaynağından statik derleme. Kayıt: $(cat KAYIT-aarch64)"
+          gh release view tgapi -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create tgapi -R "$GITHUB_REPOSITORY" --prerelease --title "Telegram Bot API sunucusu (yardımcı)" --notes "$NOT"
+          gh release edit tgapi -R "$GITHUB_REPOSITORY" --notes "$NOT"
+          gh release upload tgapi -R "$GITHUB_REPOSITORY" --clobber telegram-bot-api-* SHA256SUMS
