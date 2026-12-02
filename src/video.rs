@@ -131,6 +131,28 @@ impl Video {
         self.prog.join("ffmpeg")
     }
 
+    /// Modülle gelen aria2c (video klasörünün bir üstünde).
+    fn aria2(&self) -> Option<PathBuf> {
+        self.prog.parent().map(|p| p.join("aria2c")).filter(|p| p.is_file())
+    }
+
+    /// yt-dlp'nin http(s) indirmelerini aria2 ile 16 bağlantıdan yapar (yt-dlp varsayılanı -x16 -s16 -k1M).
+    fn aria2_argumanlari(&self, k: &mut Command, aria2: &Path) {
+        let mut ek = vec![
+            "--auto-save-interval=1".to_string(),
+            "--console-log-level=error".to_string(),
+            "--show-console-readout=false".to_string(),
+            format!("--ca-certificate='{}'", self.sertifika.display()),
+        ];
+        if !self.dns.is_empty() {
+            ek.push(format!("--async-dns-server={}", self.dns.join(",")));
+        }
+        k.arg("--downloader")
+            .arg(format!("http:{}", aria2.display()))
+            .arg("--downloader-args")
+            .arg(format!("aria2c:{}", ek.join(" ")));
+    }
+
     pub fn liste(&self) -> Vec<VideoIs> {
         kilit(&self.isler).clone()
     }
@@ -441,122 +463,188 @@ impl Video {
         // Kalite dosya adında olsun; yoksa aynı videonun başka kalitesi "zaten indirilmiş" sayılır.
         let etiket: String = if sec.tur == "ses" { "ses".to_string() } else { sec.ad.chars().filter(|c| c.is_ascii_alphanumeric()).collect() };
         let sablon = self.klasor.join(format!("%(title).110B [%(id)s] {etiket}.%(ext)s"));
-        let mut k = self.komut(&self.ytdlp());
-        k.args(["--newline", "--progress", "--no-simulate", "--no-mtime", "--windows-filenames", "--no-playlist"])
-            .arg("--progress-template")
-            .arg("download:RSI %(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s")
-            .arg("--print")
-            .arg("after_move:RSD %(filepath)s")
-            .arg("-o")
-            .arg(&sablon);
-        let parca = secenek_argumanlari(&sec.id, &mut k);
         let altyazi_istendi = altyazi.filter(|_| sec.tur == "video");
-        if let Some(dil) = altyazi_istendi.clone() {
-            // Altyazı alınamazsa (YouTube sık 429 veriyor) video yine insin.
-            k.arg("--ignore-errors");
-            k.args(["--write-subs", "--write-auto-subs", "--sub-format", "vtt/best", "--convert-subs", "vtt", "--sub-langs"]).arg(dil);
-        }
-        // Altyazıda kayıtlı bilgi yerine yeniden sor (çeviri listesi isteğe göre değişebiliyor).
-        if json_yolu.is_file() && altyazi_istendi.is_none() {
-            k.arg("--load-info-json").arg(json_yolu);
-        } else {
-            k.arg("--").arg(link);
-        }
-        k.stdout(Stdio::piped()).stderr(Stdio::piped());
-        let mut cocuk = match k.spawn() {
-            Ok(c) => c,
-            Err(e) => {
-                self.is_guncelle(id, |x| {
-                    x.durum = "hata".into();
-                    x.hata = Some(format!("yt-dlp başlatılamadı: {e}"));
-                });
-                return;
+        // Önce aria2 ile çoklu bağlantı (YouTube tek bağlantıyı kısıyor); olmazsa tek bağlantı.
+        let aria2 = self.aria2();
+        let mut hizli = aria2.is_some();
+        let (durum, dosya, son_hata) = loop {
+            let mut k = self.komut(&self.ytdlp());
+            k.args(["--newline", "--progress", "--no-simulate", "--no-mtime", "--windows-filenames", "--no-playlist"])
+                .arg("--progress-template")
+                .arg("download:RSI %(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s")
+                .arg("--print")
+                .arg("after_move:RSD %(filepath)s")
+                .arg("-o")
+                .arg(&sablon);
+            let parca = secenek_argumanlari(&sec.id, &mut k);
+            if let Some(dil) = altyazi_istendi.clone() {
+                // Altyazı alınamazsa (YouTube sık 429 veriyor) video yine insin.
+                k.arg("--ignore-errors");
+                k.args(["--write-subs", "--write-auto-subs", "--sub-format", "vtt/best", "--convert-subs", "vtt", "--sub-langs"]).arg(dil);
             }
-        };
-        let (tx, mut rx) = mpsc::unbounded_channel::<String>();
-        if let Some(o) = cocuk.stdout.take() {
-            let tx = tx.clone();
-            tokio::spawn(async move {
-                let mut s = BufReader::new(o).lines();
-                while let Ok(Some(l)) = s.next_line().await {
-                    let _ = tx.send(l);
+            // Altyazıda kayıtlı bilgi yerine yeniden sor (çeviri listesi isteğe göre değişebiliyor).
+            if json_yolu.is_file() && altyazi_istendi.is_none() {
+                k.arg("--load-info-json").arg(json_yolu);
+            } else {
+                k.arg("--").arg(link);
+            }
+            if hizli {
+                if let Some(a) = &aria2 {
+                    self.aria2_argumanlari(&mut k, a);
                 }
-            });
-        }
-        if let Some(e) = cocuk.stderr.take() {
-            let tx = tx.clone();
-            tokio::spawn(async move {
-                let mut s = BufReader::new(e).lines();
-                while let Ok(Some(l)) = s.next_line().await {
-                    let _ = tx.send(l);
+            }
+            k.stdout(Stdio::piped()).stderr(Stdio::piped());
+            let mut cocuk = match k.spawn() {
+                Ok(c) => c,
+                Err(e) => {
+                    self.is_guncelle(id, |x| {
+                        x.durum = "hata".into();
+                        x.hata = Some(format!("yt-dlp başlatılamadı: {e}"));
+                    });
+                    return;
                 }
-            });
-        }
-        drop(tx);
-        let mut biten = 0u32;
-        let mut son_hata: Option<String> = None;
-        let mut dosya: Option<PathBuf> = None;
-        let mut iptal = false;
-        loop {
-            tokio::select! {
-                satir = rx.recv() => {
-                    let Some(l) = satir else { break };
-                    if let Some(p) = l.strip_prefix("RSI ") {
-                        let a: Vec<&str> = p.split('|').collect();
-                        let sayi = |i: usize| a.get(i).and_then(|s| s.parse::<f64>().ok()).map(|f| f.max(0.0) as u64);
-                        let bitti = a.first() == Some(&"finished");
-                        if bitti {
-                            biten += 1;
+            };
+            let (tx, mut rx) = mpsc::unbounded_channel::<String>();
+            if let Some(o) = cocuk.stdout.take() {
+                let tx = tx.clone();
+                tokio::spawn(async move {
+                    let mut s = BufReader::new(o).lines();
+                    while let Ok(Some(l)) = s.next_line().await {
+                        let _ = tx.send(l);
+                    }
+                });
+            }
+            if let Some(e) = cocuk.stderr.take() {
+                let tx = tx.clone();
+                tokio::spawn(async move {
+                    let mut s = BufReader::new(e).lines();
+                    while let Ok(Some(l)) = s.next_line().await {
+                        let _ = tx.send(l);
+                    }
+                });
+            }
+            drop(tx);
+            let mut biten = 0u32;
+            let mut son_hata: Option<String> = None;
+            let mut dosya: Option<PathBuf> = None;
+            let mut iptal = false;
+            // aria2 ile inerken yt-dlp ara ilerleme vermiyor; aria2'nin denetim dosyasından okunur.
+            let mut hedef: Option<PathBuf> = None;
+            let mut onceki: Option<(std::time::Instant, u64)> = None;
+            let mut hiz_ort = 0f64;
+            let mut tik = tokio::time::interval(Duration::from_secs(1));
+            loop {
+                tokio::select! {
+                    _ = tik.tick(), if hizli => {
+                        // --print yt-dlp'yi sessizleştirdiği için hedef adı gelmiyor; klasörde aranır
+                        // (aynı anda tek video iner).
+                        if !hedef.as_ref().map(|h| h.is_file()).unwrap_or(false) {
+                            let bulunan = self.aria2_dosyasi(id);
+                            if bulunan != hedef {
+                                onceki = None;
+                                hiz_ort = 0.0;
+                            }
+                            hedef = bulunan;
                         }
-                        let asama = if bitti && biten >= parca {
-                            if sec.tur == "ses" { "Dönüştürülüyor..." } else { "Birleştiriliyor..." }.to_string()
-                        } else if parca > 1 {
+                        let Some(h) = hedef.as_ref() else { continue };
+                        let Some((inen, toplam)) = std::fs::read(h).ok().and_then(|b| aria2_ilerleme(&b)) else { continue };
+                        let simdi = std::time::Instant::now();
+                        if let Some((t, i)) = onceki {
+                            let sn = simdi.duration_since(t).as_secs_f64();
+                            if sn > 0.2 && inen >= i {
+                                let anlik = (inen - i) as f64 / sn;
+                                hiz_ort = if hiz_ort == 0.0 { anlik } else { hiz_ort * 0.6 + anlik * 0.4 };
+                            }
+                        }
+                        onceki = Some((simdi, inen));
+                        let asama = if parca > 1 {
                             format!("{} indiriliyor ({}/{parca})", if biten == 0 { "Görüntü" } else { "Ses" }, (biten + 1).min(parca))
                         } else {
                             "İndiriliyor".to_string()
                         };
-                        let (inen, toplam, tahmin, hiz, kalan) = (sayi(1), sayi(2), sayi(3), sayi(4), sayi(5));
+                        let hiz = hiz_ort as u64;
                         self.is_guncelle(id, |x| {
                             x.asama = asama;
-                            x.durum = if bitti && biten >= parca { "isleniyor" } else { "aktif" }.into();
-                            if bitti && biten >= parca { x.hiz = 0; x.kalan_sn = None; }
-                            if let Some(i) = inen { x.inen = i; }
-                            if let Some(t) = toplam.or(tahmin) { x.toplam = t; }
-                            if !bitti { x.hiz = hiz.unwrap_or(0); x.kalan_sn = kalan; }
+                            x.durum = "aktif".into();
+                            x.inen = inen;
+                            x.toplam = toplam;
+                            x.hiz = hiz;
+                            x.kalan_sn = (hiz > 0).then(|| toplam.saturating_sub(inen) / hiz);
                         });
-                    } else if let Some(d) = l.strip_prefix("RSD ") {
-                        dosya = Some(PathBuf::from(d.trim()));
-                    } else if l.starts_with("ERROR:") {
-                        son_hata = Some(hata_turkce(&l));
+                    }
+                    satir = rx.recv() => {
+                        let Some(l) = satir else { break };
+                        if let Some(p) = l.strip_prefix("RSI ") {
+                            let a: Vec<&str> = p.split('|').collect();
+                            let sayi = |i: usize| a.get(i).and_then(|s| s.parse::<f64>().ok()).map(|f| f.max(0.0) as u64);
+                            let bitti = a.first() == Some(&"finished");
+                            if bitti {
+                                biten += 1;
+                            }
+                            let asama = if bitti && biten >= parca {
+                                if sec.tur == "ses" { "Dönüştürülüyor..." } else { "Birleştiriliyor..." }.to_string()
+                            } else if parca > 1 {
+                                format!("{} indiriliyor ({}/{parca})", if biten == 0 { "Görüntü" } else { "Ses" }, (biten + 1).min(parca))
+                            } else {
+                                "İndiriliyor".to_string()
+                            };
+                            let (inen, toplam, tahmin, hiz, kalan) = (sayi(1), sayi(2), sayi(3), sayi(4), sayi(5));
+                            self.is_guncelle(id, |x| {
+                                x.asama = asama;
+                                x.durum = if bitti && biten >= parca { "isleniyor" } else { "aktif" }.into();
+                                if bitti && biten >= parca { x.hiz = 0; x.kalan_sn = None; }
+                                if let Some(i) = inen { x.inen = i; }
+                                if let Some(t) = toplam.or(tahmin) { x.toplam = t; }
+                                if !bitti { x.hiz = hiz.unwrap_or(0); x.kalan_sn = kalan; }
+                            });
+                        } else if let Some(d) = l.strip_prefix("RSD ") {
+                            dosya = Some(PathBuf::from(d.trim()));
+                        } else if l.starts_with("ERROR:") {
+                            son_hata = Some(hata_turkce(&l));
+                        }
+                    }
+                    _ = durdur.notified() => {
+                        iptal = true;
+                        break;
                     }
                 }
-                _ = durdur.notified() => {
-                    iptal = true;
-                    break;
-                }
             }
-        }
-        if iptal {
-            #[cfg(unix)]
-            if let Some(pid) = cocuk.id() {
-                // ffmpeg de dahil bütün süreç grubunu durdur.
-                unsafe {
-                    libc::kill(-(pid as i32), libc::SIGKILL);
+            if iptal {
+                #[cfg(unix)]
+                if let Some(pid) = cocuk.id() {
+                    // ffmpeg de dahil bütün süreç grubunu durdur.
+                    unsafe {
+                        libc::kill(-(pid as i32), libc::SIGKILL);
+                    }
                 }
+                let _ = cocuk.kill().await;
+                let _ = cocuk.wait().await;
+                self.yarim_dosyalari_sil(id);
+                self.is_guncelle(id, |x| {
+                    x.durum = "iptal".into();
+                    x.asama = "İptal edildi".into();
+                    x.hiz = 0;
+                    x.kalan_sn = None;
+                });
+                bilgi!("Video indirmesi iptal edildi: {id}");
+                return;
             }
-            let _ = cocuk.kill().await;
-            let _ = cocuk.wait().await;
-            self.yarim_dosyalari_sil(id);
-            self.is_guncelle(id, |x| {
-                x.durum = "iptal".into();
-                x.asama = "İptal edildi".into();
-                x.hiz = 0;
-                x.kalan_sn = None;
-            });
-            bilgi!("Video indirmesi iptal edildi: {id}");
-            return;
-        }
-        let durum = cocuk.wait().await.map(|s| s.success()).unwrap_or(false) || altyazi_istendi.is_some();
+            let basarili = cocuk.wait().await.map(|s| s.success()).unwrap_or(false);
+            let dosya_var = dosya.as_ref().map(|d| d.is_file()).unwrap_or(false);
+            if hizli && !basarili && !dosya_var {
+                uyari!("Video: çoklu bağlantıyla inmedi ({}); tek bağlantıyla yeniden deneniyor.", son_hata.as_deref().unwrap_or("bilinmeyen hata"));
+                self.yarim_dosyalari_sil(id);
+                self.is_guncelle(id, |x| {
+                    x.asama = "Yeniden deneniyor...".into();
+                    x.inen = 0;
+                    x.hiz = 0;
+                    x.kalan_sn = None;
+                });
+                hizli = false;
+                continue;
+            }
+            break (basarili || altyazi_istendi.is_some(), dosya, son_hata);
+        };
         let goreli = dosya.as_ref().and_then(|d| d.strip_prefix(&self.kok).ok()).map(|p| p.to_string_lossy().to_string());
         let boyut = dosya.as_ref().and_then(|d| std::fs::metadata(d).ok()).map(|m| m.len());
         if durum && dosya.as_ref().map(|d| d.is_file()).unwrap_or(false) {
@@ -594,6 +682,25 @@ impl Video {
                 x.kalan_sn = None;
             });
         }
+    }
+
+    /// Bu işin aria2 denetim dosyası ("... [kimlik] ....part.aria2"), en yenisi.
+    fn aria2_dosyasi(&self, id: &str) -> Option<PathBuf> {
+        let kimlik = kilit(&self.isler).iter().find(|x| x.id == id).map(|x| x.video_kimligi.clone())?;
+        if kimlik.is_empty() {
+            return None;
+        }
+        let etiket = format!("[{kimlik}]");
+        std::fs::read_dir(&self.klasor)
+            .ok()?
+            .flatten()
+            .filter(|g| {
+                let ad = g.file_name().to_string_lossy().to_string();
+                ad.contains(&etiket) && ad.ends_with(".aria2")
+            })
+            .filter_map(|g| Some((g.metadata().ok()?.modified().ok()?, g.path())))
+            .max_by_key(|(z, _)| *z)
+            .map(|(_, p)| p)
     }
 
     /// İptal/hata sonrası yarım kalan parçaları (.part, .ytdl, .fNNN.*) siler.
@@ -653,8 +760,59 @@ fn altyazi_dosyasi_var(video: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// aria2 denetim dosyasından (sürüm 1, büyük sonlu) inen ve toplam baytı hesaplar.
+/// Biçim: sürüm(2) uzantı(4) hash_boyu(4) hash parça_boyu(4) toplam(8) yüklenen(8)
+/// bit_alanı_boyu(4) bit_alanı yarım_parça_sayısı(4) [sıra(4) boy(4) blok_alanı_boyu(4) blok_alanı]...
+fn aria2_ilerleme(b: &[u8]) -> Option<(u64, u64)> {
+    let mut i = 0usize;
+    fn al<'a>(b: &'a [u8], i: &mut usize, n: usize) -> Option<&'a [u8]> {
+        let p = b.get(*i..*i + n)?;
+        *i += n;
+        Some(p)
+    }
+    let u32b = |p: &[u8]| u32::from_be_bytes([p[0], p[1], p[2], p[3]]) as u64;
+    if al(b, &mut i, 2)? != [0u8, 1] {
+        return None;
+    }
+    al(b, &mut i, 4)?;
+    let hash = u32b(al(b, &mut i, 4)?) as usize;
+    al(b, &mut i, hash)?;
+    let parca = u32b(al(b, &mut i, 4)?);
+    let t = al(b, &mut i, 8)?;
+    let toplam = u64::from_be_bytes(t.try_into().ok()?);
+    al(b, &mut i, 8)?;
+    let alan_boyu = u32b(al(b, &mut i, 4)?) as usize;
+    let alan = al(b, &mut i, alan_boyu)?.to_vec();
+    if parca == 0 || toplam == 0 {
+        return None;
+    }
+    let parca_boyu = |s: u64| parca.min(toplam.saturating_sub(s * parca));
+    let mut inen = 0u64;
+    for (bi, bayt) in alan.iter().enumerate() {
+        for bit in 0..8 {
+            if bayt & (0x80 >> bit) != 0 {
+                inen += parca_boyu((bi * 8 + bit) as u64);
+            }
+        }
+    }
+    // Yarım parçalar: 16 KiB'lık bloklar
+    if let Some(n) = al(b, &mut i, 4).map(u32b) {
+        for _ in 0..n {
+            let Some(sira) = al(b, &mut i, 4).map(u32b) else { break };
+            if al(b, &mut i, 4).is_none() {
+                break;
+            }
+            let Some(bb) = al(b, &mut i, 4).map(|p| u32b(p) as usize) else { break };
+            let Some(bloklar) = al(b, &mut i, bb) else { break };
+            let dolu: u64 = bloklar.iter().map(|x| x.count_ones() as u64).sum();
+            inen += (dolu * 16 * 1024).min(parca_boyu(sira));
+        }
+    }
+    Some((inen.min(toplam), toplam))
+}
+
 fn yarim_dosya_mi(ad: &str) -> bool {
-    if ad.ends_with(".part") || ad.ends_with(".ytdl") || ad.contains(".part-Frag") || ad.ends_with(".temp") {
+    if ad.ends_with(".part") || ad.ends_with(".aria2") || ad.ends_with(".ytdl") || ad.contains(".part-Frag") || ad.ends_with(".temp") {
         return true;
     }
     // "Başlık [id].f137.mp4" gibi birleştirilmemiş parçalar
@@ -866,7 +1024,31 @@ mod testler {
     use super::*;
 
     #[test]
+    fn aria2_denetim_dosyasi() {
+        // 1 MiB parçalı 2,5 MiB dosya: 0. ve 2. parça tamam (2. parça son, 0,5 MiB),
+        // 1. parça yarım: 4 blok (64 KiB) dolu.
+        let mut b = vec![0u8, 1, 0, 0, 0, 0, 0, 0, 0, 0];
+        b.extend(1_048_576u32.to_be_bytes());
+        b.extend(2_621_440u64.to_be_bytes());
+        b.extend(0u64.to_be_bytes());
+        b.extend(1u32.to_be_bytes());
+        b.push(0b1010_0000);
+        b.extend(1u32.to_be_bytes());
+        b.extend(1u32.to_be_bytes());
+        b.extend(1_048_576u32.to_be_bytes());
+        b.extend(8u32.to_be_bytes());
+        b.extend([0b1111_0000, 0, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(aria2_ilerleme(&b), Some((1_048_576 + 524_288 + 65_536, 2_621_440)));
+        // Yarım parça bölümü yoksa yalnız tam parçalar sayılır.
+        let kisa = &b[..b.len() - 24];
+        assert_eq!(aria2_ilerleme(kisa), Some((1_048_576 + 524_288, 2_621_440)));
+        assert_eq!(aria2_ilerleme(&[0, 2, 0]), None);
+        assert_eq!(aria2_ilerleme(&[]), None);
+    }
+
+    #[test]
     fn yarim_dosyalar() {
+        assert!(yarim_dosya_mi("Başlık [abc] 1080p.mp4.part.aria2"));
         assert!(yarim_dosya_mi("Başlık [abc].f137.mp4"));
         assert!(yarim_dosya_mi("Başlık [abc].f140.m4a.part"));
         assert!(yarim_dosya_mi("Başlık [abc].mp4.ytdl"));

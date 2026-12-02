@@ -349,9 +349,9 @@ fn aria2_baslat(a: &IndirmeAyar, ind: &Indirici, prog: &Path, sertifika: &Option
         .arg("--continue=true")
         .arg("--file-allocation=none")
         .arg("--auto-file-renaming=true")
-        .arg("--max-connection-per-server=8")
-        .arg("--split=8")
-        .arg("--min-split-size=4M")
+        .arg("--max-connection-per-server=16")
+        .arg("--split=16")
+        .arg("--min-split-size=1M")
         .arg("--max-download-result=100")
         .arg(format!("--input-file={}", oturum.display()))
         .arg(format!("--save-session={}", oturum.display()))
@@ -368,7 +368,8 @@ fn aria2_baslat(a: &IndirmeAyar, ind: &Indirici, prog: &Path, sertifika: &Option
         .arg("--log-level=warn")
         .arg("--console-log-level=error")
         .arg("--summary-interval=0")
-        .arg("--disk-cache=16M")
+        .arg("--disk-cache=32M")
+        .arg("--bt-max-peers=100")
         .arg("--check-certificate=true");
     if a.hiz_siniri_kb > 0 {
         k.arg(format!("--max-overall-download-limit={}K", a.hiz_siniri_kb));
