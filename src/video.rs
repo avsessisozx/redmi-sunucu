@@ -493,7 +493,6 @@ impl Video {
         let mut son_hata: Option<String> = None;
         let mut dosya: Option<PathBuf> = None;
         let mut iptal = false;
-        let mut altyazi_yok = false;
         loop {
             tokio::select! {
                 satir = rx.recv() => {
@@ -523,8 +522,6 @@ impl Video {
                         });
                     } else if let Some(d) = l.strip_prefix("RSD ") {
                         dosya = Some(PathBuf::from(d.trim()));
-                    } else if l.contains("There are no subtitles for the requested languages") {
-                        altyazi_yok = true;
                     } else if l.starts_with("ERROR:") {
                         son_hata = Some(hata_turkce(&l));
                     }
@@ -561,13 +558,14 @@ impl Video {
         if durum && dosya.as_ref().map(|d| d.is_file()).unwrap_or(false) {
             let ad = dosya.as_ref().and_then(|d| d.file_name()).map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
             bilgi!("Video indirildi: {ad} ({} bayt)", boyut.unwrap_or(0));
-            let not = son_hata
-                .filter(|h| h.to_lowercase().contains("subtitle"))
-                .map(|h| {
-                    uyari!("Altyazı alınamadı: {h}");
-                    if h.contains("429") { "Altyazı alınamadı (YouTube sınırı; biraz sonra tekrar dene)".to_string() } else { "Altyazı alınamadı".to_string() }
-                })
-                .or_else(|| (altyazi_yok && altyazi_istendi.is_some()).then(|| "Türkçe altyazı bulunamadı".to_string()));
+            // Altyazı istendiyse gerçekten indi mi, dosyaya bakarak karar ver.
+            let not = if altyazi_istendi.is_some() && !dosya.as_deref().map(altyazi_dosyasi_var).unwrap_or(false) {
+                let sinir = son_hata.as_deref().map(|h| h.contains("429")).unwrap_or(false);
+                uyari!("Altyazı alınamadı: {}", son_hata.as_deref().unwrap_or("istenen dilde altyazı yok"));
+                Some(if sinir { "Türkçe altyazı alınamadı (YouTube sınırladı)" } else { "Türkçe altyazı bulunamadı" }.to_string())
+            } else {
+                None
+            };
             self.is_guncelle(id, |x| {
                 x.hata = not;
                 x.durum = "bitti".into();
@@ -634,6 +632,21 @@ impl Video {
     pub fn temizle(&self) {
         kilit(&self.isler).retain(|x| matches!(x.durum.as_str(), "sirada" | "aktif" | "isleniyor"));
     }
+}
+
+/// "Başlık [id] 1080p.mp4" için yanında "Başlık [id] 1080p.<dil>.vtt" var mı?
+fn altyazi_dosyasi_var(video: &Path) -> bool {
+    let (Some(klasor), Some(kok)) = (video.parent(), video.file_stem().map(|s| s.to_string_lossy().to_string())) else {
+        return false;
+    };
+    std::fs::read_dir(klasor)
+        .map(|o| {
+            o.flatten().any(|g| {
+                let ad = g.file_name().to_string_lossy().to_string();
+                ad.starts_with(&format!("{kok}.")) && ad.ends_with(".vtt")
+            })
+        })
+        .unwrap_or(false)
 }
 
 fn yarim_dosya_mi(ad: &str) -> bool {
