@@ -100,7 +100,7 @@ adb push "$PROG" $M/redmi-sunucu >/dev/null
 adb shell chmod 755 $M/service.sh $M/redmi-sunucu
 if [ -n "$EK" ]; then
   for f in "$EK"/*; do adb push "$f" $M/ >/dev/null; done
-  adb shell "chmod 755 $M/tailscaled $M/tailscale $M/aria2c $M/video/ld-musl $M/video/qjs $M/video/ffmpeg $M/video/python/bin/python 2>/dev/null; ls -la $M"
+  adb shell "chmod 755 $M/tailscaled $M/tailscale $M/aria2c $M/telegram-bot-api $M/video/ld-musl $M/video/qjs $M/video/ffmpeg $M/video/python/bin/python 2>/dev/null; ls -la $M"
 fi
 adb shell "rm -rf /data/adb/redmi-sunucu"
 # Kablosuz ADB adbd'yi yeniden başlatır ve testin bağlantısını koparır; testte kapalı tut
@@ -150,6 +150,22 @@ if [ -n "$EK" ] && [ -d "$EK/video" ]; then
   kill $SUNUCU 2>/dev/null || true
   echo "$L" | grep -q '"durum":"bitti"' && echo "  GEÇTİ: video indirildi" || { adb shell tail -20 /data/adb/redmi-sunucu/gunluk.txt; echo "KALDI: video indirilemedi"; exit 1; }
   adb shell "ls -la '/sdcard/Sunucu/İndirilenler/'" | grep -q 'deneme.*\.mp4' && echo "  GEÇTİ: dosya İndirilenler'de" || { adb shell "ls -la '/sdcard/Sunucu/İndirilenler/'"; echo "KALDI: dosya yok"; exit 1; }
+fi
+if [ -n "$EK" ] && [ -f "$EK/telegram-bot-api" ]; then
+  echo "-- Telegram Bot API sunucusu"
+  A="-s -u admin:$SIFRE2"
+  adb shell chmod 755 $M/telegram-bot-api
+  S="$(adb shell "$M/telegram-bot-api --version" | tr -d '\r')"; echo "  $S"
+  echo "$S" | grep -q 'Bot API' && echo "  GEÇTİ: telegram-bot-api Android'de çalıştı" || { echo "KALDI: telegram-bot-api"; exit 1; }
+  curl $A http://127.0.0.1:18080/api/telegram | grep -q '"durum":"kapali"' && echo "  GEÇTİ: Telegram paneli (kapalı)" || { curl $A http://127.0.0.1:18080/api/telegram; echo "KALDI: /api/telegram"; exit 1; }
+  # Yerel sunucu HTTP isteği karşılıyor mu (sahte kimlikle; Telegram'a giriş yapamaz ama yanıt verir)
+  adb shell "mkdir -p /data/local/tmp/tgd /data/local/tmp/tgt; setsid $M/telegram-bot-api --local --api-id=1 --api-hash=0123456789abcdef0123456789abcdef --http-port=8099 --http-ip-address=127.0.0.1 --dir=/data/local/tmp/tgd --temp-dir=/data/local/tmp/tgt > /dev/null 2>&1 < /dev/null &"
+  adb forward tcp:18099 tcp:8099
+  for i in $(seq 1 30); do curl -s -m 5 http://127.0.0.1:18099/bot1:x/getMe | grep -q '"ok":false' && break; sleep 1; done
+  Y="$(curl -s -m 5 http://127.0.0.1:18099/bot1:x/getMe)"; echo "  $Y"
+  adb shell "pkill -f telegram-bot-api" || true
+  echo "$Y" | grep -q '"ok":false' && echo "  GEÇTİ: yerel Bot API sunucusu istek karşıladı" || { echo "KALDI: Bot API sunucusu yanıt vermedi"; exit 1; }
+  curl $A -X POST -H 'Content-Type: application/json' -d '{"aktif":true,"bot_anahtari":"yanlis"}' http://127.0.0.1:18080/api/telegram/ayar | grep -q '"hata"' && echo "  GEÇTİ: hatalı bot anahtarı reddedildi" || { echo "KALDI: ayar doğrulama"; exit 1; }
 fi
 echo "-- Gerçek GitHub'dan sürüm kontrolü (Android'de HTTPS)"
 J="$(curl -s -u "admin:$SIFRE2" -X POST http://127.0.0.1:18080/api/guncelleme/kontrol)"; echo "  $J"

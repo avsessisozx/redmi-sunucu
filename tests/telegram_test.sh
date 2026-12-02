@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# Telegram botunun akışını sahte bir Bot API sunucusuyla dener (Linux'ta, gerçek Telegram'a bağlanmadan).
+# Kullanım: telegram_test.sh <redmi-sunucu programı> <ek klasörü: aria2c ve video/>
+set -euo pipefail
+PROG="$(readlink -f "$1")"; EK="$(readlink -f "$2")"
+KOK="${KOK:-$(cd "$(dirname "$0")/.." && pwd)}"
+T="$(mktemp -d)"
+P="$T/prog"; mkdir -p "$P" "$T/veri" "$T/www"
+ln -s "$EK/aria2c" "$P/aria2c"; ln -s "$EK/video" "$P/video"
+printf '#!/bin/sh\nexec python3 "%s/tests/sahte_telegram.py" "$@"\n' "$KOK" > "$P/telegram-bot-api"
+chmod +x "$P/telegram-bot-api" "$EK/aria2c" "$EK/video/ld-musl" "$EK/video/qjs" "$EK/video/ffmpeg" "$EK/video/python/bin/python" "$EK/video/yt-dlp" 2>/dev/null || true
+cat > "$T/veri/ayar.toml" <<EOF
+port = 18080
+kullanici = "admin"
+sifre = "deneme123"
+dosya_klasoru = "$T/Sunucu"
+gunluk_dosyasi = "$T/veri/gunluk.txt"
+[pil]
+aktif = false
+[tailscale]
+aktif = false
+[guncelleme]
+otomatik_kontrol = false
+[indirme]
+program_klasoru = "$P"
+durum_klasoru = "$T/veri/indirme"
+EOF
+A="-s -u admin:deneme123"
+API=http://127.0.0.1:18080
+TG=http://127.0.0.1:8081
+temizle() { kill $(jobs -p) 2>/dev/null || true; }
+trap temizle EXIT
+kaldi() { echo "KALDI: $1"; tail -30 "$T/veri/gunluk.txt" || true; exit 1; }
+kayit() { curl -s $TG/_kayit; }
+ekle() { curl -s -X POST -H 'Content-Type: application/json' -d "$1" $TG/_ekle >/dev/null; }
+# kayitta koşul sağlanana kadar bekle: bekle <saniye> <python ifadesi (k: çağrı listesi)>
+bekle() {
+  local sure="$1" ifade="$2"
+  for _ in $(seq 1 "$sure"); do
+    kayit | python3 -c "import json,sys; k=json.load(sys.stdin); sys.exit(0 if ($ifade) else 1)" 2>/dev/null && return 0
+    sleep 1
+  done
+  return 1
+}
+
+# Bulut çıkışı (logOut) için ikinci sahte sunucu
+python3 "$KOK/tests/sahte_telegram.py" --http-port=18081 &
+export RS_TELEGRAM_BULUT=http://127.0.0.1:18081
+
+# Test dosyaları: zip, mp4 ve içinde video olan bir sayfa
+head -c 2097152 /dev/urandom > "$T/www/deneme.zip"
+"$EK/video/ffmpeg" -loglevel error -f lavfi -i testsrc=duration=3:size=320x240:rate=25 -f lavfi -i sine=duration=3 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$T/www/klip.mp4"
+echo '<html><head><title>Deneme sayfasi</title></head><body><video src="klip.mp4" controls></video></body></html>' > "$T/www/sayfa.html"
+(cd "$T/www" && exec python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1) &
+
+"$PROG" --ayar "$T/veri/ayar.toml" > "$T/cikti.txt" 2>&1 &
+for _ in $(seq 1 30); do curl -s $API/saglik | grep -q tamam && break; sleep 1; done
+curl -s $API/saglik | grep -q tamam || { cat "$T/cikti.txt"; kaldi "sunucu açılmadı"; }
+
+echo "-- Kurulum"
+curl $A $API/api/telegram | grep -q '"durum":"kapali"' && echo "  GEÇTİ: başta kapalı" || kaldi "başlangıç durumu"
+curl $A -X POST -H 'Content-Type: application/json' -d '{"aktif":true,"bot_anahtari":"123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw1","api_id":"12345","api_hash":"0123456789abcdef0123456789abcdef"}' $API/api/telegram/ayar | grep -q tamam || kaldi "ayar kaydı"
+for _ in $(seq 1 30); do curl $A $API/api/telegram | grep -q '"durum":"bagli"' && break; sleep 1; done
+curl $A $API/api/telegram | grep -q '"durum":"bagli"' && echo "  GEÇTİ: bot bağlandı" || { curl $A $API/api/telegram; kaldi "bağlanmadı"; }
+curl -s http://127.0.0.1:18081/_kayit | grep -q '"logOut"' && echo "  GEÇTİ: buluttan çıkış yapıldı" || kaldi "logOut yok"
+curl $A $API/api/telegram | grep -q 'AAHdq' && kaldi "gizli anahtar panelde göründü" || echo "  GEÇTİ: anahtar panelde gizli"
+
+echo "-- Sahip ve gruplar"
+ekle '{"message":{"message_id":1,"from":{"id":111,"first_name":"Mehmet","username":"mehmet"},"chat":{"id":111,"type":"private"},"text":"/start"}}'
+bekle 10 "any(c['yontem']=='sendMessage' and c['govde'].get('chat_id')==111 and 'sahibisin' in c['govde'].get('text','') for c in k)" && echo "  GEÇTİ: ilk yazan sahip oldu" || kaldi "sahip kaydı"
+ekle '{"message":{"message_id":2,"from":{"id":999,"first_name":"Yabanci"},"chat":{"id":999,"type":"private"},"text":"/start"}}'
+sleep 2
+bekle 1 "not any(c['govde'].get('chat_id')==999 for c in k)" && echo "  GEÇTİ: yabancıya yanıt yok" || kaldi "yabancıya yanıt verdi"
+ekle '{"my_chat_member":{"chat":{"id":-200,"title":"Baska","type":"supergroup"},"from":{"id":999},"new_chat_member":{"status":"member"}}}'
+bekle 10 "any(c['yontem']=='leaveChat' and c['govde'].get('chat_id')==-200 for c in k)" && echo "  GEÇTİ: yabancının eklediği gruptan çıktı" || kaldi "yabancı grup"
+ekle '{"my_chat_member":{"chat":{"id":-100,"title":"Deneme Grubu","type":"supergroup"},"from":{"id":111},"new_chat_member":{"status":"member"}}}'
+for _ in $(seq 1 10); do curl $A $API/api/telegram | grep -q 'Deneme Grubu' && break; sleep 1; done
+curl $A $API/api/telegram | grep -q 'Deneme Grubu' && echo "  GEÇTİ: grup kaydedildi" || kaldi "grup kaydı"
+
+echo "-- Doğrudan dosya linki → gruba belge"
+ekle '{"message":{"message_id":10,"from":{"id":111},"chat":{"id":-100,"type":"supergroup","title":"Deneme Grubu"},"text":"şunu al http://127.0.0.1:8765/deneme.zip"}}'
+bekle 60 "any(c['yontem']=='sendDocument' and c['govde'].get('chat_id')==-100 and c.get('document_boyut')==2097152 for c in k)" && echo "  GEÇTİ: zip gruba yüklendi (2 MB)" || { kayit; kaldi "zip yüklenmedi"; }
+sleep 2
+[ ! -e "$T/Sunucu/İndirilenler/deneme.zip" ] && echo "  GEÇTİ: telefondaki kopya silindi" || kaldi "zip silinmedi"
+curl $A $API/api/telegram | grep -q '"durum":"bitti"' && echo "  GEÇTİ: iş bitti olarak görünüyor" || kaldi "iş durumu"
+
+echo "-- Video sayfası → kalite düğmeleri → gruba video"
+ekle '{"message":{"message_id":11,"from":{"id":111},"chat":{"id":-100,"type":"supergroup","title":"Deneme Grubu"},"text":"http://127.0.0.1:8765/sayfa.html"}}'
+bekle 90 "any(c['yontem']=='editMessageText' and 's|' in json.dumps(c['govde'].get('reply_markup',{})) for c in k)" && echo "  GEÇTİ: kalite düğmeleri geldi" || { kayit; kaldi "kalite düğmeleri"; }
+CB="$(kayit | python3 -c "
+import json,sys
+for c in json.load(sys.stdin):
+    if c['yontem']=='editMessageText':
+        for satir in c['govde'].get('reply_markup',{}).get('inline_keyboard',[]):
+            for d in satir:
+                if d['callback_data'].startswith('s|'): print(d['callback_data']); sys.exit()
+")"
+echo "  düğme: $CB"
+ekle "{\"callback_query\":{\"id\":\"c9\",\"from\":{\"id\":999},\"data\":\"$CB\"}}"
+bekle 10 "any(c['yontem']=='answerCallbackQuery' and c['govde'].get('callback_query_id')=='c9' and 'sahibi' in c['govde'].get('text','') for c in k)" && echo "  GEÇTİ: yabancının düğmesi reddedildi" || kaldi "yabancı düğme"
+ekle "{\"callback_query\":{\"id\":\"c1\",\"from\":{\"id\":111},\"data\":\"$CB\"}}"
+bekle 120 "any(c['yontem']=='sendVideo' and c.get('video_var') for c in k)" && echo "  GEÇTİ: video gruba yüklendi" || { kayit; kaldi "video yüklenmedi"; }
+kayit | python3 -c "
+import json,sys
+v=[c for c in json.load(sys.stdin) if c['yontem']=='sendVideo'][-1]
+g=v['govde']; print('  sendVideo:', {k: g.get(k) for k in ('width','height','duration','supports_streaming','caption')}, 'küçük resim:', v.get('thumbnail_var'))
+assert g.get('width')==320 and g.get('height')==240 and g.get('duration')==3, 'video bilgisi eksik'
+assert v.get('thumbnail_var'), 'küçük resim yok'
+" && echo "  GEÇTİ: video boyutu, süresi ve küçük resmi gönderildi" || kaldi "video bilgileri"
+sleep 2
+ls "$T/Sunucu/İndirilenler/" | grep -q '\.mp4$' && kaldi "video telefonda kaldı" || echo "  GEÇTİ: video telefondan silindi"
+curl $A $API/api/video | grep -q 'Deneme' && kaldi "video panel listesinde kaldı" || echo "  GEÇTİ: video listesi temiz"
+
+echo "-- Panelden gönderme"
+F="$T/gonder.txt"; echo "panelden merhaba" > "$F"
+curl $A -F "dosya=@$F;filename=panel-deneme.txt" "$API/api/telegram/yukle?sohbet=-100" | grep -q '"isler"' || kaldi "panel yükleme isteği"
+bekle 20 "any(c['yontem']=='sendDocument' and c['govde'].get('document','').endswith('panel-deneme.txt') and c.get('document_var') for c in k)" && echo "  GEÇTİ: bilgisayardan seçilen dosya gruba gitti" || { kayit; kaldi "panel yükleme"; }
+sleep 1
+[ -z "$(find "$T/veri/telegram/gonderilecek" -mindepth 1)" ] && echo "  GEÇTİ: geçici kopya silindi" || kaldi "geçici kopya kaldı"
+mkdir -p "$T/Sunucu/Belgeler"; echo "telefondaki dosya" > "$T/Sunucu/Belgeler/not.txt"
+curl $A -X POST -H 'Content-Type: application/json' -d '{"yol":"Belgeler/not.txt","sohbet":-100}' $API/api/telegram/gonder | grep -q '"id"' || kaldi "gonder isteği"
+bekle 20 "any(c['yontem']=='sendDocument' and c['govde'].get('document','').endswith('not.txt') for c in k)" && echo "  GEÇTİ: telefondaki dosya gruba gitti" || kaldi "telefondaki dosya"
+[ -f "$T/Sunucu/Belgeler/not.txt" ] && echo "  GEÇTİ: telefondaki dosya yerinde kaldı" || kaldi "telefondaki dosya silindi"
+curl $A -X POST -H 'Content-Type: application/json' -d '{"yol":"Belgeler/not.txt","sohbet":-555}' $API/api/telegram/gonder | grep -q 'hata' && echo "  GEÇTİ: listede olmayan gruba gönderilmedi" || kaldi "bilinmeyen grup"
+
+echo "-- Komutlar ve yabancı mesajı"
+ekle '{"message":{"message_id":20,"from":{"id":111},"chat":{"id":-100,"type":"supergroup","title":"Deneme Grubu"},"text":"/durum@deneme_bot"}}'
+bekle 10 "any(c['yontem']=='sendMessage' and 'Redmi Sunucu' in c['govde'].get('text','') and c['govde'].get('chat_id')==-100 for c in k)" && echo "  GEÇTİ: /durum yanıtlandı" || kaldi "/durum"
+ONCE="$(curl $A $API/api/telegram | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["isler"]))')"
+ekle '{"message":{"message_id":21,"from":{"id":999},"chat":{"id":-100,"type":"supergroup","title":"Deneme Grubu"},"text":"http://127.0.0.1:8765/deneme.zip"}}'
+sleep 3
+SONRA="$(curl $A $API/api/telegram | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["isler"]))')"
+[ "$ONCE" = "$SONRA" ] && echo "  GEÇTİ: gruptaki başkasının linki işlenmedi" || kaldi "yabancı link işlendi"
+
+echo "-- Kapatma"
+curl $A -X POST -H 'Content-Type: application/json' -d '{"aktif":false}' $API/api/telegram/ayar | grep -q tamam || kaldi "kapatma"
+for _ in $(seq 1 10); do curl $A $API/api/telegram | grep -q '"durum":"kapali"' && break; sleep 1; done
+curl $A $API/api/telegram | grep -q '"durum":"kapali"' && echo "  GEÇTİ: bot kapatıldı" || kaldi "kapanmadı"
+sleep 1
+pgrep -f "sahte_telegram.py --local" >/dev/null && kaldi "sunucu süreci kapanmadı" || echo "  GEÇTİ: bot sunucusu süreci durdu"
+echo "TELEGRAM TESTİ TAMAM"

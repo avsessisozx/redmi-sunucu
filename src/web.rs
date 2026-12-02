@@ -34,6 +34,7 @@ pub struct Durum {
     pub guncelleme: PaylasilanGuncelleme,
     pub indirici: Indirici,
     pub video: crate::video::Video,
+    pub telegram: crate::telegram::Telegram,
     pub baslangic: Instant,
     pub dinleme: &'static str,
 }
@@ -71,6 +72,17 @@ pub fn yonlendirici(durum: Durum) -> Router {
         .route("/api/video/iptal", post(api_video_iptal))
         .route("/api/video/temizle", post(api_video_temizle))
         .route("/api/video/guncelle", post(api_video_guncelle))
+        .route("/api/telegram", get(api_telegram))
+        .route("/api/telegram/ayar", post(api_telegram_ayar))
+        .route("/api/telegram/sahip-sifirla", post(api_telegram_sahip_sifirla))
+        .route("/api/telegram/cik", post(api_telegram_cik))
+        .route("/api/telegram/gonder", post(api_telegram_gonder))
+        .route(
+            "/api/telegram/yukle",
+            post(api_telegram_yukle).layer(DefaultBodyLimit::disable()),
+        )
+        .route("/api/telegram/iptal", post(api_telegram_iptal))
+        .route("/api/telegram/temizle", post(api_telegram_temizle))
         .route("/api/gunluk", get(api_gunluk))
         .route("/api/hata-raporu", get(api_hata_raporu))
         .layer(middleware::from_fn_with_state(durum.clone(), giris_kontrol));
@@ -657,6 +669,135 @@ async fn api_video_temizle(State(d): State<Durum>) -> impl IntoResponse {
     Json(serde_json::json!({ "tamam": true }))
 }
 
+// ---------- Telegram ----------
+
+async fn api_telegram(State(d): State<Durum>) -> impl IntoResponse {
+    Json(d.telegram.panel_bilgisi())
+}
+
+#[derive(Deserialize)]
+struct TgAyarIstek {
+    aktif: bool,
+    #[serde(default)]
+    bot_anahtari: String,
+    #[serde(default)]
+    api_id: String,
+    #[serde(default)]
+    api_hash: String,
+}
+
+async fn api_telegram_ayar(State(d): State<Durum>, Json(i): Json<TgAyarIstek>) -> Result<impl IntoResponse, Hata> {
+    d.telegram.ayar_degistir(i.aktif, &i.bot_anahtari, &i.api_id, &i.api_hash).map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+async fn api_telegram_sahip_sifirla(State(d): State<Durum>) -> impl IntoResponse {
+    d.telegram.sahip_sifirla();
+    Json(serde_json::json!({ "tamam": true }))
+}
+
+#[derive(Deserialize)]
+struct TgSohbetIstek {
+    id: i64,
+}
+
+async fn api_telegram_cik(State(d): State<Durum>, Json(i): Json<TgSohbetIstek>) -> Result<impl IntoResponse, Hata> {
+    d.telegram.gruptan_cik(i.id).await.map_err(|e| Hata(StatusCode::BAD_GATEWAY, e))?;
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+#[derive(Deserialize)]
+struct TgGonderIstek {
+    yol: String,
+    sohbet: i64,
+}
+
+async fn api_telegram_gonder(State(d): State<Durum>, Json(i): Json<TgGonderIstek>) -> Result<impl IntoResponse, Hata> {
+    let yol = guvenli_yol(&d.ayar.dosya_klasoru, &i.yol)?;
+    if !yol.is_file() {
+        return Err(bulunamadi("dosya bulunamadı"));
+    }
+    let id = d.telegram.dosya_gonder(i.sohbet, yol, false).map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "id": id })))
+}
+
+#[derive(Deserialize)]
+struct TgYukleSorgu {
+    sohbet: i64,
+}
+
+/// Bilgisayardan seçilen dosyayı telefona geçici olarak alır, gruba gönderir, sonra siler.
+async fn api_telegram_yukle(
+    State(d): State<Durum>,
+    Query(q): Query<TgYukleSorgu>,
+    mut cok: Multipart,
+) -> Result<impl IntoResponse, Hata> {
+    let klasor = d.telegram.gecici_klasor();
+    tokio::fs::create_dir_all(&klasor).await.map_err(ic)?;
+    let mut isler = Vec::new();
+    while let Some(mut alan) = cok.next_field().await.map_err(|e| kotu(format!("yükleme okunamadı: {e}")))? {
+        let Some(ad) = alan.file_name().and_then(dosya_adi_temizle) else { continue };
+        let alt = klasor.join(format!("{:x}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)));
+        tokio::fs::create_dir_all(&alt).await.map_err(ic)?;
+        let hedef = alt.join(&ad);
+        let mut f = tokio::fs::File::create(&hedef).await.map_err(ic)?;
+        let mut boyut = 0u64;
+        let mut hata: Option<Hata> = None;
+        loop {
+            match alan.chunk().await {
+                Ok(Some(parca)) => {
+                    boyut += parca.len() as u64;
+                    if boyut > crate::telegram::EN_BUYUK {
+                        hata = Some(kotu("Dosya 2 GB'tan büyük; Telegram'a yüklenemez."));
+                        break;
+                    }
+                    if let Err(e) = f.write_all(&parca).await {
+                        hata = Some(ic(format!("yazılamadı: {e}")));
+                        break;
+                    }
+                }
+                Ok(None) => break,
+                Err(e) => {
+                    hata = Some(kotu(format!("yükleme yarıda kesildi: {e}")));
+                    break;
+                }
+            }
+        }
+        let _ = f.flush().await;
+        drop(f);
+        if let Some(h) = hata {
+            let _ = tokio::fs::remove_dir_all(&alt).await;
+            return Err(h);
+        }
+        match d.telegram.dosya_gonder(q.sohbet, hedef, true) {
+            Ok(id) => isler.push(id),
+            Err(e) => {
+                let _ = tokio::fs::remove_dir_all(&alt).await;
+                return Err(kotu(e));
+            }
+        }
+    }
+    if isler.is_empty() {
+        return Err(kotu("dosya gönderilmedi"));
+    }
+    Ok(Json(serde_json::json!({ "isler": isler })))
+}
+
+#[derive(Deserialize)]
+struct TgIptalIstek {
+    id: String,
+}
+
+async fn api_telegram_iptal(State(d): State<Durum>, Json(i): Json<TgIptalIstek>) -> Result<impl IntoResponse, Hata> {
+    d.telegram.iptal(&i.id).await.map_err(bulunamadi)?;
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+async fn api_telegram_temizle(State(d): State<Durum>) -> impl IntoResponse {
+    d.telegram.isleri_temizle();
+    Json(serde_json::json!({ "tamam": true }))
+}
+
 async fn api_video_guncelle(State(d): State<Durum>) -> Result<impl IntoResponse, Hata> {
     let m = d.video.guncelle().await.map_err(|e| Hata(StatusCode::BAD_GATEWAY, e))?;
     Ok(Json(serde_json::json!({ "mesaj": m })))
@@ -804,6 +945,18 @@ pub fn hata_raporu_metni(d: &Durum) -> String {
         ekle(format!(
             "Video: hazır {} ({}) yt-dlp {:?} iş {} (hata {})",
             v.hazir, v.aciklama, v.ytdlp_surum, l.len(), l.iter().filter(|x| x.durum == "hata").count()
+        ));
+    }
+    {
+        let t = d.telegram.panel_bilgisi();
+        ekle(format!(
+            "Telegram: {} ({}) bot @{} sahip {} grup {} iş {}",
+            t["durum"]["durum"].as_str().unwrap_or(""),
+            t["durum"]["aciklama"].as_str().unwrap_or(""),
+            t["durum"]["kullanici_adi"].as_str().unwrap_or("-"),
+            if t["sahip"].is_null() { "yok" } else { "var" },
+            t["gruplar"].as_array().map(|a| a.len()).unwrap_or(0),
+            t["isler"].as_array().map(|a| a.len()).unwrap_or(0),
         ));
     }
     {

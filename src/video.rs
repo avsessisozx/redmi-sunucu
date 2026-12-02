@@ -127,6 +127,10 @@ impl Video {
         kilit(&self.durum).hazir
     }
 
+    pub fn ffmpeg(&self) -> PathBuf {
+        self.prog.join("ffmpeg")
+    }
+
     pub fn liste(&self) -> Vec<VideoIs> {
         kilit(&self.isler).clone()
     }

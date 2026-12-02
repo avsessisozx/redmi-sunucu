@@ -32,8 +32,11 @@ jobs:
         run: |
           bash scripts/tailscale_indir.sh amd64 ek-pc
           bash scripts/aria2_indir.sh x86_64 ek-pc
+          bash scripts/video_indir.sh x86_64 ek-pc
       - name: Uçtan uca test (sahte pil + Tailscale)
         run: bash tests/host_test.sh target/release/redmi-sunucu ek-pc
+      - name: Telegram botu testi (sahte Bot API)
+        run: bash tests/telegram_test.sh target/release/redmi-sunucu ek-pc
 
   android-derle:
     name: Android derleme
@@ -55,7 +58,7 @@ jobs:
           file target/aarch64-linux-android/release/redmi-sunucu | tee /dev/stderr | grep -q "ARM aarch64"
           file target/x86_64-linux-android/release/redmi-sunucu | grep -q "x86-64"
           ls -la target/*-linux-android/release/redmi-sunucu
-      - name: Ek programlar (Tailscale, aria2)
+      - name: Ek programlar (Tailscale, aria2, video, Telegram)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -66,9 +69,12 @@ jobs:
           bash scripts/aria2_indir.sh x86_64 ek-x86_64
           bash scripts/video_indir.sh aarch64 ek-arm64
           bash scripts/video_indir.sh x86_64 ek-x86_64
+          bash scripts/tgapi_indir.sh aarch64 ek-arm64
+          bash scripts/tgapi_indir.sh x86_64 ek-x86_64
           file ek-arm64/tailscaled | grep -q "ARM aarch64"
           file ek-arm64/aria2c | grep -q "ARM aarch64"
           file ek-arm64/video/ffmpeg | grep -q "ARM aarch64"
+          file ek-arm64/telegram-bot-api | grep -q "ARM aarch64"
       - name: Magisk zip
         run: |
           SURUM=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)

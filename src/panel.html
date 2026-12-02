@@ -158,6 +158,18 @@
   .anahtar span.kol::after { content:""; position:absolute; top:3px; left:3px; width:17px; height:17px; border-radius:50%; background:#fff; transition:transform .2s; }
   .anahtar input:checked + span.kol { background:var(--vurgu); }
   .anahtar input:checked + span.kol::after { transform:translateX(17px); }
+  .form { display:grid; gap:10px; }
+  .form label.alan-ad { display:grid; gap:5px; font-size:13px; color:var(--soluk); font-weight:600; }
+  .form input[type=text], .form input[type=password], select.secim { width:100%; background:var(--bg2); border:1.5px solid var(--cizgi); border-radius:11px; padding:10px 12px; color:var(--yazi); font:inherit; font-size:15px; outline:0; }
+  .form input:focus, select.secim:focus { border-color:var(--vurgu); }
+  .adimlar { margin:0 0 12px; padding-left:20px; display:grid; gap:6px; font-size:14px; }
+  .adimlar code { background:var(--kart2); padding:1px 6px; border-radius:6px; }
+  details.katla > summary { cursor:pointer; font-weight:600; list-style:none; display:flex; align-items:center; gap:8px; }
+  details.katla > summary::-webkit-details-marker { display:none; }
+  details.katla[open] > summary { margin-bottom:12px; }
+  #grupSec { border:1px solid var(--cizgi); border-radius:var(--r); background:var(--kart); color:var(--yazi); padding:16px; width:min(420px, calc(100vw - 32px)); box-shadow:var(--golge); }
+  #grupSec::backdrop { background:rgba(0,0,0,.45); }
+  #grupSec .grup-dugme { display:flex; width:100%; justify-content:flex-start; margin:0 0 8px; }
   .is { display:flex; gap:12px; padding:12px 4px; border-bottom:1px solid var(--cizgi); align-items:flex-start; }
   .is:last-child { border-bottom:0; }
   .is .kucuk { width:72px; aspect-ratio:16/9; object-fit:cover; border-radius:9px; flex:0 0 72px; background:var(--kart2); }
@@ -216,6 +228,7 @@
   <symbol id="i-pil" viewBox="0 0 24 24"><rect x="1" y="6" width="18" height="12" rx="2"/><line x1="23" y1="13" x2="23" y2="11"/></symbol>
   <symbol id="i-disk" viewBox="0 0 24 24"><line x1="22" y1="12" x2="2" y2="12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" y1="16" x2="6.01" y2="16"/><line x1="10" y1="16" x2="10.01" y2="16"/></symbol>
   <symbol id="i-altyazi" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="6" y1="15" x2="10" y2="15"/><line x1="12" y1="15" x2="18" y2="15"/><line x1="6" y1="11" x2="14" y2="11"/></symbol>
+  <symbol id="i-gonder" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></symbol>
   <symbol id="i-geri" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></symbol>
 </svg>
 
@@ -234,6 +247,7 @@
   <button data-sekme="durum" class="secili"><svg class="ik"><use href="#i-ev"/></svg><span>Durum</span></button>
   <button data-sekme="dosyalar"><svg class="ik"><use href="#i-klasor"/></svg><span>Dosyalar</span></button>
   <button data-sekme="indir"><svg class="ik"><use href="#i-indir"/></svg><span>İndir</span><span class="rozet-say gizli" id="indSay">0</span></button>
+  <button data-sekme="telegram"><svg class="ik"><use href="#i-gonder"/></svg><span>Telegram</span><span class="rozet-say gizli" id="tgSay">0</span></button>
   <button data-sekme="gunluk"><svg class="ik"><use href="#i-liste"/></svg><span>Günlük</span></button>
   <button data-sekme="rapor"><svg class="ik"><use href="#i-uyari"/></svg><span>Rapor</span></button>
 </nav>
@@ -377,6 +391,61 @@
     </div>
   </section>
 
+  <!-- TELEGRAM -->
+  <section id="telegram" class="gizli">
+    <h1>Telegram<small>Gruba link at: telefon indirir, bot o gruba yükler, telefondaki kopya silinir.</small></h1>
+    <div class="izgara-2">
+      <div class="kart">
+        <h2><svg class="ik"><use href="#i-gonder"/></svg>Bot <span class="sag"><span class="cip" id="tgRozet"><span class="nokta"></span><span>-</span></span></span></h2>
+        <div id="tgBot" class="etiket">-</div>
+        <p class="etiket sari gizli" id="tgGizlilik" style="margin:10px 0 0"></p>
+      </div>
+      <div class="kart">
+        <h2><svg class="ik"><use href="#i-yukle"/></svg>Dosya gönder</h2>
+        <div class="form">
+          <select class="secim" id="tgGrup"></select>
+          <div class="araclar">
+            <label class="dugme birincil" id="tgDosyaEtiket"><svg class="ik"><use href="#i-yukle"/></svg>Bilgisayardan seç<input type="file" id="tgDosya" multiple hidden></label>
+            <span class="etiket">ya da buraya sürükle · en çok 2 GB</span>
+          </div>
+          <div class="cubuk gizli akar" id="tgCubuk"><div style="width:0"></div></div>
+          <div class="etiket" id="tgIlerleme">Telefondaki bir dosyayı göndermek için Dosyalar sekmesinde dosyanın yanındaki <svg class="ik" style="width:14px;height:14px;vertical-align:-2px"><use href="#i-gonder"/></svg> düğmesine bas.</div>
+        </div>
+      </div>
+    </div>
+    <div class="kart">
+      <h2><svg class="ik"><use href="#i-liste"/></svg>İşler <span class="sag"><button id="tgTemizle" class="simge" title="Bitenleri kaldır"><svg class="ik"><use href="#i-cop"/></svg></button></span></h2>
+      <div id="tgIsler"></div>
+    </div>
+    <div class="kart">
+      <h2><svg class="ik"><use href="#i-klasor"/></svg>Gruplar</h2>
+      <div id="tgGruplar"></div>
+    </div>
+    <div class="kart">
+      <details class="katla" id="tgAyarKatla">
+        <summary><svg class="ik"><use href="#i-pano"/></svg>Kurulum ve ayarlar</summary>
+        <ol class="adimlar">
+          <li>Telegram'da <b>@BotFather</b>'a <code>/newbot</code> yaz, bota bir ad ver. Verdiği <b>anahtarı (token)</b> aşağıya yapıştır.</li>
+          <li>Aynı yerde <code>/setprivacy</code> → botunu seç → <b>Disable</b>. (Yoksa bot gruptaki linkleri göremez.)</li>
+          <li><b>my.telegram.org</b> → telefon numaranla giriş → <b>API development tools</b> → küçük bir form doldur (ad yeter) → çıkan <b>api_id</b> ve <b>api_hash</b>'i aşağıya yapıştır. Bunlar 2 GB'a kadar yükleme için gerekli.</li>
+          <li>Kaydet. Durum "Bağlı" olunca Telegram'da botuna özelden <code>/start</code> yaz: botun sahibi sen olursun.</li>
+          <li>Botu istediğin gruba ekle. Gruba link atınca gerisini bot yapar.</li>
+        </ol>
+        <div class="form">
+          <label class="alan-ad">Bot anahtarı (token)<input type="password" id="tgAnahtar" autocomplete="off" placeholder="123456789:AA..."></label>
+          <label class="alan-ad">api_id<input type="text" id="tgApiId" inputmode="numeric" autocomplete="off" placeholder="1234567"></label>
+          <label class="alan-ad">api_hash<input type="password" id="tgApiHash" autocomplete="off" placeholder="32 karakter"></label>
+          <label class="anahtar"><input type="checkbox" id="tgAktif"><span class="kol"></span><span>Bot açık</span></label>
+          <div class="araclar">
+            <button id="tgKaydet" class="birincil"><svg class="ik"><use href="#i-yenile"/></svg>Kaydet</button>
+            <button id="tgSahipSifirla"><svg class="ik"><use href="#i-x"/></svg>Sahibi sıfırla</button>
+          </div>
+          <p class="etiket" style="margin:0">Kayıtlı anahtarlar gizli gösterilir; değiştirmeyeceksen alanları olduğu gibi bırak.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
   <!-- GÜNLÜK -->
   <section id="gunluk" class="gizli">
     <h1>Günlük<small>Sunucunun son olayları</small></h1>
@@ -399,6 +468,7 @@
   <div id="oynaticiYer" style="width:100%;max-width:1100px"></div>
   <p class="etiket" id="oynaticiNot" style="margin-top:8px"></p>
 </div>
+<dialog id="grupSec"><h3 style="margin:0 0 6px">Telegram'a gönder</h3><p class="etiket" id="grupSecDosya" style="margin:0 0 12px; word-break:break-all"></p><div id="grupSecListe"></div><div class="araclar" style="justify-content:flex-end"><button id="grupSecKapat">Vazgeç</button></div></dialog>
 <div id="birak">Bırak, yükleyeyim</div>
 <div id="mesaj"></div>
 
@@ -571,7 +641,7 @@ async function dosyaYukle() {
     return `<div class="satir">${tas(g.ad, g.klasor)}
       <div class="orta"><div class="ad">${g.klasor ? `<a href="#" data-git="${kacis(t)}">${kacis(g.ad)}</a>` : `<a href="/api/indir?yol=${encodeURIComponent(t)}">${kacis(g.ad)}</a>`}</div>
         <div class="etiket">${g.klasor ? 'Klasör' : boyut(g.boyut)}</div></div>
-      <div class="islem">${!g.klasor && medyaTuru(g.ad) ? `<button class="simge" data-oynat="${kacis(t)}" title="Oynat">${ik('oynat')}</button>` : ''}${!g.klasor && gosterilir(g.ad) ? `<a class="dugme simge" target="_blank" rel="noopener" title="Aç" href="/api/indir?gor=1&yol=${encodeURIComponent(t)}">${ik('ac')}</a>` : ''}${!g.klasor ? `<a class="dugme simge" title="İndir" href="/api/indir?yol=${encodeURIComponent(t)}">${ik('indir')}</a>` : ''}<button class="simge tehlike" data-sil="${kacis(t)}" title="Sil">${ik('cop')}</button></div></div>`;
+      <div class="islem">${!g.klasor && medyaTuru(g.ad) ? `<button class="simge" data-oynat="${kacis(t)}" title="Oynat">${ik('oynat')}</button>` : ''}${!g.klasor && gosterilir(g.ad) ? `<a class="dugme simge" target="_blank" rel="noopener" title="Aç" href="/api/indir?gor=1&yol=${encodeURIComponent(t)}">${ik('ac')}</a>` : ''}${!g.klasor ? `<a class="dugme simge" title="İndir" href="/api/indir?yol=${encodeURIComponent(t)}">${ik('indir')}</a>` : ''}${!g.klasor && tgHazir() ? `<button class="simge" data-tg-gonder="${kacis(t)}" title="Telegram'a gönder">${ik('gonder')}</button>` : ''}<button class="simge tehlike" data-sil="${kacis(t)}" title="Sil">${ik('cop')}</button></div></div>`;
   }).join('') : `<div class="bos">${ik('klasor')}Klasör boş</div>`);
 }
 
@@ -612,10 +682,10 @@ function dosyalariYukle(dosyalar) {
 }
 $('#dosyaSec').onchange = e => dosyalariYukle(e.target.files);
 let surukle = 0;
-document.addEventListener('dragenter', e => { if (sekme !== 'dosyalar' || !e.dataTransfer.types.includes('Files')) return; surukle++; $('#birak').classList.add('acik'); });
+document.addEventListener('dragenter', e => { if (!['dosyalar','telegram'].includes(sekme) || !e.dataTransfer.types.includes('Files')) return; surukle++; $('#birak').classList.add('acik'); });
 document.addEventListener('dragleave', () => { if (--surukle <= 0) { surukle = 0; $('#birak').classList.remove('acik'); } });
-document.addEventListener('dragover', e => { if (sekme === 'dosyalar') e.preventDefault(); });
-document.addEventListener('drop', e => { if (sekme !== 'dosyalar') return; e.preventDefault(); surukle = 0; $('#birak').classList.remove('acik'); dosyalariYukle(e.dataTransfer.files); });
+document.addEventListener('dragover', e => { if (['dosyalar','telegram'].includes(sekme)) e.preventDefault(); });
+document.addEventListener('drop', e => { if (!['dosyalar','telegram'].includes(sekme)) return; e.preventDefault(); surukle = 0; $('#birak').classList.remove('acik'); if (sekme === 'telegram') tgDosyaGonder(e.dataTransfer.files); else dosyalariYukle(e.dataTransfer.files); });
 
 // ---------- İndir ----------
 let indKlasorYolu = 'İndirilenler';
@@ -766,6 +836,109 @@ document.addEventListener('click', async e => {
   catch (h) { mesaj('Hata: ' + h.message); }
 });
 
+// ---------- Telegram ----------
+let tg = null;
+const tgHazir = () => !!(tg && tg.durum && tg.durum.durum === 'bagli' && ((tg.gruplar || []).length || tg.sahip_id != null));
+const TG_DURUM = { kapali:['Kapalı',''], eksik:['Kurulmadı','sari'], baslatiliyor:['Başlatılıyor','mavi'], bagli:['Bağlı','yesil'], hata:['Hata','kirmizi'] };
+const TG_IS = { inceleniyor:['İnceleniyor','mavi'], secim:['Kalite bekliyor','sari'], sirada:['Sırada',''], indiriliyor:['İniyor','yesil'], yukleniyor:['Yükleniyor','mavi'], bitti:['Yüklendi','yesil'], hata:['Hata','kirmizi'], iptal:['İptal',''] };
+function tgSohbetler() {
+  const l = (tg && tg.gruplar || []).map(g => ({ id: g.id, ad: g.ad + (g.tur === 'channel' ? ' (kanal)' : '') }));
+  if (tg && tg.sahip_id != null) l.push({ id: tg.sahip_id, ad: 'Bota özel (kendine)' });
+  return l;
+}
+async function telegramYukle() {
+  tg = await (await api('/api/telegram')).json();
+  const d = tg.durum || {}, t = TG_DURUM[d.durum] || [d.durum, ''];
+  cipAyarla($('#tgRozet'), t[0], t[1]);
+  let h = `<div>${kacis(d.aciklama || '')}</div>`;
+  if (d.kullanici_adi) h += `<div class="satirlar" style="margin-top:8px"><div><span>Bot</span><a href="https://t.me/${encodeURIComponent(d.kullanici_adi)}" target="_blank" rel="noopener noreferrer">@${kacis(d.kullanici_adi)}</a></div><div><span>Sahip</span><span>${tg.sahip ? kacis(tg.sahip) : '<span class="sari">henüz yok, bota özelden /start yaz</span>'}</span></div><div><span>Grup</span><span>${(tg.gruplar || []).length}</span></div></div>`;
+  if (!d.program_var) h += '<div class="kirmizi" style="margin-top:6px">Bot sunucusu programı modülde yok.</div>';
+  $('#tgBot').innerHTML = h;
+  $('#tgGizlilik').classList.toggle('gizli', d.grup_mesajlari !== false);
+  $('#tgGizlilik').textContent = 'Bot gruptaki düz mesajları göremiyor: @BotFather → /setprivacy → botunu seç → Disable. Sonra botu gruptan çıkarıp yeniden ekle (ya da botu grupta yönetici yap).';
+  const a = tg.ayar || {};
+  const odak = document.activeElement && document.activeElement.closest && document.activeElement.closest('#tgAyarKatla');
+  if (!odak && !$('#tgAyarKatla')._degisti) {
+    $('#tgAnahtar').value = a.bot_anahtari || ''; $('#tgApiId').value = a.api_id || ''; $('#tgApiHash').value = a.api_hash || ''; $('#tgAktif').checked = !!a.aktif;
+  }
+  if (!a.bot_anahtari && !$('#tgAyarKatla')._acildi) { $('#tgAyarKatla').open = true; $('#tgAyarKatla')._acildi = true; }
+  const secili = $('#tgGrup').value;
+  const sohbetler = tgSohbetler();
+  $('#tgGrup').innerHTML = sohbetler.length ? sohbetler.map(g => `<option value="${g.id}">${kacis(g.ad)}</option>`).join('') : '<option value="">Önce botu bir gruba ekle</option>';
+  if (secili && [...$('#tgGrup').options].some(o => o.value === secili)) $('#tgGrup').value = secili;
+  $('#tgGruplar').innerHTML = (tg.gruplar || []).length ? tg.gruplar.map(g => `<div class="satir"><div class="tas">${ik(g.tur === 'channel' ? 'dunya' : 'gonder')}</div><div class="orta"><div class="ad">${kacis(g.ad)}</div><div class="etiket">${g.tur === 'channel' ? 'Kanal' : 'Grup'}</div></div><div class="islem"><button class="simge tehlike" data-tg-cik="${g.id}" data-ad="${kacis(g.ad)}" title="Botu gruptan çıkar">${ik('x')}</button></div></div>`).join('') : `<div class="bos">${ik('gonder')}Bot henüz bir gruba eklenmedi.</div>`;
+  const isler = (tg.isler || []).slice().reverse();
+  $('#tgIsler').innerHTML = isler.length ? isler.map(g => {
+    const st = TG_IS[g.durum] || [g.durum, ''];
+    const surer = !['bitti','hata','iptal'].includes(g.durum);
+    const yuzde = g.toplam ? Math.min(100, Math.floor(g.inen / g.toplam * 100)) : 0;
+    const cub = g.durum === 'yukleniyor' || g.durum === 'inceleniyor' ? 'belirsiz' : g.durum === 'indiriliyor' ? 'akar' : '';
+    return `<div class="is"><div class="tas">${ik(g.durum === 'yukleniyor' ? 'yukle' : 'indir')}</div><div class="orta"><div class="ust"><div class="ad">${kacis(g.ad)}</div><span class="cip ${st[1]}"><span class="nokta"></span><span>${st[0]}</span></span></div>
+      ${surer ? `<div class="cubuk ${cub}"><div style="width:${yuzde}%"></div></div>` : ''}
+      <div class="etiket">→ ${kacis(g.sohbet)} · ${kacis(g.asama)}${g.toplam ? ' · ' + (g.durum === 'indiriliyor' ? boyut(g.inen) + ' / ' : '') + boyut(g.toplam) : ''}${g.hata ? ' · <span class="kirmizi">' + kacis(g.hata) + '</span>' : ''}</div>
+      <div class="islem"><button class="${surer ? 'tehlike' : ''}" data-tg-iptal="${kacis(g.id)}" data-surer="${surer}">${ik(surer ? 'x' : 'cop')}${surer ? 'İptal' : 'Kaldır'}</button></div></div></div>`;
+  }).join('') : `<div class="bos">${ik('liste')}Henüz iş yok. Botun olduğu gruba bir link at.</div>`;
+  const suren = isler.filter(g => !['bitti','hata','iptal'].includes(g.durum)).length;
+  $('#tgSay').textContent = suren; $('#tgSay').classList.toggle('gizli', !suren);
+}
+['tgAnahtar','tgApiId','tgApiHash','tgAktif'].forEach(i => $('#' + i).addEventListener('input', () => { $('#tgAyarKatla')._degisti = true; }));
+function tgDosyaGonder(dosyalar) {
+  if (!dosyalar || !dosyalar.length) return;
+  if (!tgHazir()) { mesaj('Önce botu kur ve bir gruba ekle.'); return; }
+  const sohbet = $('#tgGrup').value; if (!sohbet) { mesaj('Grup seç.'); return; }
+  for (const d of dosyalar) if (d.size > 2000 * 1024 * 1024) { mesaj(d.name + ': 2 GB\'tan büyük, Telegram kabul etmez.'); return; }
+  const f = new FormData(); for (const d of dosyalar) f.append('dosya', d, d.name);
+  const x = new XMLHttpRequest(), cubuk = $('#tgCubuk'), bilgi = $('#tgIlerleme'), eski = bilgi.innerHTML;
+  x.open('POST', '/api/telegram/yukle?sohbet=' + encodeURIComponent(sohbet));
+  cubuk.classList.remove('gizli');
+  x.upload.onprogress = p => { if (p.lengthComputable) { const y = Math.round(p.loaded / p.total * 100); cubuk.firstElementChild.style.width = y + '%'; bilgi.textContent = 'Telefona aktarılıyor: %' + y + ' · ' + boyut(p.loaded) + ' / ' + boyut(p.total); } };
+  const bitir = () => { cubuk.classList.add('gizli'); cubuk.firstElementChild.style.width = 0; bilgi.innerHTML = eski; $('#tgDosya').value = ''; };
+  x.onload = () => { bitir(); if (x.status === 200) { mesaj('Telefona alındı, Telegram\'a yükleniyor'); telegramYukle(); } else { let h = x.status; try { h = JSON.parse(x.responseText).hata; } catch (_) {} mesaj('Gönderilemedi: ' + h); } };
+  x.onerror = () => { bitir(); mesaj('Bağlantı koptu'); };
+  x.send(f);
+}
+$('#tgDosya').onchange = e => tgDosyaGonder(e.target.files);
+$('#tgTemizle').onclick = async () => { try { await api('/api/telegram/temizle', { method: 'POST' }); telegramYukle(); } catch (h) { mesaj('Hata: ' + h.message); } };
+$('#tgKaydet').onclick = async () => {
+  try {
+    await postJson('/api/telegram/ayar', { aktif: $('#tgAktif').checked, bot_anahtari: $('#tgAnahtar').value, api_id: $('#tgApiId').value, api_hash: $('#tgApiHash').value });
+    mesaj('Kaydedildi'); $('#tgAyarKatla')._degisti = false; if (document.activeElement) document.activeElement.blur();
+    setTimeout(() => telegramYukle().catch(() => {}), 400);
+  } catch (h) { mesaj(h.message); }
+};
+$('#tgSahipSifirla').onclick = async () => {
+  if (!confirm('Bot sahibi sıfırlansın mı? Bota özelden ilk yazan kişi yeni sahip olur.')) return;
+  try { await api('/api/telegram/sahip-sifirla', { method: 'POST' }); telegramYukle(); } catch (h) { mesaj('Hata: ' + h.message); }
+};
+let tgGonderilecek = '';
+$('#grupSecKapat').onclick = () => $('#grupSec').close();
+document.addEventListener('click', async e => {
+  const gd = e.target.closest('[data-tg-gonder]');
+  if (gd) {
+    tgGonderilecek = gd.dataset.tgGonder;
+    $('#grupSecDosya').textContent = tgGonderilecek.split('/').pop();
+    $('#grupSecListe').innerHTML = tgSohbetler().map(g => `<button class="grup-dugme" data-tg-hedef="${g.id}">${ik('gonder')}${kacis(g.ad)}</button>`).join('');
+    $('#grupSec').showModal(); return;
+  }
+  const hd = e.target.closest('[data-tg-hedef]');
+  if (hd) {
+    $('#grupSec').close();
+    try { await postJson('/api/telegram/gonder', { yol: tgGonderilecek, sohbet: Number(hd.dataset.tgHedef) }); mesaj('Telegram\'a yükleniyor; ilerlemesi Telegram sekmesinde.'); } catch (h) { mesaj('Gönderilemedi: ' + h.message); }
+    return;
+  }
+  const ci = e.target.closest('[data-tg-cik]');
+  if (ci) {
+    if (!confirm('Bot "' + ci.dataset.ad + '" grubundan çıkarılsın mı?')) return;
+    try { await postJson('/api/telegram/cik', { id: Number(ci.dataset.tgCik) }); telegramYukle(); } catch (h) { mesaj('Hata: ' + h.message); }
+    return;
+  }
+  const ip = e.target.closest('[data-tg-iptal]');
+  if (ip) {
+    if (ip.dataset.surer === 'true' && !confirm('Bu iş iptal edilsin mi?')) return;
+    try { await postJson('/api/telegram/iptal', { id: ip.dataset.tgIptal }); telegramYukle(); } catch (h) { mesaj('Hata: ' + h.message); }
+  }
+});
+
 // ---------- Günlük ve rapor ----------
 async function gunlukYukle() {
   const s = await (await api('/api/gunluk')).json(); const p = $('#gunlukMetin');
@@ -787,7 +960,7 @@ $('#raporKopyala').onclick = async () => {
 };
 
 function yukle() {
-  const f = { durum: durumYukle, dosyalar: dosyaYukle, indir: indirYukle, gunluk: gunlukYukle, rapor: raporYukle }[sekme];
+  const f = { durum: durumYukle, dosyalar: async () => { if (!tg) await telegramYukle().catch(() => {}); return dosyaYukle(); }, indir: indirYukle, telegram: telegramYukle, gunluk: gunlukYukle, rapor: raporYukle }[sekme];
   f().catch(h => mesaj('Hata: ' + h.message));
 }
 let ilkSekme = 'durum'; try { ilkSekme = sessionStorage.getItem('sekme') || 'durum'; } catch (e) {}
@@ -795,7 +968,7 @@ if (ilkSekme !== 'durum' && document.getElementById(ilkSekme)) sekmeAc(ilkSekme)
 else { durumYukle().catch(h => mesaj('Hata: ' + h.message)); }
 if (sekme !== 'durum') durumYukle().catch(() => {});
 setInterval(() => { if (sekme === 'durum' || sekme === 'gunluk') yukle(); }, 5000);
-setInterval(() => { if (sekme === 'indir') yukle(); }, 2000);
+setInterval(() => { if (sekme === 'indir' || sekme === 'telegram') yukle(); }, 2000);
 setInterval(() => { if (sekme !== 'durum') durumYukle().catch(() => {}); }, 30000);
 </script>
 </body>
