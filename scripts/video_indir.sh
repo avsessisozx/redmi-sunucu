@@ -82,8 +82,8 @@ install -m 755 "$D/qjs" "$HEDEF/qjs"
 file "$HEDEF/qjs" | grep -q 'static' || { echo "qjs statik değil"; exit 1; }
 
 # 5) ffmpeg (johnvansickle statik derleme)
-curl -fsSL -o "$D/ff.tar.xz" "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-$FF-static.tar.xz"
-curl -fsSL -o "$D/ff.md5" "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-$FF-static.tar.xz.md5"
+curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors --connect-timeout 30 -o "$D/ff.tar.xz" "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-$FF-static.tar.xz"
+curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors --connect-timeout 30 -o "$D/ff.md5" "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-$FF-static.tar.xz.md5"
 [ "$(cut -d' ' -f1 "$D/ff.md5")" = "$(md5sum "$D/ff.tar.xz" | cut -d' ' -f1)" ] || { echo "ffmpeg md5 uyuşmuyor!"; exit 1; }
 echo "ffmpeg md5 doğrulandı"
 tar -xJf "$D/ff.tar.xz" -C "$D" --wildcards '*/ffmpeg'

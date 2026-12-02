@@ -155,7 +155,7 @@ if [ -n "$EK" ] && [ -f "$EK/telegram-bot-api" ]; then
   echo "-- Telegram Bot API sunucusu"
   A="-s -u admin:$SIFRE2"
   adb shell chmod 755 $M/telegram-bot-api
-  S="$(adb shell "$M/telegram-bot-api --version" | tr -d '\r')"; echo "  $S"
+  S="$(adb shell "$M/telegram-bot-api --version 2>&1" | tr -d '\r')"; echo "  $S"
   echo "$S" | grep -q 'Bot API' && echo "  GEÇTİ: telegram-bot-api Android'de çalıştı" || { echo "KALDI: telegram-bot-api"; exit 1; }
   curl $A http://127.0.0.1:18080/api/telegram | grep -q '"durum":"kapali"' && echo "  GEÇTİ: Telegram paneli (kapalı)" || { curl $A http://127.0.0.1:18080/api/telegram; echo "KALDI: /api/telegram"; exit 1; }
   # Yerel sunucu HTTP isteği karşılıyor mu (sahte kimlikle; Telegram'a giriş yapamaz ama yanıt verir)
