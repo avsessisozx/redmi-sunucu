@@ -64,8 +64,11 @@ jobs:
           bash scripts/tailscale_indir.sh amd64 ek-x86_64 "$STRIP"
           bash scripts/aria2_indir.sh aarch64 ek-arm64
           bash scripts/aria2_indir.sh x86_64 ek-x86_64
+          bash scripts/video_indir.sh aarch64 ek-arm64
+          bash scripts/video_indir.sh x86_64 ek-x86_64
           file ek-arm64/tailscaled | grep -q "ARM aarch64"
           file ek-arm64/aria2c | grep -q "ARM aarch64"
+          file ek-arm64/video/ffmpeg | grep -q "ARM aarch64"
       - name: Magisk zip
         run: |
           SURUM=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)

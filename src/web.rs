@@ -33,6 +33,7 @@ pub struct Durum {
     pub uzak: PaylasilanUzak,
     pub guncelleme: PaylasilanGuncelleme,
     pub indirici: Indirici,
+    pub video: crate::video::Video,
     pub baslangic: Instant,
     pub dinleme: &'static str,
 }
@@ -64,6 +65,12 @@ pub fn yonlendirici(durum: Durum) -> Router {
         .route("/api/indirmeler/duraklat", post(api_indirme_duraklat))
         .route("/api/indirmeler/devam", post(api_indirme_devam))
         .route("/api/indirmeler/temizle", post(api_indirme_temizle))
+        .route("/api/video", get(api_video))
+        .route("/api/video/bilgi", post(api_video_bilgi))
+        .route("/api/video/indir", post(api_video_indir))
+        .route("/api/video/iptal", post(api_video_iptal))
+        .route("/api/video/temizle", post(api_video_temizle))
+        .route("/api/video/guncelle", post(api_video_guncelle))
         .route("/api/gunluk", get(api_gunluk))
         .route("/api/hata-raporu", get(api_hata_raporu))
         .layer(middleware::from_fn_with_state(durum.clone(), giris_kontrol));
@@ -333,7 +340,8 @@ pub fn icerik_turu(ad: &str) -> &'static str {
         "gif" => "image/gif",
         "webp" => "image/webp",
         "pdf" => "application/pdf",
-        "txt" | "log" | "md" | "srt" | "vtt" | "toml" | "json" | "csv" => "text/plain; charset=utf-8",
+        "vtt" => "text/vtt; charset=utf-8",
+        "txt" | "log" | "md" | "srt" | "toml" | "json" | "csv" => "text/plain; charset=utf-8",
         _ => "application/octet-stream",
     }
 }
@@ -588,7 +596,70 @@ async fn api_indirmeler(State(d): State<Durum>) -> impl IntoResponse {
         "liste": liste,
         "hata": hata,
         "disk": disk_bilgisi(&d.indirici.klasor),
+        "video": d.video.liste(),
+        "video_durum": d.video.durum.lock().unwrap_or_else(|e| e.into_inner()).clone(),
     }))
+}
+
+// ---------- Video (yt-dlp) ----------
+
+async fn api_video(State(d): State<Durum>) -> impl IntoResponse {
+    Json(serde_json::json!({
+        "durum": d.video.durum.lock().unwrap_or_else(|e| e.into_inner()).clone(),
+        "liste": d.video.liste(),
+    }))
+}
+
+#[derive(Deserialize)]
+struct VideoBilgiIstek {
+    link: String,
+}
+
+async fn api_video_bilgi(State(d): State<Durum>, Json(i): Json<VideoBilgiIstek>) -> Result<impl IntoResponse, Hata> {
+    let link = i.link.trim().to_string();
+    let k = link.to_ascii_lowercase();
+    if !crate::indirme::link_gecerli(&link) || !(k.starts_with("http://") || k.starts_with("https://")) {
+        return Err(kotu("geçersiz link: http ya da https olmalı"));
+    }
+    let kisa: String = link.chars().take(120).collect();
+    bilgi!("Video bilgisi isteniyor: {kisa}");
+    d.video.bilgi(&link).await.map(Json).map_err(|e| Hata(StatusCode::UNPROCESSABLE_ENTITY, e))
+}
+
+#[derive(Deserialize)]
+struct VideoIndirIstek {
+    anahtar: String,
+    secenek: String,
+    #[serde(default)]
+    altyazi: bool,
+}
+
+async fn api_video_indir(State(d): State<Durum>, Json(i): Json<VideoIndirIstek>) -> Result<impl IntoResponse, Hata> {
+    if d.indirici.durum.lock().unwrap_or_else(|e| e.into_inner()).alan_az {
+        return Err(kotu("boş alan az; önce yer aç"));
+    }
+    let id = d.video.indir(&i.anahtar, &i.secenek, i.altyazi).map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "id": id })))
+}
+
+#[derive(Deserialize)]
+struct VideoIdIstek {
+    id: String,
+}
+
+async fn api_video_iptal(State(d): State<Durum>, Json(i): Json<VideoIdIstek>) -> Result<impl IntoResponse, Hata> {
+    d.video.iptal(&i.id).map_err(bulunamadi)?;
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+async fn api_video_temizle(State(d): State<Durum>) -> impl IntoResponse {
+    d.video.temizle();
+    Json(serde_json::json!({ "tamam": true }))
+}
+
+async fn api_video_guncelle(State(d): State<Durum>) -> Result<impl IntoResponse, Hata> {
+    let m = d.video.guncelle().await.map_err(|e| Hata(StatusCode::BAD_GATEWAY, e))?;
+    Ok(Json(serde_json::json!({ "mesaj": m })))
 }
 
 #[derive(Deserialize)]
@@ -725,6 +796,14 @@ pub fn hata_raporu_metni(d: &Durum) -> String {
         ekle(format!(
             "İndirme: durum {} ({}) aria2 {:?} klasör {} alan az {} yeniden başlatma {}",
             i.durum, i.aciklama, i.surum, i.klasor, i.alan_az, i.yeniden_baslatma
+        ));
+    }
+    {
+        let v = d.video.durum.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let l = d.video.liste();
+        ekle(format!(
+            "Video: hazır {} ({}) yt-dlp {:?} iş {} (hata {})",
+            v.hazir, v.aciklama, v.ytdlp_surum, l.len(), l.iter().filter(|x| x.durum == "hata").count()
         ));
     }
     {

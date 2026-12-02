@@ -100,7 +100,7 @@ adb push "$PROG" $M/redmi-sunucu >/dev/null
 adb shell chmod 755 $M/service.sh $M/redmi-sunucu
 if [ -n "$EK" ]; then
   for f in "$EK"/*; do adb push "$f" $M/ >/dev/null; done
-  adb shell "chmod 755 $M/tailscaled $M/tailscale $M/aria2c 2>/dev/null; ls -la $M"
+  adb shell "chmod 755 $M/tailscaled $M/tailscale $M/aria2c $M/video/ld-musl $M/video/qjs $M/video/ffmpeg $M/video/python/bin/python 2>/dev/null; ls -la $M"
 fi
 adb shell "rm -rf /data/adb/redmi-sunucu"
 # Kablosuz ADB adbd'yi yeniden başlatır ve testin bağlantısını koparır; testte kapalı tut
@@ -125,6 +125,31 @@ fi
 if [ -n "$EK" ] && [ -f "$EK/aria2c" ]; then
   for i in $(seq 1 30); do curl -s -u "admin:$SIFRE2" http://127.0.0.1:18080/api/indirmeler | grep -q '"durum":"hazir"' && break; sleep 1; done
   curl -s -u "admin:$SIFRE2" http://127.0.0.1:18080/api/indirmeler | grep -q '"klasor":"/sdcard/Sunucu/İndirilenler"' && curl -s -u "admin:$SIFRE2" http://127.0.0.1:18080/api/indirmeler | grep -q '"durum":"hazir"' && echo "  GEÇTİ: açılışta aria2 modül klasöründen başladı" || { curl -s -u "admin:$SIFRE2" http://127.0.0.1:18080/api/indirmeler; echo "KALDI: aria2 açılış"; exit 1; }
+fi
+if [ -n "$EK" ] && [ -d "$EK/video" ]; then
+  echo "-- Video indirme (yt-dlp + musl Python + ffmpeg)"
+  A="-s -u admin:$SIFRE2"
+  for i in $(seq 1 120); do curl $A http://127.0.0.1:18080/api/video | grep -q '"hazir":true' && break; sleep 1; done
+  V="$(curl $A http://127.0.0.1:18080/api/video)"; echo "  $V"
+  echo "$V" | grep -q '"hazir":true' && echo "  GEÇTİ: Android'de yt-dlp (musl Python) çalıştı" || { adb shell tail -20 /data/adb/redmi-sunucu/gunluk.txt; echo "KALDI: video hazır değil"; exit 1; }
+  # Bilgisayarda küçük bir test videosu üret ve emülatöre sun
+  T="$(mktemp -d)"
+  chmod +x "$EK/video/ffmpeg"
+  "$EK/video/ffmpeg" -loglevel error -f lavfi -i testsrc=duration=3:size=320x240:rate=25 -f lavfi -i sine=duration=3 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$T/deneme.mp4"
+  (cd "$T" && exec python3 -m http.server 8765 >/dev/null 2>&1) &
+  SUNUCU=$!
+  adb reverse tcp:8765 tcp:8765
+  sleep 1
+  B="$(curl $A -X POST -H 'Content-Type: application/json' -d '{"link":"http://127.0.0.1:8765/deneme.mp4"}' http://127.0.0.1:18080/api/video/bilgi)"; echo "  $B"
+  ANAHTAR="$(echo "$B" | python3 -c 'import json,sys;print(json.load(sys.stdin)["anahtar"])')" || { echo "KALDI: video bilgisi"; kill $SUNUCU; exit 1; }
+  SEC="$(echo "$B" | python3 -c 'import json,sys;print(json.load(sys.stdin)["secenekler"][0]["id"])')"
+  echo "  GEÇTİ: seçenekler geldi (ilk: $SEC)"
+  curl $A -X POST -H 'Content-Type: application/json' -d "{\"anahtar\":\"$ANAHTAR\",\"secenek\":\"$SEC\"}" http://127.0.0.1:18080/api/video/indir; echo
+  for i in $(seq 1 120); do curl $A http://127.0.0.1:18080/api/video | grep -qE '"durum":"(bitti|hata)"' && break; sleep 1; done
+  L="$(curl $A http://127.0.0.1:18080/api/video)"; echo "  $L"
+  kill $SUNUCU 2>/dev/null || true
+  echo "$L" | grep -q '"durum":"bitti"' && echo "  GEÇTİ: video indirildi" || { adb shell tail -20 /data/adb/redmi-sunucu/gunluk.txt; echo "KALDI: video indirilemedi"; exit 1; }
+  adb shell "ls -la '/sdcard/Sunucu/İndirilenler/'" | grep -q 'deneme.*\.mp4' && echo "  GEÇTİ: dosya İndirilenler'de" || { adb shell "ls -la '/sdcard/Sunucu/İndirilenler/'"; echo "KALDI: dosya yok"; exit 1; }
 fi
 echo "-- Gerçek GitHub'dan sürüm kontrolü (Android'de HTTPS)"
 J="$(curl -s -u "admin:$SIFRE2" -X POST http://127.0.0.1:18080/api/guncelleme/kontrol)"; echo "  $J"

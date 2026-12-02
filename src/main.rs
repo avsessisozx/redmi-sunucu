@@ -9,6 +9,7 @@ mod guncelleme;
 mod indirme;
 mod pil;
 mod tailscale;
+mod video;
 mod web;
 
 use std::path::PathBuf;
@@ -155,6 +156,12 @@ async fn calistir_async(mut ayar: ayar::Ayar, ayar_yolu: PathBuf) -> i32 {
     let indirici = indirme::Indirici::yeni(&ayar.indirme);
     let indirme_is = tokio::spawn(indirme::dongu(ayar.indirme.clone(), indirici.clone(), kapat_rx.clone()));
 
+    let video = video::Video::yeni(&ayar.indirme, &ayar.dosya_klasoru);
+    {
+        let v = video.clone();
+        tokio::spawn(async move { v.hazirla().await });
+    }
+
     let servisler = denetci::baslangic_listesi(&ayar.servisler);
     let mut servis_isleri = Vec::new();
     for (i, s) in ayar.servisler.iter().enumerate() {
@@ -182,6 +189,7 @@ async fn calistir_async(mut ayar: ayar::Ayar, ayar_yolu: PathBuf) -> i32 {
         uzak,
         guncelleme,
         indirici,
+        video,
         baslangic: Instant::now(),
         dinleme,
     };

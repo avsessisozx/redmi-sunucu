@@ -5,7 +5,7 @@ if [ "$ARCH" != "arm64" ]; then
 fi
 set_perm "$MODPATH/redmi-sunucu" 0 0 0755
 set_perm "$MODPATH/service.sh" 0 0 0755
-for f in tailscaled tailscale aria2c; do
+for f in tailscaled tailscale aria2c video/ld-musl video/qjs video/ffmpeg video/python/bin/python; do
   [ -f "$MODPATH/$f" ] && set_perm "$MODPATH/$f" 0 0 0755
 done
 mkdir -p /data/adb/redmi-sunucu

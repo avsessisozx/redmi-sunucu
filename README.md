@@ -13,6 +13,7 @@ Ekranı çalışmayan, root'lu bir Android telefonu (Redmi Note 10 Pro) 7/24 aç
 - **Hata raporu:** panelde tek tuşla kopyalanabilir rapor
 - **Uzaktan erişim (Tailscale):** evin dışından, mobil veriyle panele şifreli bağlantı; modemden port açmak gerekmez
 - **İndir sekmesi:** link, magnet ya da .torrent ver; telefon evdeki internetle `Sunucu/İndirilenler` klasörüne indirir (ilerleme, hız, duraklat, iptal)
+- **Video sitelerinden indirme:** YouTube, Instagram, X, TikTok gibi bir linki yapıştırınca kalite seçenekleri (4K'dan 144p'ye, sadece ses M4A/MP3) boyutlarıyla çıkar; isteğe bağlı Türkçe altyazı. yt-dlp + ffmpeg modülle gelir, panelden güncellenir
 - **Panelden güncelleme:** yeni sürüm çıkınca panelde haber verir; "Güncelle" düğmesi indirip Magisk ile kurar, bilgisayar gerekmez
 - **Kablosuz ADB:** her açılışta 5555 portunda kendiliğinden açılır; kablo gerekmez (`adb connect TELEFON_IP:5555`)
 
