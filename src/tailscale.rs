@@ -132,7 +132,10 @@ fn daemon_baslat(y: &Yollar, userspace: bool) -> std::io::Result<Child> {
     let mut k = Command::new(&y.daemon);
     k.arg(format!("--statedir={}", y.klasor.display()))
         .arg(format!("--socket={}", y.soket.display()))
-        .arg("--port=41641");
+        .arg("--port=41641")
+        // Açılışta (service.sh) HOME yok; tailscaled kayıt klasörü bulamayınca
+        // "no safe place found to store log state" diye çöküyor. Klasörü açıkça ver.
+        .env("TS_LOGS_DIR", &y.klasor);
     if userspace {
         k.arg("--tun=userspace-networking");
     }
