@@ -1,3 +1,9 @@
+## v0.7.2 — Güvenlik: başka sitelerden tetiklenemez
+
+- Düzeltme (CSRF): Tarayıcı panel şifresini hatırladığı için, açık olan başka bir web sitesi gizlice panele istek gönderip dosya silme/yükleme veya Telegram sahibini sıfırlama gibi işlemleri tetikleyebilirdi. Artık değişiklik yapan her istekte tarayıcının bildirdiği kaynak (Origin/Referer) panelin kendi adresiyle eşleşmeli; eşleşmezse 403 döner ve günlüğe yazılır.
+- Panelin kendisi, curl ve betikler (kaynak bilgisi göndermeyen istemciler) eskisi gibi çalışır. Okuma (GET) istekleri etkilenmez.
+- Testler: birim testi ve API testine yabancı Origin/Referer, yabancı siteden yükleme ve panelin kendi kaynağı denetimleri eklendi.
+
 ## v0.7.1 — Daha hızlı video indirme
 
 - Hızlandı: Video indirmeleri (panel ve Telegram botu) artık aria2 ile **16 bağlantıdan** iniyor. Telefonda ölçüm (413 MB, 1080p YouTube videosu): tek bağlantı ~4,6 MB/sn, 16 bağlantı ~9 MB/sn; panelden 1080p indirme 95 sn yerine 63 sn sürdü (ilerleme çubuğu canlı). Hattın kendisi (1 GB deneme dosyası) ~32 MB/sn; kalan sınırı YouTube koyuyor.

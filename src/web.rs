@@ -115,8 +115,37 @@ pub fn giris_gecerli(basliklar: &HeaderMap, kullanici: &str, sifre: &str) -> boo
     sabit_zamanli_esit(&cozulmus, beklenen.as_bytes())
 }
 
+/// Başka bir siteden tetiklenen isteği (CSRF) ayırt eder. Tarayıcı, değişiklik yapan
+/// isteklerde Origin (yoksa Referer) gönderir; bu panelin kendi adresi olmalıdır.
+/// İkisi de yoksa istek tarayıcıdan değildir (curl vb.), kabul edilir.
+pub fn kaynak_gecerli(yontem: &axum::http::Method, basliklar: &HeaderMap) -> bool {
+    use axum::http::Method;
+    if matches!(*yontem, Method::GET | Method::HEAD | Method::OPTIONS) {
+        return true;
+    }
+    let kaynak = basliklar.get(header::ORIGIN).or_else(|| basliklar.get(header::REFERER));
+    let Some(k) = kaynak else {
+        return true;
+    };
+    let Some(k) = k.to_str().ok() else {
+        return false;
+    };
+    let Some(host) = basliklar.get(header::HOST).and_then(|v| v.to_str().ok()) else {
+        return false;
+    };
+    let Some(sema_sonrasi) = k.strip_prefix("http://").or_else(|| k.strip_prefix("https://")) else {
+        return false; // "null" ve benzerleri
+    };
+    let k_host = sema_sonrasi.split(['/', '?', '#']).next().unwrap_or("");
+    !k_host.is_empty() && k_host.eq_ignore_ascii_case(host.trim())
+}
+
 async fn giris_kontrol(State(d): State<Durum>, istek: Request, sonraki: Next) -> Response {
     if giris_gecerli(istek.headers(), &d.ayar.kullanici, &d.ayar.sifre) {
+        if !kaynak_gecerli(istek.method(), istek.headers()) {
+            uyari!("Başka siteden gelen istek reddedildi: {} {}", istek.method(), istek.uri().path());
+            return (StatusCode::FORBIDDEN, "Bu istek panelin kendi sayfasından gelmeli").into_response();
+        }
         return sonraki.run(istek).await;
     }
     if istek.headers().contains_key(header::AUTHORIZATION) {
@@ -1020,6 +1049,33 @@ mod testler {
         assert_eq!(dosya_adi_temizle("C:\\x\\y.jpg").as_deref(), Some("y.jpg"));
         assert_eq!(dosya_adi_temizle(".."), None);
         assert_eq!(dosya_adi_temizle("  "), None);
+    }
+
+    #[test]
+    fn baska_siteden_istek() {
+        use axum::http::Method;
+        let b = |pairs: &[(&str, &str)]| {
+            let mut h = HeaderMap::new();
+            for (k, v) in pairs {
+                h.insert(axum::http::HeaderName::from_bytes(k.as_bytes()).unwrap(), HeaderValue::from_str(v).unwrap());
+            }
+            h
+        };
+        let host = ("host", "192.168.1.11:8080");
+        // Panelin kendisi
+        assert!(kaynak_gecerli(&Method::POST, &b(&[host, ("origin", "http://192.168.1.11:8080")])));
+        assert!(kaynak_gecerli(&Method::POST, &b(&[host, ("referer", "http://192.168.1.11:8080/")])));
+        assert!(kaynak_gecerli(&Method::POST, &b(&[("host", "[fd7a::1]:8080"), ("origin", "http://[FD7A::1]:8080")])));
+        // Tarayıcı dışı (curl): ne Origin ne Referer
+        assert!(kaynak_gecerli(&Method::POST, &b(&[host])));
+        // Okuma her zaman serbest
+        assert!(kaynak_gecerli(&Method::GET, &b(&[host, ("origin", "https://kotu.example")])));
+        // Başka site
+        assert!(!kaynak_gecerli(&Method::POST, &b(&[host, ("origin", "https://kotu.example")])));
+        assert!(!kaynak_gecerli(&Method::POST, &b(&[host, ("origin", "http://192.168.1.11:8080.kotu.example")])));
+        assert!(!kaynak_gecerli(&Method::POST, &b(&[host, ("referer", "http://kotu.example/192.168.1.11:8080")])));
+        assert!(!kaynak_gecerli(&Method::POST, &b(&[host, ("origin", "null")])));
+        assert!(!kaynak_gecerli(&Method::POST, &b(&[("origin", "http://192.168.1.11:8080")])));
     }
 
     #[test]

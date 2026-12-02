@@ -273,11 +273,11 @@ mod testler {
     #[test]
     fn karar_mantigi() {
         let a = PilAyar::default(); // 40-80, 45 °C
-        assert_eq!(karar(&a, 85, Some(30.0), true, false).0, false);
-        assert_eq!(karar(&a, 80, Some(30.0), true, false).0, false);
-        assert_eq!(karar(&a, 40, Some(30.0), false, false).0, true);
-        assert_eq!(karar(&a, 60, Some(30.0), true, false).0, true);
-        assert_eq!(karar(&a, 60, Some(30.0), false, false).0, false);
+        assert!(!karar(&a, 85, Some(30.0), true, false).0);
+        assert!(!karar(&a, 80, Some(30.0), true, false).0);
+        assert!(karar(&a, 40, Some(30.0), false, false).0);
+        assert!(karar(&a, 60, Some(30.0), true, false).0);
+        assert!(!karar(&a, 60, Some(30.0), false, false).0);
         // Sıcak: kes
         let (izin, sicak, _) = karar(&a, 30, Some(46.0), true, false);
         assert!(!izin && sicak);
@@ -288,7 +288,7 @@ mod testler {
         let (izin, sicak, _) = karar(&a, 60, Some(40.0), false, true);
         assert!(izin && !sicak);
         // Sıcaklık okunamıyorsa yüzdeye göre
-        assert_eq!(karar(&a, 30, None, false, false).0, true);
+        assert!(karar(&a, 30, None, false, false).0);
     }
 
     #[test]
