@@ -1,3 +1,11 @@
+## v0.7.1 — Daha hızlı video indirme
+
+- Hızlandı: Video indirmeleri (panel ve Telegram botu) artık aria2 ile **16 bağlantıdan** iniyor. Telefonda ölçüm (413 MB, 1080p YouTube videosu): tek bağlantı ~4,6 MB/sn, 16 bağlantı ~9 MB/sn; panelden 1080p indirme 95 sn yerine 63 sn sürdü (ilerleme çubuğu canlı). Hattın kendisi (1 GB deneme dosyası) ~32 MB/sn; kalan sınırı YouTube koyuyor.
+- aria2 ile inmezse (ör. site çoklu bağlantıya izin vermezse) indirme kendiliğinden eski tek bağlantılı yönteme döner.
+- İlerleme çubuğu aria2'nin durum dosyasından okunur (yt-dlp aria2 kullanırken ara ilerleme vermiyor).
+- İndir sekmesi (aria2): sunucu başına 16 bağlantı, 1 MB'lık parçalar, torrentte en çok 100 eş, 32 MB disk önbelleği.
+- Bilgi: Telegram'a yükleme hızı (~4 MB/sn) Telegram'ın sınırı; değişmedi. Bir video yüklenirken sıradaki video zaten iniyor.
+
 ## v0.7.0 — Telegram botu
 
 - Yeni: **Telegram botu.** Botu bir gruba ekle, gruba link at: telefon indirir, bot dosyayı aynı gruba yükler, telefondaki kopya silinir.
