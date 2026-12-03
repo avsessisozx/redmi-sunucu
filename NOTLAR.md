@@ -1,3 +1,11 @@
+## v0.9.7 — Dosya arama, küçük resimler, paylaşım linki
+
+- Yeni: Dosyalar'da **arama kutusu**: bulunduğun klasör ve altındaki dosya/klasör adlarında arar. Türkçe harf ve büyük/küçük farkı önemsiz ("fotograf" → "Fotoğraflar"); boşlukla yazılan kelimelerin hepsi geçmeli. Sonuçta dosyanın klasörüne tek tıkla gidilir.
+- Yeni: fotoğraf ve videoların listede **küçük resmi** görünür (modüldeki ffmpeg üretir, telefonda önbelleğe alınır, en çok 200 MB).
+- Yeni: dosyanın işlem menüsünde **Paylaşım linki oluştur** (1 saat / 1 gün / 7 gün / 30 gün). Link panel şifresi istemez; süresi dolunca ya da "Paylaşım linkleri" kartından kapatılınca çalışmaz. Kaç kez açıldığı görünür. Link panelin açıldığı adresle çalışır (ev ağı ya da Tailscale).
+- Güvenlik: anahtar 128 bit rastgele; yalnız dosya paylaşılır (klasör önce zip yapılır); Sunucu klasörü dışı reddedilir; arama motorlarına kapalı (noindex).
+- Testler (bilgisayarda ve emülatörde): Türkçe arama, kapsam, 160x160 küçük resim (fotoğraf, video, 1 saniyelik video), önbellek, şifresiz link, Range, sayaç, süre sınırı, kapatılan link 404.
+
 ## v0.9.6 — Buluta yükleme (Google Drive, rclone) + v0.9.5'in yayını
 
 - v0.9.5 (arşiv/dönüştürme) CI'da yalnız yeni Rust sürümünün clippy uyarısına takıldığı için yayınlanmamıştı; bu sürümle birlikte çıkıyor.

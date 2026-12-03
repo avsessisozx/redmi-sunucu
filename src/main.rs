@@ -7,6 +7,8 @@ mod denetci;
 mod gunluk;
 mod bulut;
 mod dns;
+mod onizleme;
+mod paylas;
 mod guncelleme;
 mod indirme;
 mod islem;
@@ -226,6 +228,8 @@ async fn calistir_async(mut ayar: ayar::Ayar, ayar_yolu: PathBuf) -> i32 {
         kopru,
         rss,
         islemler,
+        onizleme: onizleme::Onizleme::yeni(&veri_klasoru),
+        paylasimlar: paylas::Paylasimlar::yeni(&veri_klasoru),
         baslangic: Instant::now(),
         dinleme,
     };

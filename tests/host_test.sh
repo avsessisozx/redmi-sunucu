@@ -90,6 +90,7 @@ fi
 if [ -n "$TS" ] && [ -x "$TS/rclone" ]; then
   bash "$(dirname "$0")/bulut_test.sh" http://127.0.0.1:18080 admin "$SIFRE" "$D/sahte-bulut"
 fi
+FFMPEG="${TS:+$TS/video/ffmpeg}" bash "$(dirname "$0")/paylas_test.sh" http://127.0.0.1:18080 admin "$SIFRE"
 echo "-- bozuk indirme reddedilmeli"
 rm -f "$D/magisk.log"; echo bozuk > "$D/gh/dl/redmi-sunucu-v9.9.9.zip"
 curl -s -u "admin:$SIFRE" -X POST http://127.0.0.1:18080/api/guncelleme/kur >/dev/null

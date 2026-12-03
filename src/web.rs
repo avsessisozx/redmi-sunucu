@@ -38,6 +38,8 @@ pub struct Durum {
     pub kopru: crate::kopru::Kopru,
     pub rss: crate::rss::Rss,
     pub islemler: crate::islem::Islemler,
+    pub onizleme: crate::onizleme::Onizleme,
+    pub paylasimlar: crate::paylas::Paylasimlar,
     pub baslangic: Instant,
     pub dinleme: &'static str,
 }
@@ -48,6 +50,11 @@ pub fn yonlendirici(durum: Durum) -> Router {
         .route("/api/durum", get(api_durum))
         .route("/api/dosyalar", get(api_dosyalar))
         .route("/api/indir", get(api_indir))
+        .route("/api/ara", get(api_ara))
+        .route("/api/kucuk", get(api_kucuk))
+        .route("/api/paylasimlar", get(api_paylasimlar))
+        .route("/api/paylas", post(api_paylas))
+        .route("/api/paylas/sil", post(api_paylas_sil))
         .route(
             "/api/yukle",
             post(api_yukle).layer(DefaultBodyLimit::disable()),
@@ -119,13 +126,14 @@ pub fn yonlendirici(durum: Durum) -> Router {
         .layer(middleware::from_fn_with_state(durum.clone(), giris_kontrol));
     Router::new()
         .route("/saglik", get(|| async { "tamam" }))
+        .route("/p/{anahtar}", get(paylasim_indir))
         .merge(korumali)
         .with_state(durum)
 }
 
 // ---------- Giriş ----------
 
-fn sabit_zamanli_esit(a: &[u8], b: &[u8]) -> bool {
+pub fn sabit_zamanli_esit(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
         return false;
     }
@@ -449,8 +457,13 @@ pub fn aralik_coz(deger: Option<&str>, boyut: u64) -> Result<Option<(u64, u64)>,
 }
 
 async fn api_indir(State(d): State<Durum>, Query(q): Query<IndirSorgu>, basliklar: HeaderMap) -> Result<Response, Hata> {
-    use tokio::io::{AsyncReadExt, AsyncSeekExt};
     let yol = guvenli_yol(&d.ayar.dosya_klasoru, &q.yol)?;
+    dosya_yaniti(&yol, q.gor == Some(1), &basliklar).await
+}
+
+/// Dosyayı (Range destekli) gönderir. `gor`: tarayıcıda göster/oynat.
+async fn dosya_yaniti(yol: &Path, gor: bool, basliklar: &HeaderMap) -> Result<Response, Hata> {
+    use tokio::io::{AsyncReadExt, AsyncSeekExt};
     let m = tokio::fs::metadata(&yol).await.map_err(|_| bulunamadi("dosya yok"))?;
     if m.is_dir() {
         return Err(kotu("klasör indirilemez"));
@@ -467,7 +480,7 @@ async fn api_indir(State(d): State<Durum>, Query(q): Query<IndirSorgu>, baslikla
             return Ok(y);
         }
     };
-    let mut dosya = tokio::fs::File::open(&yol).await.map_err(ic)?;
+    let mut dosya = tokio::fs::File::open(yol).await.map_err(ic)?;
     let (durum, uzunluk) = match secim {
         Some((bas, son)) => {
             dosya.seek(std::io::SeekFrom::Start(bas)).await.map_err(ic)?;
@@ -479,7 +492,6 @@ async fn api_indir(State(d): State<Durum>, Query(q): Query<IndirSorgu>, baslikla
     let mut yanit = Response::new(Body::from_stream(akis));
     *yanit.status_mut() = durum;
     let h = yanit.headers_mut();
-    let gor = q.gor == Some(1);
     h.insert(
         header::CONTENT_TYPE,
         HeaderValue::from_static(if gor { icerik_turu(&ad) } else { "application/octet-stream" }),
@@ -501,6 +513,121 @@ async fn api_indir(State(d): State<Durum>, Query(q): Query<IndirSorgu>, baslikla
         h.insert(header::CONTENT_DISPOSITION, v);
     }
     Ok(yanit)
+}
+
+// ---------- Arama, küçük resim, paylaşım ----------
+
+#[derive(Deserialize)]
+struct AraSorgu {
+    #[serde(default)]
+    q: String,
+    #[serde(default)]
+    yol: String,
+}
+
+async fn api_ara(State(d): State<Durum>, Query(q): Query<AraSorgu>) -> Result<impl IntoResponse, Hata> {
+    let sorgu = q.q.trim().to_string();
+    if sorgu.chars().count() < 2 {
+        return Err(kotu("en az 2 harf yaz"));
+    }
+    let baslangic = guvenli_yol(&d.ayar.dosya_klasoru, &q.yol)?;
+    let kok = d.ayar.dosya_klasoru.clone();
+    let (sonuc, fazla) = tokio::task::spawn_blocking(move || crate::onizleme::ara(&kok, &baslangic, &sorgu)).await.map_err(ic)?;
+    Ok(Json(serde_json::json!({ "sonuc": sonuc, "fazla": fazla })))
+}
+
+async fn api_kucuk(State(d): State<Durum>, Query(q): Query<YolSorgu>) -> Result<Response, Hata> {
+    let yol = guvenli_yol(&d.ayar.dosya_klasoru, &q.yol)?;
+    let v = d.onizleme.kucuk(&d.video.ffmpeg(), &yol).await.ok_or_else(|| bulunamadi("önizleme yok"))?;
+    Ok((
+        [(header::CONTENT_TYPE, "image/jpeg"), (header::CACHE_CONTROL, "private, max-age=604800")],
+        v,
+    )
+        .into_response())
+}
+
+async fn api_paylasimlar(State(d): State<Durum>) -> impl IntoResponse {
+    let kok = &d.ayar.dosya_klasoru;
+    let l: Vec<serde_json::Value> = d
+        .paylasimlar
+        .liste()
+        .into_iter()
+        .map(|p| {
+            let var = kok.join(&p.yol).is_file();
+            let mut v = serde_json::to_value(&p).unwrap_or_default();
+            v["var"] = var.into();
+            v
+        })
+        .collect();
+    Json(serde_json::json!({ "liste": l }))
+}
+
+#[derive(Deserialize)]
+struct PaylasIstek {
+    yol: String,
+    #[serde(default = "varsayilan_paylasim_saati")]
+    saat: u64,
+}
+
+fn varsayilan_paylasim_saati() -> u64 {
+    24
+}
+
+async fn api_paylas(State(d): State<Durum>, Json(i): Json<PaylasIstek>) -> Result<impl IntoResponse, Hata> {
+    let p = islem_yolu(&d, &i.yol)?;
+    if !p.is_file() {
+        return Err(kotu("yalnız dosya paylaşılabilir (klasörü önce zip yap)"));
+    }
+    let goreli = p.strip_prefix(&d.ayar.dosya_klasoru).map(|g| g.to_string_lossy().into_owned()).map_err(ic)?;
+    Ok(Json(d.paylasimlar.ekle(&goreli, i.saat).map_err(kotu)?))
+}
+
+#[derive(Deserialize)]
+struct PaylasSilIstek {
+    anahtar: String,
+}
+
+async fn api_paylas_sil(State(d): State<Durum>, Json(i): Json<PaylasSilIstek>) -> Result<impl IntoResponse, Hata> {
+    if !d.paylasimlar.sil(&i.anahtar) {
+        return Err(bulunamadi("böyle bir paylaşım yok"));
+    }
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+#[derive(Deserialize)]
+struct PaylasimSorgu {
+    #[serde(default)]
+    indir: Option<u8>,
+}
+
+/// Panel şifresi istemeyen, süreli paylaşım linki.
+async fn paylasim_indir(State(d): State<Durum>, axum::extract::Path(anahtar): axum::extract::Path<String>, Query(q): Query<PaylasimSorgu>, basliklar: HeaderMap) -> Response {
+    let gecersiz = || {
+        (
+            StatusCode::NOT_FOUND,
+            [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
+            "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>Link geçersiz</title><p style=\"font:18px sans-serif;margin:40px\">Bu paylaşım linki geçersiz ya da süresi dolmuş.</p>",
+        )
+            .into_response()
+    };
+    // Videoda tarayıcı parça parça ister; yalnız baştan başlayan istek indirme sayılır.
+    let bastan = basliklar.get(header::RANGE).and_then(|v| v.to_str().ok()).is_none_or(|r| r.trim().starts_with("bytes=0-"));
+    let Some(p) = d.paylasimlar.bul(&anahtar, bastan) else { return gecersiz() };
+    let Ok(yol) = guvenli_yol(&d.ayar.dosya_klasoru, &p.yol) else { return gecersiz() };
+    if !yol.is_file() {
+        return gecersiz();
+    }
+    let ad = yol.file_name().map(|a| a.to_string_lossy().into_owned()).unwrap_or_default();
+    let gor = q.indir != Some(1) && icerik_turu(&ad) != "application/octet-stream";
+    let mut y = match dosya_yaniti(&yol, gor, &basliklar).await {
+        Ok(y) => y,
+        Err(h) => return h.into_response(),
+    };
+    let h = y.headers_mut();
+    h.insert("x-robots-tag", HeaderValue::from_static("noindex"));
+    h.insert(header::REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
+    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-store"));
+    y
 }
 
 async fn api_yukle(

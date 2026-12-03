@@ -157,6 +157,7 @@ if [ -n "$EK" ] && [ -f "$EK/7zz" ]; then
 fi
 if [ -n "$EK" ] && [ -f "$EK/rclone" ]; then
   echo "-- Bulut (Android'de rclone)"
+  FFMPEG="$EK/video/ffmpeg" bash "$KOK/tests/paylas_test.sh" http://127.0.0.1:18080 admin "$SIFRE2"
   KONTROL="adb shell" bash "$KOK/tests/bulut_test.sh" http://127.0.0.1:18080 admin "$SIFRE2" /data/local/tmp/sahte-bulut
   # Android'de /etc/resolv.conf yok: rclone (Go) sunucunun DNS aktarıcısıyla ad çözüp HTTPS'e ulaşabilmeli.
   L="$(adb shell "cd /data/local/tmp && HOME=/data/local/tmp SSL_CERT_DIR=/system/etc/security/cacerts $M/rclone lsf :http: --http-url https://downloads.rclone.org/v1.76.0/ 2>&1" | tr -d '\r')"

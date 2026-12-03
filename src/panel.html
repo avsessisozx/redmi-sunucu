@@ -108,6 +108,10 @@
   .satir .ad a:hover { color:var(--vurgu); }
   .satir .islem { display:flex; gap:6px; flex:0 0 auto; }
   .tas { width:40px; height:40px; border-radius:11px; display:grid; place-items:center; flex:0 0 40px; background:var(--kart2); color:var(--soluk); }
+  .tas { position:relative; overflow:hidden; }
+  .tas img.kucuk { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .ara-kutu { flex:1 1 180px; max-width:280px; background:var(--bg2); border:1.5px solid var(--cizgi); border-radius:11px; padding:8px 11px; color:var(--yazi); font:inherit; font-size:14px; }
+  .ara-kutu:focus { border-color:var(--vurgu); outline:none; }
   .tas.klasor { color:#f5b445; background:color-mix(in srgb, #f5b445 14%, transparent); }
   .tas.video { color:var(--mor); background:color-mix(in srgb, var(--mor) 15%, transparent); }
   .tas.ses { color:var(--vurgu2); background:color-mix(in srgb, var(--vurgu2) 15%, transparent); }
@@ -331,6 +335,7 @@
       <div class="araclar" style="justify-content:space-between; margin-bottom:10px">
         <div class="yol" id="yolCubugu"></div>
         <div class="araclar">
+          <input type="search" class="ara-kutu" id="araKutu" placeholder="Bu klasörde ve altında ara…" autocomplete="off" enterkeyhint="search">
           <label class="dugme birincil"><svg class="ik"><use href="#i-yukle"/></svg>Yükle<input type="file" id="dosyaSec" multiple hidden></label>
           <button id="klasorYap"><svg class="ik"><use href="#i-klasor-arti"/></svg>Klasör</button>
           <button id="yenile" class="simge" title="Yenile"><svg class="ik"><use href="#i-yenile"/></svg></button>
@@ -351,6 +356,11 @@
     <div class="kart" id="bulutKart">
       <h2><svg class="ik"><use href="#i-bulut"/></svg>Bulut <span class="etiket" style="font-weight:400">&nbsp;Google Drive ya da başka bir bulut</span><span class="sag" id="bulutCip"></span></h2>
       <div id="bulutIcerik" class="etiket">-</div>
+    </div>
+    <div class="kart gizli" id="paylasKart">
+      <h2><svg class="ik"><use href="#i-link"/></svg>Paylaşım linkleri</h2>
+      <p class="etiket" style="margin:0 0 8px">Link panel şifresi istemez; süresi dolunca kendiliğinden kapanır. Panelin açıldığı adresle çalışır (ev ağı ya da Tailscale).</p>
+      <div id="paylasListe"></div>
     </div>
   </section>
 
@@ -722,12 +732,13 @@ const VIDEO = ['mp4','m4v','webm','mkv','mov','3gp','avi','ts'], SES = ['mp3','m
 const uzanti = ad => (ad.split('.').pop() || '').toLowerCase();
 const medyaTuru = ad => VIDEO.includes(uzanti(ad)) ? 'video' : SES.includes(uzanti(ad)) ? 'audio' : '';
 const gosterilir = ad => GOSTER.includes(uzanti(ad));
-function tas(ad, klasor) {
+const kucukImg = yolu => `<img class="kucuk" loading="lazy" alt="" src="/api/kucuk?yol=${encodeURIComponent(yolu)}" onerror="this.remove()">`;
+function tas(ad, klasor, yolu) {
   if (klasor) return `<div class="tas klasor">${ik('klasor')}</div>`;
   const t = medyaTuru(ad);
-  if (t === 'video') return `<div class="tas video">${ik('film')}</div>`;
+  if (t === 'video') return `<div class="tas video">${ik('film')}${yolu ? kucukImg(yolu) : ''}</div>`;
   if (t === 'audio') return `<div class="tas ses">${ik('muzik')}</div>`;
-  if (RESIM.includes(uzanti(ad))) return `<div class="tas resim">${ik('resim')}</div>`;
+  if (RESIM.includes(uzanti(ad))) return `<div class="tas resim">${ik('resim')}${yolu && uzanti(ad) !== 'gif' ? kucukImg(yolu) : ''}</div>`;
   return `<div class="tas">${ik('dosya')}</div>`;
 }
 async function oynat(yolu) {
@@ -762,6 +773,7 @@ $('#oynaticiKapat').onclick = oynaticiKapat;
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#oynatici').classList.contains('acik')) oynaticiKapat(); });
 
 async function dosyaYukle() {
+  if (araYap._acik) { araYap._acik = false; $('#araKutu').value = ''; }
   const d = await (await api('/api/dosyalar?yol=' + encodeURIComponent(yol))).json();
   const parcalar = yol.split('/').filter(Boolean);
   let h = `<a href="#" data-git="">${ik('ev', 'width:15px;height:15px;vertical-align:-2px')} Sunucu</a>`, acc = '';
@@ -770,15 +782,50 @@ async function dosyaYukle() {
   const tam = ad => (yol ? yol + '/' : '') + ad;
   const ust = parcalar.length ? `<div class="satir"><div class="tas">${ik('geri')}</div><div class="orta"><a href="#" class="ad" style="color:inherit;text-decoration:none" data-git="${kacis(parcalar.slice(0, -1).join('/'))}">Üst klasör</a></div></div>` : '';
   const sirali = [...d.girdiler].sort((a, b) => (b.klasor - a.klasor) || a.ad.localeCompare(b.ad, 'tr'));
-  $('#liste').innerHTML = ust + (sirali.length ? sirali.map(g => {
-    const t = tam(g.ad);
-    return `<div class="satir">${tas(g.ad, g.klasor)}
-      <div class="orta"><div class="ad">${g.klasor ? `<a href="#" data-git="${kacis(t)}">${kacis(g.ad)}</a>` : `<a href="/api/indir?yol=${encodeURIComponent(t)}">${kacis(g.ad)}</a>`}</div>
-        <div class="etiket">${g.klasor ? 'Klasör' : boyut(g.boyut)}</div></div>
-      <div class="islem">${!g.klasor && medyaTuru(g.ad) ? `<button class="simge" data-oynat="${kacis(t)}" title="Oynat">${ik('oynat')}</button>` : ''}${!g.klasor && gosterilir(g.ad) ? `<a class="dugme simge" target="_blank" rel="noopener" title="Aç" href="/api/indir?gor=1&yol=${encodeURIComponent(t)}">${ik('ac')}</a>` : ''}${!g.klasor ? `<a class="dugme simge" title="İndir" href="/api/indir?yol=${encodeURIComponent(t)}">${ik('indir')}</a>` : ''}${!g.klasor && tgHazir() ? `<button class="simge" data-tg-gonder="${kacis(t)}" title="Telegram'a gönder">${ik('gonder')}</button>` : ''}<button class="simge" data-islem="${kacis(t)}" data-klasor="${g.klasor ? 1 : 0}" title="Aç, sıkıştır, dönüştür">${ik('liste')}</button><button class="simge tehlike" data-sil="${kacis(t)}" title="Sil">${ik('cop')}</button></div></div>`;
-  }).join('') : `<div class="bos">${ik('klasor')}Klasör boş</div>`);
+  $('#liste').innerHTML = ust + (sirali.length ? sirali.map(g => satirHtml(g, tam(g.ad), g.klasor ? 'Klasör' : boyut(g.boyut))).join('') : `<div class="bos">${ik('klasor')}Klasör boş</div>`);
   islemYukle().catch(() => {});
+  paylasYukle().catch(() => {});
 }
+function satirHtml(g, t, alt) {
+    return `<div class="satir">${tas(g.ad, g.klasor, t)}
+      <div class="orta"><div class="ad">${g.klasor ? `<a href="#" data-git="${kacis(t)}">${kacis(g.ad)}</a>` : `<a href="/api/indir?yol=${encodeURIComponent(t)}">${kacis(g.ad)}</a>`}</div>
+        <div class="etiket">${alt}</div></div>
+      <div class="islem">${!g.klasor && medyaTuru(g.ad) ? `<button class="simge" data-oynat="${kacis(t)}" title="Oynat">${ik('oynat')}</button>` : ''}${!g.klasor && gosterilir(g.ad) ? `<a class="dugme simge" target="_blank" rel="noopener" title="Aç" href="/api/indir?gor=1&yol=${encodeURIComponent(t)}">${ik('ac')}</a>` : ''}${!g.klasor ? `<a class="dugme simge" title="İndir" href="/api/indir?yol=${encodeURIComponent(t)}">${ik('indir')}</a>` : ''}${!g.klasor && tgHazir() ? `<button class="simge" data-tg-gonder="${kacis(t)}" title="Telegram'a gönder">${ik('gonder')}</button>` : ''}<button class="simge" data-islem="${kacis(t)}" data-klasor="${g.klasor ? 1 : 0}" title="Aç, sıkıştır, dönüştür">${ik('liste')}</button><button class="simge tehlike" data-sil="${kacis(t)}" title="Sil">${ik('cop')}</button></div></div>`;
+}
+
+// ---------- Arama ----------
+let araZaman = null, araNo = 0;
+async function araYap() {
+  const q = $('#araKutu').value.trim();
+  if (q.length < 2) { if (araYap._acik) { araYap._acik = false; dosyaYukle().catch(h => mesaj('Hata: ' + h.message)); } return; }
+  const no = ++araNo;
+  const r = await (await api('/api/ara?q=' + encodeURIComponent(q) + '&yol=' + encodeURIComponent(yol))).json();
+  if (no !== araNo) return;
+  araYap._acik = true;
+  const ust = `<div class="satir"><div class="tas">${ik('liste')}</div><div class="orta"><div class="ad">"${kacis(q)}" için ${r.sonuc.length}${r.fazla ? '+' : ''} sonuç</div><div class="etiket">${yol ? kacis(yol) + ' ve altında' : 'Tüm Sunucu klasöründe'}${r.fazla ? ' · çok sonuç var, aramayı daralt' : ''}</div></div><div class="islem"><button class="simge" id="araTemizle" title="Aramayı kapat">${ik('x')}</button></div></div>`;
+  $('#liste').innerHTML = ust + (r.sonuc.length ? r.sonuc.map(g => {
+    const klasor = g.yol.split('/').slice(0, -1).join('/');
+    return satirHtml(g, g.yol, `${g.klasor ? 'Klasör' : boyut(g.boyut)} · <a href="#" data-git="${kacis(klasor)}">${kacis(klasor || 'Sunucu')}</a>`);
+  }).join('') : `<div class="bos">${ik('liste')}Bulunamadı</div>`);
+}
+$('#araKutu').addEventListener('input', () => { clearTimeout(araZaman); araZaman = setTimeout(() => araYap().catch(h => mesaj('Hata: ' + h.message)), 350); });
+$('#araKutu').addEventListener('keydown', e => { if (e.key === 'Escape') { $('#araKutu').value = ''; araYap(); } });
+$('#liste').addEventListener('click', e => { if (e.target.closest('#araTemizle')) { $('#araKutu').value = ''; araYap(); } });
+
+// ---------- Paylaşım linkleri ----------
+const paylasLink = a => location.origin + '/p/' + a;
+function kalanSure(bitis) { const s = bitis - Date.now() / 1000; return s > 86400 ? Math.round(s / 86400) + ' gün' : s > 3600 ? Math.round(s / 3600) + ' saat' : Math.max(1, Math.round(s / 60)) + ' dk'; }
+async function paylasYukle() {
+  const l = (await (await api('/api/paylasimlar')).json()).liste || [];
+  $('#paylasKart').classList.toggle('gizli', !l.length);
+  $('#paylasListe').innerHTML = l.map(p => `<div class="satir"><div class="tas">${ik('link')}</div><div class="orta"><div class="ad">${kacis(p.yol.split('/').pop())}</div>
+    <div class="etiket">${p.var ? '' : '<span class="kirmizi">dosya artık yok · </span>'}${kalanSure(p.bitis)} kaldı · ${p.indirme} kez açıldı</div></div>
+    <div class="islem"><button class="simge" data-kopyala="${kacis(paylasLink(p.anahtar))}" title="Linki kopyala">${ik('kopya')}</button><button class="simge tehlike" data-paylas-sil="${kacis(p.anahtar)}" title="Linki kapat">${ik('x')}</button></div></div>`).join('');
+}
+$('#paylasListe').onclick = async e => {
+  const b = e.target.closest('[data-paylas-sil]'); if (!b) return;
+  try { await postJson('/api/paylas/sil', { anahtar: b.dataset.paylasSil }); mesaj('Link kapatıldı'); paylasYukle(); } catch (h) { mesaj('Hata: ' + h.message); }
+};
 
 // ---------- Dosya işlemleri (arşiv, dönüştürme) ----------
 const ARSIV = ['zip','7z','rar','tar','gz','tgz','bz2','xz','zst','iso','cab','001','apk'];
@@ -795,6 +842,7 @@ function islemAc(yolu, klasor) {
     <p class="etiket" style="margin:0 0 10px">Dönüştürme telefonun işlemcisinde yapılır; uzun videolarda sürebilir. Asıl dosya silinmez.</p>`;
   if (!klasor && medyaTuru(ad) === 'audio' && uzanti(ad) !== 'mp3') h += `<div class="araclar" style="margin-bottom:10px"><button data-islem-tur="mp3">${ik('muzik')}MP3'e çevir</button></div>`;
   h += `<div class="araclar"><button data-islem-tur="zip">${ik('klasor-arti')}Zip yap</button><button data-islem-tur="7z">${ik('klasor-arti')}7z yap (daha küçük)</button></div>`;
+  if (!klasor) h += `<div class="araclar" style="margin-top:10px"><select class="secim" id="paylasSure" style="width:auto"><option value="1">1 saat</option><option value="24" selected>1 gün</option><option value="168">7 gün</option><option value="720">30 gün</option></select><button data-islem-tur="paylas">${ik('link')}Paylaşım linki oluştur</button></div><div id="paylasSonuc"></div>`;
   h += bulutDurum && bulutDurum.bagli
     ? `<div class="araclar" style="margin-top:10px"><button data-islem-tur="yukle">${ik('bulut')}Buluta yükle</button><button data-islem-tur="tasi">${ik('bulut')}Buluta taşı (telefondan sil)</button></div><p class="etiket" style="margin:6px 0 0">Gider: bulut/${kacis(bulutDurum.klasor)}/${kacis(ad)} · Taşıda dosya ancak yükleme tamamlanınca silinir.</p>`
     : `<p class="etiket" style="margin:10px 0 0">Buluta yüklemek için aşağıdaki <b>Bulut</b> kartından hesabını bağla.</p>`;
@@ -810,6 +858,13 @@ $('#islemSecenek').onclick = async e => {
     if (tur === 'ac') await postJson('/api/islem/ac', { yol: islemYol, sifre: ($('#islemSifre') || {}).value || '' });
     else if (tur === 'zip' || tur === '7z') await postJson('/api/islem/sikistir', { yollar: [islemYol], tur });
     else if (tur === 'yukle' || tur === 'tasi') await postJson('/api/islem/yukle', { yol: islemYol, tasi: tur === 'tasi' });
+    else if (tur === 'paylas') {
+      const p = await (await postJson('/api/paylas', { yol: islemYol, saat: +$('#paylasSure').value })).json();
+      const link = paylasLink(p.anahtar);
+      $('#paylasSonuc').innerHTML = `<div class="form" style="margin-top:8px"><input type="text" readonly value="${kacis(link)}" onclick="this.select()"><div class="araclar"><button data-kopyala="${kacis(link)}">${ik('kopya')}Kopyala</button></div><p class="etiket" style="margin:0">${kalanSure(p.bitis)} geçerli. Linki alan herkes bu dosyayı şifresiz indirebilir.</p></div>`;
+      kopyala(link); paylasYukle().catch(() => {});
+      return;
+    }
     else await postJson('/api/islem/donustur', { yol: islemYol, tur });
     $('#islemKart').classList.add('gizli'); mesaj('İş başladı'); islemYukle();
   } catch (h) { mesaj('Hata: ' + h.message); }
