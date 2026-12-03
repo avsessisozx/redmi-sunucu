@@ -31,11 +31,15 @@ pub struct KopruSecenek {
     pub uyari_gb: u32,
     /// Syncthing yönetim anahtarı (ilk açılışta üretilir).
     pub api_anahtari: String,
+    /// Dosyalar Google'a yüklenince Telegram'dan haber ver.
+    pub bildir_yuklendi: bool,
+    /// Telefona gelen dosya bu kadar dakikada yüklenmezse uyar (0 = uyarma).
+    pub takilma_dk: u32,
 }
 
 impl Default for KopruSecenek {
     fn default() -> Self {
-        KopruSecenek { aktif: false, sil_saat: 24, uyari_gb: 5, api_anahtari: String::new() }
+        KopruSecenek { aktif: false, sil_saat: 24, uyari_gb: 5, api_anahtari: String::new(), bildir_yuklendi: true, takilma_dk: 30 }
     }
 }
 
@@ -44,6 +48,168 @@ pub struct GelenDosya {
     pub ad: String,
     pub klasor: String,
     pub zaman: u64,
+}
+
+/// Şu an gelen bir dosya (Syncthing DownloadProgress olayından).
+#[derive(Debug, Clone, Serialize)]
+pub struct Aktarim {
+    pub klasor: String,
+    pub ad: String,
+    pub toplam: u64,
+    pub inen: u64,
+    /// bayt/sn (ilk ölçümde yok).
+    pub hiz: Option<u64>,
+}
+
+/// Köprüdeki bir dosyanın geçmişi: geldi → Google gördü → yüklendi → silindi.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct DosyaKaydi {
+    /// Telefondaki tam yol (anahtar).
+    pub yol: String,
+    /// Köprü klasörünün adı (ör. "DESKTOP - Yedekleme Kanalı").
+    pub klasor: String,
+    /// Klasörün içindeki yol.
+    pub ad: String,
+    pub boyut: u64,
+    pub geldi: u64,
+    /// Google Fotoğraflar dosyayı listesine aldı (sunucunun ilk gördüğü an).
+    pub gordu: Option<u64>,
+    /// Buluta yüklendi (Google'ın kendi kaydındaki zaman).
+    pub yuklendi: Option<u64>,
+    pub silindi: Option<u64>,
+    /// kopru | alan | kaynak | elle
+    pub neden: String,
+    /// Takılma uyarısı gönderildi.
+    pub uyarildi: bool,
+    /// "Yüklendi" bildirimi gönderildi ya da gerekmiyor.
+    pub bildirildi: bool,
+}
+
+/// En çok bu kadar kayıt tutulur; fazlası en eski silinmişlerden atılır.
+const GECMIS_SINIRI: usize = 1500;
+
+/// Google Fotoğraflar'ın yedeklediği türler (köprüde yalnız bunlar izlenir).
+const MEDYA_UZANTILARI: &[&str] = &[
+    "jpg", "jpeg", "png", "heic", "heif", "webp", "gif", "bmp", "dng", "raw", "cr2", "nef", "arw", "orf", "rw2", "avif",
+    "mp4", "mov", "m4v", "3gp", "3g2", "mkv", "webm", "avi", "mts", "m2ts", "ts", "wmv", "mpg", "mpeg",
+];
+
+pub fn medya_mi(yol: &Path) -> bool {
+    yol.extension().and_then(|e| e.to_str()).map(|e| MEDYA_UZANTILARI.contains(&e.to_ascii_lowercase().as_str())).unwrap_or(false)
+}
+
+/// Hedefin altındaki medya dosyaları (gizli klasör ve dosyalar, Syncthing'in geçici dosyaları hariç):
+/// (tam yol, boyut, geliş zamanı).
+pub fn medya_dosyalari(hedef: &Path) -> Vec<(PathBuf, u64, u64)> {
+    let mut sonuc = Vec::new();
+    let mut yigin = vec![hedef.to_path_buf()];
+    while let Some(k) = yigin.pop() {
+        let Ok(girdiler) = std::fs::read_dir(&k) else { continue };
+        for g in girdiler.flatten() {
+            if g.file_name().to_string_lossy().starts_with('.') {
+                continue;
+            }
+            let Ok(m) = g.metadata() else { continue };
+            let p = g.path();
+            if m.is_dir() {
+                yigin.push(p);
+            } else if m.is_file() && medya_mi(&p) {
+                let z = gelis_zamani(&m).and_then(|z| z.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
+                sonuc.push((p, m.len(), z));
+            }
+        }
+    }
+    sonuc
+}
+
+/// Tam yolu (klasör, klasör içindeki yol) olarak böler.
+fn yolu_bol(hedef: &Path, yol: &Path) -> (String, String) {
+    let Ok(goreli) = yol.strip_prefix(hedef) else { return (String::new(), yol.to_string_lossy().into_owned()) };
+    let mut p = goreli.components();
+    let klasor = p.next().map(|c| c.as_os_str().to_string_lossy().into_owned()).unwrap_or_default();
+    let ad = p.as_path().to_string_lossy().into_owned();
+    if ad.is_empty() { (String::new(), klasor) } else { (klasor, ad) }
+}
+
+pub fn sure_yaz(sn: u64) -> String {
+    match sn {
+        0..=59 => format!("{sn} sn"),
+        60..=3599 => {
+            let (d, s) = (sn / 60, sn % 60);
+            if s == 0 || d >= 10 { format!("{d} dk") } else { format!("{d} dk {s} sn") }
+        }
+        3600..=86399 => {
+            let (sa, d) = (sn / 3600, (sn % 3600) / 60);
+            if d == 0 { format!("{sa} sa") } else { format!("{sa} sa {d} dk") }
+        }
+        _ => format!("{} gün", sn / 86400),
+    }
+}
+
+/// "Yüklendi" Telegram mesajı.
+pub fn yuklendi_mesaji(dosyalar: &[&DosyaKaydi]) -> String {
+    if dosyalar.len() <= 3 {
+        let satirlar: Vec<String> = dosyalar
+            .iter()
+            .map(|k| {
+                let sure = k.yuklendi.map(|y| format!(", gelişten {} sonra", sure_yaz(y.saturating_sub(k.geldi)))).unwrap_or_default();
+                format!("• {} ({}{sure})", html_kacis(&k.ad), crate::telegram::boyut_yaz(k.boyut))
+            })
+            .collect();
+        format!("✅ Google Fotoğraflar'a yüklendi:\n{}", satirlar.join("\n"))
+    } else {
+        let toplam: u64 = dosyalar.iter().map(|k| k.boyut).sum();
+        format!("✅ {} dosya Google Fotoğraflar'a yüklendi ({}).", dosyalar.len(), crate::telegram::boyut_yaz(toplam))
+    }
+}
+
+/// Takılma uyarısı Telegram mesajı.
+pub fn takilma_mesaji(dosyalar: &[&DosyaKaydi], dk: u32) -> String {
+    let ornek: Vec<String> = dosyalar.iter().take(5).map(|k| format!("• {}", html_kacis(&k.ad))).collect();
+    let fazla = if dosyalar.len() > 5 { format!("\n… ve {} dosya daha", dosyalar.len() - 5) } else { String::new() };
+    let gordu = dosyalar.iter().filter(|k| k.gordu.is_some()).count();
+    let ipucu = if gordu == 0 {
+        "Google Fotoğraflar bu dosyaları henüz görmedi (medya taraması?)."
+    } else {
+        "Google Fotoğraflar dosyaları gördü ama yüklemedi: yedekleme açık mı, internet var mı?"
+    };
+    format!(
+        "⏳ Fotoğraf köprüsü: {} dosya {} dakikadır Google'a yüklenmedi.\n{}{fazla}\n{ipucu}",
+        dosyalar.len(),
+        dk,
+        ornek.join("\n")
+    )
+}
+
+/// Silinme nedeninin paneldeki metni.
+pub fn neden_metni(neden: &str) -> &'static str {
+    match neden {
+        "kopru" => "Köprü sildi (yüklendikten sonra süre doldu)",
+        "alan" => "Telefonda silindi, yedeği Google'da (ör. Fotoğraflar → Alanı boşalt)",
+        "kaynak" => "Gönderen cihazda silindiği için silindi",
+        "elle" => "Telefonda silindi, Google'a yüklenmemişti",
+        _ => "",
+    }
+}
+
+/// Google veritabanından okunanlar.
+#[derive(Debug, Default)]
+pub struct YuklemeBilgisi {
+    /// Köprüdeki yol → (yüklendi mi, yükleme zamanı sn).
+    pub yerel: HashMap<String, (bool, Option<u64>)>,
+    /// (dosya adı, boyut) → yükleme zamanı sn: telefondan kaybolan dosyalar için bulut kaydı.
+    pub uzak: HashMap<(String, u64), u64>,
+}
+
+#[derive(Default)]
+struct Gecmis {
+    kayitlar: HashMap<String, DosyaKaydi>,
+    degisti: bool,
+    /// gecmis.json yoktu: ilk turda bulunan dosyalar için "yüklendi" bildirimi gönderilmez.
+    ilk_tur: bool,
+    /// Bildirilmeyi bekleyenlerin en eskisi ne zaman yüklendi (toplu mesaj için).
+    bekleyen_bildirim_basi: Option<u64>,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -62,6 +228,8 @@ pub struct KopruDurum {
     pub son_kontrol: Option<u64>,
     pub kontrol_hatasi: Option<String>,
     pub son_gelenler: Vec<GelenDosya>,
+    /// Şu an gelen dosyalar.
+    pub aktarim: Vec<Aktarim>,
 }
 
 #[derive(Clone)]
@@ -77,6 +245,9 @@ pub struct Kopru {
     kontrol_et: Arc<Notify>,
     telegram: Telegram,
     son_uyari: Arc<Mutex<u64>>,
+    gecmis: Arc<Mutex<Gecmis>>,
+    /// DownloadProgress hız hesabı: "klasör/dosya" → (an, inen bayt).
+    onceki_ilerleme: Arc<Mutex<HashMap<String, (std::time::Instant, u64)>>>,
 }
 
 fn kilit<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -149,15 +320,36 @@ pub fn gphotos_db(klasor: &Path) -> Option<PathBuf> {
     en.map(|(_, p)| p)
 }
 
-/// sqlite3 çıktısını ("yol|0" ya da "yol|1") çözer: yol → yüklendi mi.
-pub fn sorgu_coz(cikti: &str) -> HashMap<String, bool> {
-    cikti
-        .lines()
-        .filter_map(|l| {
-            let (yol, b) = l.trim_end_matches('\r').rsplit_once('|')?;
-            Some((yol.to_string(), b.trim() == "1"))
-        })
-        .collect()
+/// sqlite3 çıktısını çözer. Satırlar:
+///   `L|<0/1 yüklendi>|<yükleme ms>|<yol>`  köprüdeki dosyalar
+///   `R|<yükleme ms>|<boyut>|<dosya adı>`   bulutta olan, telefondan kaybolmuş dosyalar
+/// Yol en sonda olduğu için içinde | geçebilir.
+pub fn sorgu_coz(cikti: &str) -> YuklemeBilgisi {
+    let mut b = YuklemeBilgisi::default();
+    let ms_sn = |s: &str| s.trim().parse::<u64>().ok().filter(|m| *m > 0).map(|m| m / 1000);
+    for l in cikti.lines() {
+        let l = l.trim_end_matches('\r');
+        let p: Vec<&str> = l.splitn(4, '|').collect();
+        if p.len() != 4 {
+            continue;
+        }
+        match p[0] {
+            "L" => {
+                b.yerel.insert(p[3].to_string(), (p[1].trim() == "1", ms_sn(p[2])));
+            }
+            "R" => {
+                if let (Some(ts), Ok(boyut)) = (ms_sn(p[1]), p[2].trim().parse::<u64>()) {
+                    b.uzak.insert((p[3].to_string(), boyut), ts);
+                }
+            }
+            _ => {}
+        }
+    }
+    b
+}
+
+fn sql_metin(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "''"))
 }
 
 /// Silinecek dosyalar: hedefin içinde, Google'a yüklenmiş, en az `sil_saat` saattir duran dosyalar.
@@ -251,7 +443,16 @@ impl Kopru {
         if yeni_anahtar {
             secenek.api_anahtari = rastgele_anahtar();
         }
+        let gecmis = match std::fs::read_to_string(klasor.join("gecmis.json")) {
+            Ok(s) => {
+                let liste: Vec<DosyaKaydi> = serde_json::from_str(&s).unwrap_or_default();
+                Gecmis { kayitlar: liste.into_iter().map(|k| (k.yol.clone(), k)).collect(), ..Default::default() }
+            }
+            Err(_) => Gecmis { ilk_tur: true, ..Default::default() },
+        };
         let k = Kopru {
+            gecmis: Arc::new(Mutex::new(gecmis)),
+            onceki_ilerleme: Arc::new(Mutex::new(HashMap::new())),
             secenek: Arc::new(Mutex::new(secenek)),
             durum: Arc::new(Mutex::new(KopruDurum { durum: "kapali".into(), ..Default::default() })),
             ayar,
@@ -284,6 +485,42 @@ impl Kopru {
         }
     }
 
+    fn gecmis_kaydet(&self) {
+        let liste: Vec<DosyaKaydi> = {
+            let mut g = kilit(&self.gecmis);
+            if !g.degisti {
+                return;
+            }
+            g.degisti = false;
+            // Sınırı aşınca önce en eski silinmişler, sonra en eskiler atılır.
+            if g.kayitlar.len() > GECMIS_SINIRI {
+                let mut sira: Vec<(bool, u64, String)> =
+                    g.kayitlar.values().map(|k| (k.silindi.is_none(), k.geldi, k.yol.clone())).collect();
+                sira.sort();
+                let fazla = g.kayitlar.len() - GECMIS_SINIRI;
+                for (_, _, yol) in sira.into_iter().take(fazla) {
+                    g.kayitlar.remove(&yol);
+                }
+            }
+            g.kayitlar.values().cloned().collect()
+        };
+        let yol = self.klasor.join("gecmis.json");
+        let gecici = yol.with_extension("yeni");
+        if std::fs::write(&gecici, serde_json::to_string(&liste).unwrap_or_default()).and_then(|_| std::fs::rename(&gecici, &yol)).is_err() {
+            uyari!("Köprü: {} yazılamadı", yol.display());
+        }
+    }
+
+    /// Takip edilmesi gereken (yüklenmemiş, silinmemiş, son 2 günde gelmiş) dosya ya da süren aktarım var mı:
+    /// varsa kontrol dakikada bir yapılır.
+    fn izlenen_var(&self) -> bool {
+        if !kilit(&self.durum).aktarim.is_empty() {
+            return true;
+        }
+        let sinir = simdi().saturating_sub(2 * 86400);
+        kilit(&self.gecmis).kayitlar.values().any(|k| k.silindi.is_none() && k.yuklendi.is_none() && k.geldi >= sinir)
+    }
+
     fn durum_ayarla(&self, d: &str, aciklama: impl Into<String>) {
         let mut x = kilit(&self.durum);
         x.durum = d.into();
@@ -311,8 +548,29 @@ impl Kopru {
     pub async fn panel_bilgisi(&self) -> Value {
         let s = kilit(&self.secenek).clone();
         let disk = crate::web::disk_bilgisi(&self.ayar.hedef).or_else(|| crate::web::disk_bilgisi(self.ayar.hedef.parent().unwrap_or(Path::new("/"))));
+        let gecmis: Vec<Value> = {
+            let g = kilit(&self.gecmis);
+            let mut l: Vec<&DosyaKaydi> = g.kayitlar.values().collect();
+            l.sort_by(|a, b| b.geldi.cmp(&a.geldi).then_with(|| a.ad.cmp(&b.ad)));
+            let esik = silme_esigi(s.sil_saat).as_secs();
+            let takilma = u64::from(s.takilma_dk) * 60;
+            let su_an = simdi();
+            l.into_iter()
+                .take(200)
+                .map(|k| {
+                    let mut v = serde_json::to_value(k).unwrap_or(Value::Null);
+                    if k.silindi.is_none() && k.yuklendi.is_some() && s.sil_saat > 0 {
+                        v["sil_zamani"] = json!(k.geldi + esik);
+                    }
+                    v["takildi"] = json!(k.silindi.is_none() && k.yuklendi.is_none() && takilma > 0 && su_an.saturating_sub(k.geldi) >= takilma);
+                    v["neden_metni"] = json!(neden_metni(&k.neden));
+                    v
+                })
+                .collect()
+        };
         let mut v = json!({
-            "secenek": { "aktif": s.aktif, "sil_saat": s.sil_saat, "uyari_gb": s.uyari_gb },
+            "secenek": { "aktif": s.aktif, "sil_saat": s.sil_saat, "uyari_gb": s.uyari_gb, "bildir_yuklendi": s.bildir_yuklendi, "takilma_dk": s.takilma_dk },
+            "gecmis": gecmis,
             "durum": kilit(&self.durum).clone(),
             "program_var": self.prog.is_file(),
             "hedef": self.ayar.hedef,
@@ -377,8 +635,9 @@ impl Kopru {
         v
     }
 
-    pub fn secenek_degistir(&self, aktif: bool, sil_saat: u32, uyari_gb: u32) -> Result<(), String> {
-        if sil_saat > 24 * 365 || uyari_gb > 1000 {
+    /// `bildir_yuklendi` ve `takilma_dk` verilmezse eski değerler kalır.
+    pub fn secenek_degistir(&self, aktif: bool, sil_saat: u32, uyari_gb: u32, bildir_yuklendi: Option<bool>, takilma_dk: Option<u32>) -> Result<(), String> {
+        if sil_saat > 24 * 365 || uyari_gb > 1000 || takilma_dk.unwrap_or(0) > 7 * 24 * 60 {
             return Err("Değer çok büyük.".into());
         }
         let mut s = kilit(&self.secenek);
@@ -386,9 +645,16 @@ impl Kopru {
         s.aktif = aktif;
         s.sil_saat = sil_saat;
         s.uyari_gb = uyari_gb;
+        if let Some(b) = bildir_yuklendi {
+            s.bildir_yuklendi = b;
+        }
+        if let Some(t) = takilma_dk {
+            s.takilma_dk = t;
+        }
+        let (b, t) = (s.bildir_yuklendi, s.takilma_dk);
         drop(s);
         self.secenek_kaydet();
-        bilgi!("Köprü ayarları değişti (açık: {aktif}, silme: {sil_saat} saat, uyarı: {uyari_gb} GB).");
+        bilgi!("Köprü ayarları değişti (açık: {aktif}, silme: {sil_saat} saat, uyarı: {uyari_gb} GB, yüklendi bildirimi: {b}, takılma: {t} dk).");
         if degisti {
             self.yeniden.notify_one();
         }
@@ -634,7 +900,8 @@ impl Kopru {
 
     async fn olay_dongusu(&self) {
         let mut since: u64 = 0;
-        let olaylar = "ItemFinished,PendingFoldersChanged,PendingDevicesChanged";
+        let olaylar = "ItemFinished,DownloadProgress,PendingFoldersChanged,PendingDevicesChanged";
+        let mut klasor_yollari: HashMap<String, PathBuf> = HashMap::new();
         loop {
             let yol = format!("/rest/events?events={olaylar}&since={since}&timeout=50");
             let liste = match self.st_sure("GET", &yol, None, Duration::from_secs(70)).await {
@@ -649,19 +916,52 @@ impl Kopru {
                 match o["type"].as_str().unwrap_or("") {
                     "ItemFinished" => {
                         let v = &o["data"];
+                        let (fid, item) = (v["folder"].as_str().unwrap_or(""), v["item"].as_str().unwrap_or(""));
+                        kilit(&self.durum).aktarim.retain(|a| !(a.klasor == fid && a.ad == item));
                         if !v["error"].is_null() {
                             continue;
                         }
                         self.tara.notify_one();
-                        if v["action"].as_str() == Some("update") && v["type"].as_str() == Some("file") {
-                            let mut d = kilit(&self.durum);
-                            d.son_gelenler.insert(
-                                0,
-                                GelenDosya { ad: v["item"].as_str().unwrap_or("").into(), klasor: v["folder"].as_str().unwrap_or("").into(), zaman: simdi() },
-                            );
-                            d.son_gelenler.truncate(20);
+                        if v["type"].as_str() != Some("file") {
+                            continue;
+                        }
+                        if !klasor_yollari.contains_key(fid) {
+                            if let Ok(k) = self.st("GET", &format!("/rest/config/folders/{}", url_kodla(fid)), None).await {
+                                if let Some(p) = k["path"].as_str() {
+                                    klasor_yollari.insert(fid.to_string(), PathBuf::from(p));
+                                }
+                            }
+                        }
+                        let tam = klasor_yollari.get(fid).map(|k| k.join(item));
+                        match v["action"].as_str() {
+                            Some("update") => {
+                                {
+                                    let mut d = kilit(&self.durum);
+                                    d.son_gelenler.insert(0, GelenDosya { ad: item.into(), klasor: fid.into(), zaman: simdi() });
+                                    d.son_gelenler.truncate(20);
+                                }
+                                if let Some(p) = tam.filter(|p| medya_mi(p) && !item.split('/').any(|c| c.starts_with('.'))) {
+                                    self.gelis_kaydet(&p);
+                                    // Google'ın görüp yüklemesi takip edilsin (kontrol dakikalık moda geçer).
+                                    self.kontrol_et.notify_one();
+                                }
+                            }
+                            Some("delete") => {
+                                if let Some(p) = tam {
+                                    let mut g = kilit(&self.gecmis);
+                                    if let Some(k) = g.kayitlar.get_mut(&*p.to_string_lossy()) {
+                                        if k.silindi.is_none() {
+                                            k.silindi = Some(simdi());
+                                            k.neden = "kaynak".into();
+                                            g.degisti = true;
+                                        }
+                                    }
+                                }
+                            }
+                            _ => {}
                         }
                     }
+                    "DownloadProgress" => self.ilerleme_isle(&o["data"]),
                     "PendingFoldersChanged" => {
                         let _ = self.klasorleri_kabul_et().await;
                     }
@@ -680,6 +980,40 @@ impl Kopru {
                 }
             }
         }
+    }
+
+    /// Syncthing'den yeni inen dosyayı geçmişe yazar (aynı yola yeniden gelirse kayıt yenilenir).
+    fn gelis_kaydet(&self, p: &Path) {
+        let (klasor, ad) = yolu_bol(&self.ayar.hedef, p);
+        let boyut = std::fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+        let yol = p.to_string_lossy().into_owned();
+        let mut g = kilit(&self.gecmis);
+        g.kayitlar.insert(yol.clone(), DosyaKaydi { yol, klasor, ad, boyut, geldi: simdi(), ..Default::default() });
+        g.degisti = true;
+    }
+
+    /// DownloadProgress: { klasör: { dosya: { bytesTotal, bytesDone, ... } } } → şu an gelen dosyalar ve hızları.
+    fn ilerleme_isle(&self, veri: &Value) {
+        let an = std::time::Instant::now();
+        let mut onceki = kilit(&self.onceki_ilerleme);
+        let mut liste = Vec::new();
+        let mut yeni_onceki = HashMap::new();
+        for (fid, dosyalar) in veri.as_object().into_iter().flatten() {
+            for (ad, p) in dosyalar.as_object().into_iter().flatten() {
+                let toplam = p["bytesTotal"].as_u64().unwrap_or(0);
+                let inen = p["bytesDone"].as_u64().unwrap_or(0);
+                let anahtar = format!("{fid}/{ad}");
+                let hiz = onceki.get(&anahtar).and_then(|(t, b)| {
+                    let dt = an.duration_since(*t).as_secs_f64();
+                    (dt >= 0.5 && inen >= *b).then(|| ((inen - b) as f64 / dt) as u64)
+                });
+                yeni_onceki.insert(anahtar, (an, inen));
+                liste.push(Aktarim { klasor: fid.clone(), ad: ad.clone(), toplam, inen, hiz });
+            }
+        }
+        *onceki = yeni_onceki;
+        liste.sort_by(|a, b| a.ad.cmp(&b.ad));
+        kilit(&self.durum).aktarim = liste;
     }
 
     /// Yeni dosyalar gelince (art arda gelenleri toplayıp) medya kütüphanesini tarar.
@@ -713,7 +1047,8 @@ impl Kopru {
         }
     }
 
-    /// Yarım saatte bir: hangi dosyalar Google'a yüklendi, süresi dolanları sil, boş alanı denetle.
+    /// Hangi dosyalar Google'a yüklendi, süresi dolanları sil, boş alanı denetle.
+    /// Yüklenmesi beklenen dosya varken dakikada bir, yoksa yarım saatte bir.
     async fn kontrol_dongusu(&self) {
         // İlk kontrol açılıştan 90 sn sonra; panelden istenirse hemen.
         tokio::select! {
@@ -724,14 +1059,15 @@ impl Kopru {
             if kilit(&self.secenek).aktif {
                 self.kontrol().await;
             }
+            let bekle = if self.izlenen_var() { kisa_aralik() } else { Duration::from_secs(1800) };
             tokio::select! {
-                _ = tokio::time::sleep(Duration::from_secs(1800)) => {}
+                _ = tokio::time::sleep(bekle) => {}
                 _ = self.kontrol_et.notified() => {}
             }
         }
     }
 
-    async fn yukleme_durumlari(&self) -> Result<HashMap<String, bool>, String> {
+    async fn yukleme_durumlari(&self, kaybolanlar: &[(String, u64)]) -> Result<YuklemeBilgisi, String> {
         let hedef = self.ayar.hedef.to_string_lossy().into_owned();
         if hedef.contains('\'') {
             return Err("Köprü klasörünün adında ' olamaz".into());
@@ -747,39 +1083,107 @@ impl Kopru {
                 std::fs::copy(&kaynak, kopya.join(format!("{ad}{ek}"))).map_err(|e| format!("veritabanı kopyalanamadı: {e}"))?;
             }
         }
-        let sorgu = format!(
-            "SELECT l.filepath, EXISTS(SELECT 1 FROM remote_media r WHERE r.dedup_key = l.dedup_key) \
-             FROM local_media l WHERE substr(l.filepath, 1, {}) = '{}/';",
-            hedef.chars().count() + 1,
-            hedef
+        let n = hedef.chars().count() + 1;
+        let hedef_sql = sql_metin(&format!("{hedef}/"));
+        // Yeni Google Fotoğraflar şeması: buluta gerçekten yüklenenin remote_media_key'i dolu,
+        // yükleme anı server_creation_timestamp. Telefondan kaybolanlar dosya adı + boyutla aranır.
+        let mut sorgu = format!(
+            "SELECT 'L', EXISTS(SELECT 1 FROM remote_media r WHERE r.dedup_key = l.dedup_key AND COALESCE(r.remote_media_key, '') <> ''), \
+             COALESCE((SELECT MAX(r.server_creation_timestamp) FROM remote_media r WHERE r.dedup_key = l.dedup_key), 0), l.filepath \
+             FROM local_media l WHERE substr(l.filepath, 1, {n}) = {hedef_sql};"
         );
+        if !kaybolanlar.is_empty() {
+            let adlar: Vec<String> = kaybolanlar.iter().map(|(a, _)| sql_metin(a)).collect();
+            sorgu.push_str(&format!(
+                " SELECT 'R', COALESCE(server_creation_timestamp, 0), size_bytes, filename FROM remote_media \
+                 WHERE COALESCE(remote_media_key, '') <> '' AND filename IN ({});",
+                adlar.join(",")
+            ));
+        }
+        // Eski/sade şema (sütunlar yoksa): yalnız "aynı dedup_key bulutta var mı".
+        let eski_sorgu = format!(
+            "SELECT 'L', EXISTS(SELECT 1 FROM remote_media r WHERE r.dedup_key = l.dedup_key), 0, l.filepath \
+             FROM local_media l WHERE substr(l.filepath, 1, {n}) = {hedef_sql};"
+        );
+        let db_yolu = kopya.join(&ad);
+        let mut sonuc = self.sqlite_calistir(&db_yolu, &sorgu).await;
+        if matches!(&sonuc, Err(e) if e.contains("no such column")) {
+            sonuc = self.sqlite_calistir(&db_yolu, &eski_sorgu).await;
+        }
+        let _ = std::fs::remove_dir_all(&kopya);
+        Ok(sorgu_coz(&sonuc?))
+    }
+
+    async fn sqlite_calistir(&self, db: &Path, sorgu: &str) -> Result<String, String> {
         let cikti = tokio::time::timeout(
             Duration::from_secs(60),
-            tokio::process::Command::new(&self.ayar.sqlite).arg(kopya.join(&ad)).arg(sorgu).stdin(std::process::Stdio::null()).output(),
+            tokio::process::Command::new(&self.ayar.sqlite).arg(db).arg(sorgu).stdin(std::process::Stdio::null()).output(),
         )
         .await
         .map_err(|_| "sqlite3 1 dakikada bitmedi".to_string())?
         .map_err(|e| format!("sqlite3 çalışmadı: {e}"))?;
-        let _ = std::fs::remove_dir_all(&kopya);
         if !cikti.status.success() {
             return Err(format!("Veritabanı okunamadı: {}", String::from_utf8_lossy(&cikti.stderr).trim()));
         }
-        Ok(sorgu_coz(&String::from_utf8_lossy(&cikti.stdout)))
+        Ok(String::from_utf8_lossy(&cikti.stdout).into_owned())
     }
 
     async fn kontrol(&self) {
         let s = kilit(&self.secenek).clone();
-        match self.yukleme_durumlari().await {
-            Ok(durumlar) => {
+        let su_an = simdi();
+        // 1. Diskteki medya dosyalarını geçmişe ekle; geçmişte olup diskte olmayanları bul.
+        let diskte = medya_dosyalari(&self.ayar.hedef);
+        let kaybolanlar: Vec<(String, String, u64)> = {
+            let mut g = kilit(&self.gecmis);
+            let ilk = g.ilk_tur;
+            let mut var = HashSet::new();
+            for (p, boyut, gelis) in &diskte {
+                let yol = p.to_string_lossy().into_owned();
+                var.insert(yol.clone());
+                match g.kayitlar.get_mut(&yol) {
+                    Some(k) if k.silindi.is_none() => {
+                        if k.boyut != *boyut {
+                            k.boyut = *boyut;
+                            g.degisti = true;
+                        }
+                    }
+                    _ => {
+                        // Olay kaçtıysa (sunucu kapalıyken geldi) ya da silinen dosya yeniden geldiyse.
+                        let (klasor, ad) = yolu_bol(&self.ayar.hedef, p);
+                        g.kayitlar.insert(
+                            yol.clone(),
+                            DosyaKaydi { yol, klasor, ad, boyut: *boyut, geldi: if *gelis > 0 { *gelis } else { su_an }, bildirildi: ilk, ..Default::default() },
+                        );
+                        g.degisti = true;
+                    }
+                }
+            }
+            g.ilk_tur = false;
+            g.kayitlar
+                .values()
+                .filter(|k| k.silindi.is_none() && !var.contains(&k.yol))
+                .map(|k| (k.yol.clone(), Path::new(&k.yol).file_name().map(|a| a.to_string_lossy().into_owned()).unwrap_or_default(), k.boyut))
+                .collect()
+        };
+        let arananlar: Vec<(String, u64)> = kaybolanlar.iter().map(|(_, a, b)| (a.clone(), *b)).collect();
+        // 2. Google'ın veritabanı.
+        let mut uzak = HashMap::new();
+        let mut db_okundu = false;
+        match self.yukleme_durumlari(&arananlar).await {
+            Ok(bilgi) => {
+                db_okundu = true;
+                let durumlar: HashMap<String, bool> = bilgi.yerel.iter().map(|(k, (y, _))| (k.clone(), *y)).collect();
                 let yuklenen = durumlar.values().filter(|b| **b).count() as u64;
                 let mut silinen = 0u64;
                 let mut bayt = 0u64;
+                let mut silinen_yollar = Vec::new();
                 if s.sil_saat > 0 {
                     for p in silinecekler(&self.ayar.hedef, &durumlar, silme_esigi(s.sil_saat), SystemTime::now()) {
                         let boyut = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
                         if std::fs::remove_file(&p).is_ok() {
                             silinen += 1;
                             bayt += boyut;
+                            silinen_yollar.push(p.to_string_lossy().into_owned());
                         }
                     }
                     if silinen > 0 {
@@ -787,6 +1191,34 @@ impl Kopru {
                         self.medya_tara().await;
                     }
                 }
+                {
+                    let mut g = kilit(&self.gecmis);
+                    for (yol, (yuklendi, ts)) in &bilgi.yerel {
+                        let Some(k) = g.kayitlar.get_mut(yol) else { continue };
+                        let mut d = false;
+                        if k.gordu.is_none() {
+                            k.gordu = Some(su_an);
+                            d = true;
+                        }
+                        if *yuklendi && k.yuklendi.is_none() {
+                            // Google'ın yükleme anı gelişten önce görünemez (saat farkı vb.).
+                            k.yuklendi = Some(ts.unwrap_or(su_an).max(k.geldi));
+                            d = true;
+                        }
+                        g.degisti |= d;
+                    }
+                    for yol in &silinen_yollar {
+                        if let Some(k) = g.kayitlar.get_mut(yol) {
+                            if k.yuklendi.is_none() {
+                                k.yuklendi = Some(su_an);
+                            }
+                            k.silindi = Some(su_an);
+                            k.neden = "kopru".into();
+                            g.degisti = true;
+                        }
+                    }
+                }
+                uzak = bilgi.uzak;
                 let mut d = kilit(&self.durum);
                 d.yuklenen = yuklenen.saturating_sub(silinen);
                 d.bekleyen = durumlar.len() as u64 - yuklenen;
@@ -804,6 +1236,29 @@ impl Kopru {
                 d.kontrol_hatasi = Some(e);
             }
         }
+        // 3. Telefondan kaybolanlar: köprü silmediyse ya Google'da yedeği vardır (Alanı boşalt) ya da elle silinmiştir.
+        //    Gönderen cihazda silinenleri olay döngüsü zaten "kaynak" diye işaretler.
+        {
+            let mut g = kilit(&self.gecmis);
+            for (yol, ad, boyut) in &kaybolanlar {
+                let Some(k) = g.kayitlar.get_mut(yol) else { continue };
+                if k.silindi.is_some() {
+                    continue;
+                }
+                if k.yuklendi.is_none() {
+                    if let Some(ts) = uzak.get(&(ad.clone(), *boyut)) {
+                        k.yuklendi = Some((*ts).max(k.geldi));
+                    } else if !db_okundu {
+                        continue; // Google'a bakılamadı: nedeni bir sonraki kontrolde belirle.
+                    }
+                }
+                k.neden = if k.yuklendi.is_some() { "alan" } else { "elle" }.into();
+                k.silindi = Some(su_an);
+                g.degisti = true;
+            }
+        }
+        self.bildirimler(&s, su_an).await;
+        self.gecmis_kaydet();
         // Boş alan uyarısı (12 saatte en çok bir kez).
         if s.uyari_gb > 0 {
             if let Some(disk) = crate::web::disk_bilgisi(&self.ayar.hedef) {
@@ -823,6 +1278,80 @@ impl Kopru {
             }
         }
     }
+
+    /// "Yüklendi" ve takılma Telegram mesajları.
+    async fn bildirimler(&self, s: &KopruSecenek, su_an: u64) {
+        let (yuklenenler, takilanlar) = {
+            let mut g = kilit(&self.gecmis);
+            // Yüklendi: dosyalar akarken her dakika mesaj atmamak için toplanır; yüklenmeyi bekleyen
+            // kalmayınca ya da ilk bekleyen 10 dakikayı geçince tek mesaj gider.
+            let mut yuk: Vec<DosyaKaydi> = Vec::new();
+            if s.bildir_yuklendi {
+                let hazir: Vec<DosyaKaydi> = g.kayitlar.values().filter(|k| k.yuklendi.is_some() && !k.bildirildi).cloned().collect();
+                if !hazir.is_empty() {
+                    let bas = g.bekleyen_bildirim_basi.unwrap_or(su_an);
+                    let bekleyen_var =
+                        g.kayitlar.values().any(|k| k.silindi.is_none() && k.yuklendi.is_none() && su_an.saturating_sub(k.geldi) < 3600);
+                    if !bekleyen_var || su_an.saturating_sub(bas) >= 600 {
+                        yuk = hazir;
+                        g.bekleyen_bildirim_basi = None;
+                    } else {
+                        g.bekleyen_bildirim_basi = Some(bas);
+                    }
+                }
+            } else {
+                let mut d = false;
+                for k in g.kayitlar.values_mut().filter(|k| k.yuklendi.is_some() && !k.bildirildi) {
+                    k.bildirildi = true;
+                    d = true;
+                }
+                g.degisti |= d;
+            }
+            let esik = u64::from(s.takilma_dk) * 60;
+            let tak: Vec<DosyaKaydi> = if esik > 0 {
+                g.kayitlar
+                    .values()
+                    .filter(|k| k.silindi.is_none() && k.yuklendi.is_none() && !k.uyarildi && su_an.saturating_sub(k.geldi) >= esik)
+                    .cloned()
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            (yuk, tak)
+        };
+        if !yuklenenler.is_empty() {
+            let mut l: Vec<&DosyaKaydi> = yuklenenler.iter().collect();
+            l.sort_by_key(|k| (k.yuklendi, k.ad.clone()));
+            bilgi!("Köprü: {} dosya Google'a yüklendi.", l.len());
+            // Telegram kapalıysa da işaretlenir; yoksa her kontrolde birikip yeniden denenir.
+            let _ = self.telegram.sahibe_yaz(&yuklendi_mesaji(&l)).await;
+            let mut g = kilit(&self.gecmis);
+            for k in &yuklenenler {
+                if let Some(x) = g.kayitlar.get_mut(&k.yol) {
+                    x.bildirildi = true;
+                }
+            }
+            g.degisti = true;
+        }
+        if !takilanlar.is_empty() {
+            let mut l: Vec<&DosyaKaydi> = takilanlar.iter().collect();
+            l.sort_by_key(|k| (k.geldi, k.ad.clone()));
+            uyari!("Köprü: {} dosya {} dakikadır Google'a yüklenmedi.", l.len(), s.takilma_dk);
+            let _ = self.telegram.sahibe_yaz(&takilma_mesaji(&l, s.takilma_dk)).await;
+            let mut g = kilit(&self.gecmis);
+            for k in &takilanlar {
+                if let Some(x) = g.kayitlar.get_mut(&k.yol) {
+                    x.uyarildi = true;
+                }
+            }
+            g.degisti = true;
+        }
+    }
+}
+
+/// Yüklenmeyi bekleyen dosya varken kontrol aralığı (testler RS_KOPRU_ARALIK ile kısaltır).
+fn kisa_aralik() -> Duration {
+    Duration::from_secs(std::env::var("RS_KOPRU_ARALIK").ok().and_then(|s| s.parse::<u64>().ok()).unwrap_or(60))
 }
 
 fn url_kodla(s: &str) -> String {
@@ -934,14 +1463,14 @@ mod testler {
             std::fs::write(p, "x").unwrap();
         }
         let cikti = format!(
-            "{}|1\n{}|0\n{}|1\n{}/PC/../../dis.jpg|1\n{}/PC/yok.jpg|1\n",
+            "L|1|0|{}\nL|0|0|{}\nL|1|0|{}\nL|1|0|{}/PC/../../dis.jpg\nL|1|0|{}/PC/yok.jpg\n",
             yuklenmis.display(),
             yuklenmemis.display(),
             disarda.display(),
             hedef.display(),
             hedef.display()
         );
-        let durum = sorgu_coz(&cikti);
+        let durum: HashMap<String, bool> = sorgu_coz(&cikti).yerel.into_iter().map(|(k, (y, _))| (k, y)).collect();
         assert_eq!(durum.len(), 5);
         // Yeni dosya: 24 saat dolmadı, silinmez.
         assert!(silinecekler(&hedef, &durum, Duration::from_secs(24 * 3600), SystemTime::now()).is_empty());
@@ -955,6 +1484,55 @@ mod testler {
         std::fs::File::options().write(true).open(&yuklenmis).unwrap().set_modified(eski).unwrap();
         #[cfg(unix)]
         assert!(silinecekler(&hedef, &durum, Duration::from_secs(24 * 3600), SystemTime::now()).is_empty());
+    }
+
+    #[test]
+    fn sorgu_cozumu() {
+        let b = sorgu_coz("L|1|1796323425452|/k/PC/a|b.mp4\r\nL|0|0|/k/PC/c.jpg\nR|1796323425452|624415298|CMYLMZ (2008).mp4\nR|0|5|yok.jpg\nbozuk satır\n");
+        assert_eq!(b.yerel.get("/k/PC/a|b.mp4"), Some(&(true, Some(1796323425))));
+        assert_eq!(b.yerel.get("/k/PC/c.jpg"), Some(&(false, None)));
+        assert_eq!(b.uzak.get(&("CMYLMZ (2008).mp4".to_string(), 624415298)), Some(&1796323425));
+        assert_eq!(b.uzak.len(), 1); // zamanı 0 olan sayılmaz
+        assert_eq!(sql_metin("Ali'nin.jpg"), "'Ali''nin.jpg'");
+    }
+
+    #[test]
+    fn yol_ve_medya() {
+        let h = Path::new("/k");
+        assert_eq!(yolu_bol(h, Path::new("/k/PC - Foto/alt/a.jpg")), ("PC - Foto".into(), "alt/a.jpg".into()));
+        assert_eq!(yolu_bol(h, Path::new("/k/a.jpg")), ("".into(), "a.jpg".into()));
+        assert!(medya_mi(Path::new("x/VID.MP4")) && medya_mi(Path::new("a.heic")) && !medya_mi(Path::new("a.records")) && !medya_mi(Path::new("a")));
+        let d = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(d.path().join("PC/.deleteRecord")).unwrap();
+        std::fs::create_dir_all(d.path().join("PC/.stfolder")).unwrap();
+        for a in ["PC/a.jpg", "PC/b.txt", "PC/.gizli.jpg", "PC/.deleteRecord/c.jpg", "PC/.syncthing.d.mp4.tmp", "PC/.stfolder/x.jpg"] {
+            std::fs::write(d.path().join(a), "x").unwrap();
+        }
+        let l = medya_dosyalari(d.path());
+        assert_eq!(l.len(), 1);
+        assert!(l[0].0.ends_with("PC/a.jpg") && l[0].1 == 1 && l[0].2 > 0);
+    }
+
+    #[test]
+    fn mesajlar() {
+        assert_eq!(sure_yaz(45), "45 sn");
+        assert_eq!(sure_yaz(90), "1 dk 30 sn");
+        assert_eq!(sure_yaz(720), "12 dk");
+        assert_eq!(sure_yaz(3900), "1 sa 5 dk");
+        assert_eq!(sure_yaz(2 * 86400 + 5), "2 gün");
+        let k = |ad: &str, boyut: u64, gordu: bool| DosyaKaydi {
+            ad: ad.into(), boyut, geldi: 1000, yuklendi: Some(1090), gordu: gordu.then_some(1050), ..Default::default()
+        };
+        let a = k("<a>.mp4", 189_170_132, true);
+        let m = yuklendi_mesaji(&[&a]);
+        assert!(m.contains("&lt;a&gt;.mp4") && m.contains("gelişten 1 dk 30 sn sonra"), "{m}");
+        let cok: Vec<DosyaKaydi> = (0..7).map(|i| k(&format!("{i}.jpg"), 1024, false)).collect();
+        let r: Vec<&DosyaKaydi> = cok.iter().collect();
+        assert!(yuklendi_mesaji(&r).starts_with("✅ 7 dosya"));
+        let t = takilma_mesaji(&r, 30);
+        assert!(t.contains("7 dosya 30 dakikadır") && t.contains("ve 2 dosya daha") && t.contains("henüz görmedi"), "{t}");
+        assert!(takilma_mesaji(&[&a], 30).contains("gördü ama yüklemedi"));
+        assert!(neden_metni("alan").contains("Alanı boşalt") && neden_metni("").is_empty());
     }
 
     #[test]

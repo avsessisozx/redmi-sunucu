@@ -484,9 +484,15 @@
       <h2><svg class="ik"><use href="#i-klasor"/></svg>Gelen klasörler</h2>
       <div id="kpKlasorler"></div>
     </div>
+    <div class="kart gizli" id="kpAktarimKart">
+      <h2><svg class="ik"><use href="#i-indir"/></svg>Şu an geliyor <span class="sag etiket" id="kpHiz"></span></h2>
+      <div id="kpAktarim"></div>
+    </div>
     <div class="kart">
-      <h2><svg class="ik"><use href="#i-saat"/></svg>Son gelenler</h2>
-      <div id="kpSon"></div>
+      <h2><svg class="ik"><use href="#i-saat"/></svg>Dosya geçmişi <span class="sag etiket" id="kpGecmisOzet"></span></h2>
+      <p class="etiket" style="margin:0 0 8px">Her dosya: telefona geldi → Google Fotoğraflar gördü → buluta yüklendi → telefondan silindi (nedeniyle).</p>
+      <div id="kpGecmis"></div>
+      <div class="araclar gizli" id="kpGecmisDahaKap" style="margin-top:8px"><button id="kpGecmisDaha">Tümünü göster</button></div>
     </div>
     <div class="kart">
       <details class="katla" id="kpAyarKatla">
@@ -508,6 +514,8 @@
               <option value="24">1 gün sonra</option><option value="72">3 gün sonra</option><option value="168">1 hafta sonra</option>
             </select></label>
           <label class="alan-ad">Boş yer bu kadar GB'ın altına inerse Telegram'dan uyar (0: uyarma)<input type="number" id="kpUyari" min="0" max="1000" inputmode="numeric"></label>
+          <label class="anahtar"><input type="checkbox" id="kpBildir"><span class="kol"></span><span>Dosyalar Google'a yüklenince Telegram'dan haber ver</span></label>
+          <label class="alan-ad">Gelen dosya bu kadar dakikada Google'a yüklenmezse Telegram'dan uyar (0: uyarma)<input type="number" id="kpTakilma" min="0" max="10080" inputmode="numeric"></label>
           <div class="araclar"><button id="kpKaydet" class="birincil"><svg class="ik"><use href="#i-yenile"/></svg>Kaydet</button></div>
         </div>
       </details>
@@ -1030,7 +1038,9 @@ $('#raporKopyala').onclick = async () => {
 // ---------- Köprü ----------
 const KP_DURUM = { kapali: ['Kapalı', ''], baslatiliyor: ['Başlatılıyor', 'sari'], calisiyor: ['Çalışıyor', 'yesil'], hata: ['Hata', 'kirmizi'], 'program-yok': ['Program yok', 'kirmizi'] };
 const KP_KLASOR = { idle: ['Hazır', 'yesil'], syncing: ['Alınıyor', 'mavi'], 'sync-preparing': ['Hazırlanıyor', 'mavi'], scanning: ['Taranıyor', 'sari'], 'scan-waiting': ['Taramayı bekliyor', ''], error: ['Hata', 'kirmizi'] };
-let kp = null;
+let kp = null, kpTumu = false;
+function sureKisa(s) { s = Math.max(0, Math.round(s)); if (s < 60) return s + ' sn'; if (s < 3600) { const d = Math.floor(s / 60), k = s % 60; return k && d < 10 ? `${d} dk ${k} sn` : d + ' dk'; } if (s < 86400) { const sa = Math.floor(s / 3600), d = Math.floor(s % 3600 / 60); return d ? `${sa} sa ${d} dk` : sa + ' sa'; } return Math.floor(s / 86400) + ' gün'; }
+function saatMetni(z) { const t = new Date(z * 1000), b = new Date(), ss = t.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }); if (t.toDateString() === b.toDateString()) return ss; const y = new Date(b); y.setDate(b.getDate() + 1); if (t.toDateString() === y.toDateString()) return 'yarın ' + ss; const d = new Date(b); d.setDate(b.getDate() - 1); if (t.toDateString() === d.toDateString()) return 'dün ' + ss; return t.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) + ' ' + ss; }
 function onceMetin(z) { if (!z) return '-'; const s = Math.max(0, Date.now() / 1000 - z); return s < 60 ? 'az önce' : s < 3600 ? Math.floor(s / 60) + ' dk önce' : s < 86400 ? Math.floor(s / 3600) + ' sa önce' : Math.floor(s / 86400) + ' gün önce'; }
 async function kopruYukle() {
   kp = await (await api('/api/kopru')).json();
@@ -1067,18 +1077,55 @@ async function kopruYukle() {
       <div class="etiket">${(k.kimden || []).map(kacis).join(', ')} · ${k.dosya ?? 0} dosya · ${boyut(k.bayt || 0)}${k.eksik ? ' · gelecek: ' + k.eksik + ' dosya, ' + boyut(k.eksik_bayt) : ''}${k.yerel_degisen ? ' · telefondan silinen: ' + k.yerel_degisen : ''}${k.hata ? ' · <span class="kirmizi">' + kacis(k.hata) + '</span>' : ''}</div></div>
       <span class="cip ${st[1]}"><span class="nokta"></span><span>${st[0]}</span></span></div>`;
   }).join('') : `<div class="bos">${ik('klasor')}Henüz klasör yok. Bir cihazdan klasör paylaşınca burada görünür.</div>`;
-  const son = d.son_gelenler || [];
-  $('#kpSon').innerHTML = son.length ? son.map(g => `<div class="satir"><div class="tas resim">${ik('resim')}</div><div class="orta"><div class="ad">${kacis(g.ad)}</div><div class="etiket">${kacis((kl.find(k => k.id === g.klasor) || {}).etiket || g.klasor)} · ${onceMetin(g.zaman)}</div></div></div>`).join('')
-    : `<div class="bos">${ik('resim')}Henüz dosya gelmedi.</div>`;
+  // Şu an gelenler
+  const ak = d.aktarim || [];
+  $('#kpAktarimKart').classList.toggle('gizli', !ak.length);
+  const hizT = ak.reduce((t, a) => t + (a.hiz || 0), 0);
+  $('#kpHiz').textContent = hizT ? boyut(hizT) + '/sn' : '';
+  $('#kpAktarim').innerHTML = ak.map(a => {
+    const yuzde = a.toplam ? Math.min(100, Math.round(a.inen * 100 / a.toplam)) : 0;
+    const kalan = a.hiz ? sureKisa((a.toplam - a.inen) / a.hiz) + ' kaldı' : '';
+    return `<div class="satir" style="display:block"><div class="ad">${kacis(a.ad)}</div>
+      <div class="cubuk akar"><div style="width:${yuzde}%"></div></div>
+      <div class="etiket">${kacis((kl.find(k => k.id === a.klasor) || {}).etiket || a.klasor)} · %${yuzde} · ${boyut(a.inen)} / ${boyut(a.toplam)}${a.hiz ? ' · ' + boyut(a.hiz) + '/sn' : ''}${kalan ? ' · ' + kalan : ''}</div></div>`;
+  }).join('');
+  // Dosya geçmişi
+  const ge = kp.gecmis || [];
+  const takilan = ge.filter(g => g.takildi).length;
+  $('#kpGecmisOzet').innerHTML = takilan ? `<span class="kirmizi">${takilan} dosya takıldı</span>` : '';
+  const goster = kpTumu ? ge : ge.slice(0, 30);
+  $('#kpGecmisDahaKap').classList.toggle('gizli', ge.length <= 30);
+  $('#kpGecmisDaha').textContent = kpTumu ? 'Daha az göster' : `Tümünü göster (${ge.length})`;
+  $('#kpGecmis').innerHTML = goster.length ? goster.map(g => {
+    let cip, not = '';
+    if (g.silindi) { cip = ['Silindi', '']; not = g.neden_metni || 'Telefondan silindi'; }
+    else if (g.yuklendi) { cip = ['Yüklendi', 'yesil']; not = g.sil_zamani ? 'Telefondan silinecek: ' + saatMetni(g.sil_zamani) : 'Telefonda duruyor'; }
+    else if (g.takildi) { cip = ['Takıldı', 'kirmizi']; not = g.gordu ? 'Google gördü ama yüklemedi' : 'Google henüz görmedi'; }
+    else if (g.gordu) { cip = ['Yükleniyor', 'mavi']; }
+    else { cip = ['Google bekliyor', 'sari']; }
+    const adim = [`Geldi ${saatMetni(g.geldi)}`];
+    if (g.gordu) adim.push(`Google gördü +${sureKisa(g.gordu - g.geldi)}`);
+    if (g.yuklendi) adim.push(`<span class="yesil">Yüklendi +${sureKisa(g.yuklendi - g.geldi)}</span>`);
+    if (g.silindi) adim.push(`Silindi ${saatMetni(g.silindi)}`);
+    const tur = /\.(mp4|mov|m4v|3gp|3g2|mkv|webm|avi|mts|m2ts|ts|wmv|mpe?g)$/i.test(g.ad) ? 'film' : 'resim';
+    return `<div class="satir"><div class="tas resim">${ik(tur)}</div><div class="orta"><div class="ad">${kacis(g.ad)}</div>
+      <div class="etiket">${kacis(g.klasor)} · ${boyut(g.boyut)}</div>
+      <div class="etiket">${adim.join(' → ')}</div>${not ? `<div class="etiket">${kacis(not)}</div>` : ''}</div>
+      <span class="cip ${cip[1]}"><span class="nokta"></span><span>${cip[0]}</span></span></div>`;
+  }).join('') : `<div class="bos">${ik('resim')}Henüz dosya gelmedi.</div>`;
   const odak = document.activeElement && document.activeElement.closest && document.activeElement.closest('#kpAyarKatla');
-  if (!odak && !$('#kpAyarKatla')._degisti) { $('#kpAktif').checked = !!s.aktif; $('#kpSil').value = String(s.sil_saat ?? 24); $('#kpUyari').value = s.uyari_gb ?? 5; }
+  if (!odak && !$('#kpAyarKatla')._degisti) {
+    $('#kpAktif').checked = !!s.aktif; $('#kpSil').value = String(s.sil_saat ?? 24); $('#kpUyari').value = s.uyari_gb ?? 5;
+    $('#kpBildir').checked = s.bildir_yuklendi !== false; $('#kpTakilma').value = s.takilma_dk ?? 30;
+  }
   if (!s.aktif && !$('#kpAyarKatla')._acildi) { $('#kpAyarKatla').open = true; $('#kpAyarKatla')._acildi = true; }
   $('#kpSay').textContent = bek.length; $('#kpSay').classList.toggle('gizli', !bek.length);
 }
-['kpAktif','kpSil','kpUyari'].forEach(i => $('#' + i).addEventListener('input', () => { $('#kpAyarKatla')._degisti = true; }));
+['kpAktif','kpSil','kpUyari','kpBildir','kpTakilma'].forEach(i => $('#' + i).addEventListener('input', () => { $('#kpAyarKatla')._degisti = true; }));
+$('#kpGecmisDaha').onclick = () => { kpTumu = !kpTumu; kopruYukle().catch(() => {}); };
 $('#kpKaydet').onclick = async () => {
   try {
-    await postJson('/api/kopru/ayar', { aktif: $('#kpAktif').checked, sil_saat: +$('#kpSil').value, uyari_gb: Math.max(0, +$('#kpUyari').value || 0) });
+    await postJson('/api/kopru/ayar', { aktif: $('#kpAktif').checked, sil_saat: +$('#kpSil').value, uyari_gb: Math.max(0, +$('#kpUyari').value || 0), bildir_yuklendi: $('#kpBildir').checked, takilma_dk: Math.max(0, +$('#kpTakilma').value || 0) });
     $('#kpAyarKatla')._degisti = false; mesaj('Kaydedildi'); kopruYukle();
   } catch (h) { mesaj('Hata: ' + h.message); }
 };

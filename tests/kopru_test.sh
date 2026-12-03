@@ -48,6 +48,7 @@ bekle() { # bekle <saniye> <komut>
 }
 
 export RS_KOPRU_SAAT=1   # silme eşiğinde 1 "saat" = 1 saniye
+export RS_KOPRU_ARALIK=2 # yüklenmesi beklenen dosya varken kontrol 2 sn'de bir
 "$PROG" --ayar "$T/veri/ayar.toml" > "$T/cikti.txt" 2>&1 &
 bekle 30 "curl -s $API/saglik | grep -q tamam" || { cat "$T/cikti.txt"; kaldi "sunucu açılmadı"; }
 
@@ -73,6 +74,8 @@ pc PATCH "/rest/config/devices/$PCID" '{"name":"Deneme PC"}' >/dev/null
 head -c 300000 /dev/urandom > "$T/pcfoto/tatil.jpg"
 head -c 200000 /dev/urandom > "$T/pcfoto/yuklenmemis.jpg"
 mkdir -p "$T/pcfoto/alt"; head -c 1000 /dev/urandom > "$T/pcfoto/alt/klip.mp4"
+head -c 5000 /dev/urandom > "$T/pcfoto/kaynaktan.jpg"
+mkdir -p "$T/pcfoto/.gizli"; echo x > "$T/pcfoto/.gizli/kayit.jpg"; echo x > "$T/pcfoto/not.txt"
 touch -d '2024-06-15 14:30' "$T/pcfoto/tatil.jpg"
 pc POST /rest/config/devices "{\"deviceID\":\"$REDMI\",\"name\":\"Redmi\",\"addresses\":[\"tcp://127.0.0.1:22000\"]}" >/dev/null
 
@@ -93,11 +96,20 @@ cmp -s "$T/pcfoto/tatil.jpg" "$H/tatil.jpg" && echo "  GEÇTİ: içerik aynı" |
 [ "$(stat -c %Y "$H/tatil.jpg")" = "$(stat -c %Y "$T/pcfoto/tatil.jpg")" ] && echo "  GEÇTİ: çekim tarihi korundu" || kaldi "tarih korunmadı"
 bekle 30 "test -f '$T/tarandi'" && echo "  GEÇTİ: medya taraması çalıştı" || kaldi "tarama yok"
 bekle 10 "panel | grep -q 'tatil.jpg'" && echo "  GEÇTİ: son gelenlerde görünüyor" || kaldi "son gelenler"
+gec() { panel | jal "{g['ad']: g for g in d['gecmis']}$1"; }
+gec "['tatil.jpg']['klasor']" | grep -qx "Bilgisayar - Fotolar" && echo "  GEÇTİ: geçmişte klasörüyle" || { panel | jal "d['gecmis']"; kaldi "geçmiş kaydı"; }
+gec "['alt/klip.mp4']['boyut']" | grep -qx 1000 && echo "  GEÇTİ: alt klasör ve boyut" || kaldi "alt klasör kaydı"
+panel | jal "sorted(g['ad'] for g in d['gecmis'])" | grep -qxF "['alt/klip.mp4', 'kaynaktan.jpg', 'tatil.jpg', 'yuklenmemis.jpg']" && echo "  GEÇTİ: gizli ve medya olmayan dosyalar izlenmiyor" || { panel | jal "[g['ad'] for g in d['gecmis']]"; kaldi "izlenen dosyalar"; }
+gec "['tatil.jpg']['yuklendi']" | grep -qx None && echo "  GEÇTİ: henüz yüklenmedi" || kaldi "erken yüklendi"
 
 echo "-- Google'a yüklenenlerin silinmesi"
-sqlite3 "$T/gp/gphotos3.db" "CREATE TABLE local_media(filepath TEXT, dedup_key TEXT); CREATE TABLE remote_media(dedup_key TEXT);
+YT=$(( ($(date +%s) + 3) * 1000 ))
+sqlite3 "$T/gp/gphotos3.db" "CREATE TABLE local_media(filepath TEXT, dedup_key TEXT);
+  CREATE TABLE remote_media(dedup_key TEXT, remote_media_key TEXT, server_creation_timestamp INTEGER, filename TEXT, size_bytes INTEGER);
   INSERT INTO local_media VALUES('$H/tatil.jpg','k1'),('$H/yuklenmemis.jpg','k2'),('$H/alt/klip.mp4','k3'),('$T/Sunucu/dis.jpg','k4');
-  INSERT INTO remote_media VALUES('k1'),('k3'),('k4');"
+  INSERT INTO remote_media VALUES('k1','AF1',$YT,'tatil.jpg',300000),('k3','AF3',$YT,'klip.mp4',1000),('k4','AF4',$YT,'dis.jpg',1),('k2','',NULL,'yuklenmemis.jpg',200000);"
+# Google Fotoğraflar "Alanı boşalt" ile yüklenmiş videoyu telefondan sildi.
+rm -f "$H/alt/klip.mp4"
 # Eşik 2 sn: gelişin üzerinden daha geçmediyse silinmemeli (eski çekim tarihine rağmen).
 post /api/kopru/ayar '{"aktif":true,"sil_saat":3600,"uyari_gb":0}' >/dev/null
 rm -f "$T/tarandi"; post /api/kopru/kontrol '{}' >/dev/null
@@ -105,16 +117,31 @@ bekle 20 "panel | jal \"d['durum']['son_kontrol']\" | grep -qv None" || kaldi "k
 sleep 2
 test -f "$H/tatil.jpg" && echo "  GEÇTİ: eşik dolmadan silinmedi" || kaldi "erken silindi"
 panel | jal "(d['durum']['yuklenen'], d['durum']['bekleyen'])" | grep -qx '(2, 1)' && echo "  GEÇTİ: 2 yüklenmiş, 1 bekleyen" || { panel | jal "d['durum']"; kaldi "sayım"; }
+gec "['tatil.jpg']['yuklendi']" | grep -qx $((YT / 1000)) && echo "  GEÇTİ: yükleme anı Google'dan" || { gec "['tatil.jpg']"; kaldi "yükleme anı"; }
+gec "['tatil.jpg']['gordu'] is not None" | grep -qx True && echo "  GEÇTİ: Google gördü anı" || kaldi "gördü"
+gec "['tatil.jpg']['sil_zamani'] > 0" | grep -qx True && echo "  GEÇTİ: silinme zamanı gösteriliyor" || kaldi "silinme zamanı"
+gec "['yuklenmemis.jpg']['yuklendi']" | grep -qx None && echo "  GEÇTİ: remote_media_key boş olan yüklenmiş sayılmadı" || kaldi "boş anahtar yüklendi sayıldı"
+bekle 10 "gec \"['alt/klip.mp4']['neden']\" | grep -qx alan" && echo "  GEÇTİ: Alanı boşalt ile silinen tanındı" || { gec "['alt/klip.mp4']"; kaldi "silinme nedeni (alan)"; }
 post /api/kopru/ayar '{"aktif":true,"sil_saat":1,"uyari_gb":0}' >/dev/null
 sleep 2
 post /api/kopru/kontrol '{}' >/dev/null
 bekle 20 "test ! -e '$H/tatil.jpg'" && echo "  GEÇTİ: yüklenen fotoğraf silindi" || kaldi "silinmedi"
-bekle 10 "test ! -e '$H/alt/klip.mp4'" && echo "  GEÇTİ: yüklenen video silindi" || kaldi "video silinmedi"
+bekle 10 "gec \"['tatil.jpg']['neden']\" | grep -qx kopru" && echo "  GEÇTİ: köprünün sildiği tanındı" || { gec "['tatil.jpg']"; kaldi "silinme nedeni (kopru)"; }
 test -f "$H/yuklenmemis.jpg" && echo "  GEÇTİ: yüklenmemiş dosya duruyor" || kaldi "yüklenmemiş silindi"
-bekle 10 "panel | jal \"d['durum']['silinen_toplam']\" | grep -qx 2" && echo "  GEÇTİ: sayaç 2" || kaldi "sayaç"
+bekle 10 "panel | jal \"d['durum']['silinen_toplam']\" | grep -qx 1" && echo "  GEÇTİ: sayaç 1" || kaldi "sayaç"
 test -f "$T/tarandi" && echo "  GEÇTİ: silmeden sonra tarama" || kaldi "silme sonrası tarama yok"
 sleep 5
 test -f "$T/pcfoto/tatil.jpg" -a -f "$T/pcfoto/alt/klip.mp4" && echo "  GEÇTİ: PC'deki asıllar duruyor" || kaldi "silme PC'ye yayıldı!"
+bekle 10 "grep -q kaynaktan.jpg '$T/veri/kopru/gecmis.json'" && echo "  GEÇTİ: geçmiş diske yazıldı" || kaldi "gecmis.json"
+
+echo "-- Gönderen cihazda silinen"
+rm -f "$T/pcfoto/kaynaktan.jpg"; pc POST "/rest/db/scan?folder=kopru-pc" >/dev/null
+bekle 60 "test ! -e '$H/kaynaktan.jpg'" && echo "  GEÇTİ: telefondan da silindi" || kaldi "kaynak silmesi gelmedi"
+bekle 10 "gec \"['kaynaktan.jpg']['neden']\" | grep -qx kaynak" && echo "  GEÇTİ: gönderende silindiği tanındı" || { gec "['kaynaktan.jpg']"; kaldi "silinme nedeni (kaynak)"; }
+post /api/kopru/ayar '{"aktif":true,"sil_saat":1,"uyari_gb":0,"bildir_yuklendi":false,"takilma_dk":45}' >/dev/null
+panel | jal "(d['secenek']['bildir_yuklendi'], d['secenek']['takilma_dk'])" | grep -qx '(False, 45)' && echo "  GEÇTİ: bildirim ayarları kaydedildi" || kaldi "bildirim ayarları"
+post /api/kopru/ayar '{"aktif":true,"sil_saat":1,"uyari_gb":0}' >/dev/null
+panel | jal "d['secenek']['takilma_dk']" | grep -qx 45 && echo "  GEÇTİ: eski istemci ayarı bozmadı" || kaldi "eksik alan ayarı sıfırladı"
 
 echo "-- Bozuk veritabanı: hiçbir şey silinmez"
 rm -f "$T/gp/gphotos3.db"; echo bozuk > "$T/gp/gphotos9.db"

@@ -736,10 +736,14 @@ struct KopruAyarIstek {
     aktif: bool,
     sil_saat: u32,
     uyari_gb: u32,
+    #[serde(default)]
+    bildir_yuklendi: Option<bool>,
+    #[serde(default)]
+    takilma_dk: Option<u32>,
 }
 
 async fn api_kopru_ayar(State(d): State<Durum>, Json(i): Json<KopruAyarIstek>) -> Result<impl IntoResponse, Hata> {
-    d.kopru.secenek_degistir(i.aktif, i.sil_saat, i.uyari_gb).map_err(kotu)?;
+    d.kopru.secenek_degistir(i.aktif, i.sil_saat, i.uyari_gb, i.bildir_yuklendi, i.takilma_dk).map_err(kotu)?;
     Ok(Json(serde_json::json!({ "tamam": true })))
 }
 

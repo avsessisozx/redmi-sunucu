@@ -1,3 +1,18 @@
+## v0.8.2 — Köprüde her dosyanın izi
+
+- Yeni: **Dosya geçmişi** (Panel → Köprü). Her dosya için: telefona geldiği saat → Google Fotoğraflar'ın gördüğü an → buluta yüklendiği an (Google'ın kendi kaydından) → telefondan ne zaman silineceği ya da silindiyse **nedeni**:
+  - Köprü sildi (yüklendikten sonra süre doldu),
+  - Telefonda silindi, yedeği Google'da (ör. Fotoğraflar → "Alanı boşalt"),
+  - Gönderen cihazda silindiği için silindi,
+  - Telefonda silindi, Google'a yüklenmemişti.
+  Geçmiş `kopru/gecmis.json`'da tutulur (en çok 1500 dosya). Gizli klasörler ve medya olmayan dosyalar izlenmez.
+- Yeni: **Şu an geliyor** kartı: gelen dosya, yüzde, hız, kalan süre (Syncthing'in DownloadProgress olayından).
+- Yeni: **Telegram'dan "yüklendi" haberi** (açılıp kapatılabilir). Dosyalar akarken her dakika mesaj gitmez: yüklenmeyi bekleyen kalmayınca ya da 10 dakikada bir toplu mesaj. 3'ten fazla dosyada yalnız sayı ve toplam boyut.
+- Yeni: **Takılma uyarısı**: telefona gelen dosya ayarlanan sürede (varsayılan 30 dk, 0 = kapalı) Google'a yüklenmezse panelde "Takıldı" ve Telegram'dan tek uyarı; Google'ın dosyayı görüp görmediği de yazılır.
+- Yüklenmesi beklenen dosya varken kontrol dakikada bir yapılır (önceden 30 dakikada bir); bekleyen yoksa yine 30 dakikada bir.
+- Daha güvenli "yüklendi" kararı: bulut kaydının `remote_media_key`'i dolu olmalı. Eski şemada (sütun yoksa) önceki yönteme dönülür.
+- Testler: geçmiş, Google'dan yükleme anı, "Alanı boşalt" ile silinen, köprünün sildiği, gönderende silinen, gizli/medya olmayan dosyaların izlenmemesi, ayarların eski istemcide bozulmaması (uçtan uca); sorgu çözümü, mesajlar, medya taraması (birim).
+
 ## v0.8.1 — Şarj uyarısı
 
 - Yeni: **Telegram'dan şarj uyarısı.** Şarj kablosu çıkarılınca ve takılınca bot sahibine yazar; pil %20'ye ve %10'a inince uyarır (kablo takılıyken pil azalıyorsa "şarj aleti yetmiyor" der). Kablo bilgisi şarj koruması şarjı durdurduğunda da doğru okunur (`usb/present`). Anlık kopmalar süzülür; açılışta uyarı gönderilmez.
