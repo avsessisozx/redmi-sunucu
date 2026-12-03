@@ -522,6 +522,13 @@ impl Kopru {
             let ev = self.klasor.join("syncthing");
             let _ = std::fs::create_dir_all(&ev);
             let _ = std::fs::create_dir_all(&self.ayar.hedef);
+            // Sunucu yeniden başlatıldıysa (güncelleme, pkill) önceki Syncthing açık kalmış olabilir;
+            // kilidi tuttuğu için yenisi hemen "exit status: 1" ile düşer.
+            let eski = eski_surecleri_kapat(Path::new("/proc"), &ev);
+            if eski > 0 {
+                bilgi!("Köprü: önceki çalışmadan kalan {eski} Syncthing süreci kapatıldı.");
+                tokio::time::sleep(Duration::from_secs(2)).await;
+            }
             let gunluk = std::fs::File::create(self.klasor.join("syncthing.log"));
             let mut komut = tokio::process::Command::new(&self.prog);
             komut
@@ -534,6 +541,9 @@ impl Kopru {
                 .env("STGUIAPIKEY", kilit(&self.secenek).api_anahtari.clone())
                 .env("STNODEFAULTFOLDER", "1")
                 .env("STNOUPGRADE", "1")
+                // İzleyici (monitor) süreci açılmasın: tek süreç olur, kill ve PDEATHSIG onu bulur.
+                // Yeniden başlatmayı zaten bu döngü yapıyor.
+                .env("STMONITORED", "yes")
                 .stdin(std::process::Stdio::null())
                 .kill_on_drop(true);
             match gunluk.and_then(|g| Ok((g.try_clone()?, g))) {
@@ -825,9 +835,58 @@ fn html_kacis(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
+/// Komut satırında `--home=<ev>` geçen (bizim Syncthing'imiz) süreçlerin pid'leri. Kendi süreci hariç.
+fn eski_syncthing_pidleri(proc_kok: &Path, ev: &Path) -> Vec<i32> {
+    let aranan = format!("--home={}", ev.display());
+    let ben = std::process::id() as i32;
+    let mut pidler = Vec::new();
+    let Ok(girdiler) = std::fs::read_dir(proc_kok) else { return pidler };
+    for g in girdiler.flatten() {
+        let Some(pid) = g.file_name().to_str().and_then(|s| s.parse::<i32>().ok()) else { continue };
+        if pid == ben {
+            continue;
+        }
+        let Ok(satir) = std::fs::read(g.path().join("cmdline")) else { continue };
+        if satir.split(|b| *b == 0).any(|a| a == aranan.as_bytes()) {
+            pidler.push(pid);
+        }
+    }
+    pidler
+}
+
+/// Önceki çalışmadan kalan Syncthing süreçlerini SIGKILL ile kapatır; kaç tane bulduğunu döndürür.
+fn eski_surecleri_kapat(proc_kok: &Path, ev: &Path) -> usize {
+    let pidler = eski_syncthing_pidleri(proc_kok, ev);
+    #[cfg(unix)]
+    for pid in &pidler {
+        unsafe {
+            libc::kill(*pid, libc::SIGKILL);
+        }
+    }
+    pidler.len()
+}
+
 #[cfg(test)]
 mod testler {
     use super::*;
+
+    #[test]
+    fn eski_syncthing_bulma() {
+        let d = tempfile::tempdir().unwrap();
+        let ev = Path::new("/data/adb/redmi-sunucu/kopru/syncthing");
+        let yaz = |pid: &str, cmd: &[&str]| {
+            std::fs::create_dir_all(d.path().join(pid)).unwrap();
+            std::fs::write(d.path().join(pid).join("cmdline"), cmd.join("\0") + "\0").unwrap();
+        };
+        yaz("101", &["/m/ek/syncthing", "serve", "--home=/data/adb/redmi-sunucu/kopru/syncthing", "--no-browser"]);
+        yaz("102", &["/m/ek/syncthing", "serve", "--home=/baska/yer"]);
+        yaz("103", &["sh", "-c", "grep --home=/data/adb/redmi-sunucu/kopru/syncthing x"]);
+        yaz("self", &["--home=/data/adb/redmi-sunucu/kopru/syncthing"]);
+        std::fs::create_dir_all(d.path().join("104")).unwrap(); // cmdline yok (çekirdek süreci gibi)
+        let mut p = eski_syncthing_pidleri(d.path(), ev);
+        p.sort();
+        assert_eq!(p, vec![101]);
+    }
 
     #[test]
     fn kimlik() {
