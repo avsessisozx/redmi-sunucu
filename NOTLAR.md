@@ -1,3 +1,18 @@
+## v0.8.0 — Fotoğraf köprüsü
+
+- Yeni: **Fotoğraf köprüsü.** Bilgisayardaki ve diğer Android telefonlardaki fotoğraf ve videolar bu telefona gelir; Google Fotoğraflar bunları telefonun **sınırsız, orijinal kalite** yedeklemesiyle yükler (hesabın kotasından düşmez). Yüklenen dosyalar telefondan silinir, yer dolmaz.
+  - Taşıyıcı **Syncthing** (v2.1.7, resmi sürüm, sha256 doğrulanarak modüle eklendi). Bilgisayarda Windows Syncthing, telefonlarda Syncthing-Fork kullanılır. Telefonda Syncthing'in yönetim arayüzü yalnız telefonun içinden ve anahtarla açılır.
+  - Gelen dosyalar `DCIM/Kopru/<cihaz> - <klasör>` altına iner (Google Fotoğraflar DCIM'i kendiliğinden yedekler). Çekim tarihi korunur. Yeni dosya gelince medya kütüphanesi taranır.
+  - Klasörler bu telefonda **yalnızca al** olarak eklenir: telefondan silmek gönderen cihaza yansımaz, asıllar orada kalır.
+  - Silme: Google Fotoğraflar'ın kendi veritabanından (salt okunur kopya üzerinden) hangi dosyanın **gerçekten yüklendiği** okunur; yalnız yüklenenler, telefona gelişinin üzerinden seçilen süre (varsayılan 1 gün) geçince silinir. Veritabanı okunamazsa hiçbir şey silinmez.
+  - Eşleşme: yeni bir cihaz bağlanmak isteyince panelde "Onayla" çıkar ve Telegram'dan haber gelir; onaylanan cihazın paylaştığı klasör kendiliğinden kabul edilir.
+  - Boş yer seçilen sınırın (varsayılan 5 GB) altına inerse Telegram'dan uyarı (12 saatte en çok bir).
+- Yeni panel sekmesi **Köprü**: durum (yüklenen, bekleyen, silinen), bu telefonun kimliği (kopyala), bağlantı istekleri, cihazlar, gelen klasörler, son gelen dosyalar, kurulum adımları ve ayarlar.
+- Yeni: Telefonda yerel DNS aktarıcısı (127.0.0.1:53). Android'de `/etc/resolv.conf` olmadığı için Go programları (Syncthing) alan adı çözemiyordu.
+- Testler: iki Syncthing ile uçtan uca köprü testi (eşleşme, yalnızca-al klasör, dosya ve tarih, medya taraması, sahte Google Fotoğraflar veritabanıyla silme, silmenin göndereni etkilememesi, bozuk veritabanında silmeme, cihaz kaldırma); silme kararı ve DNS aktarıcısı birim testleri.
+- Telefonda denendi (Redmi Note 10 Pro): Windows Syncthing'den gönderilen 3 fotoğraf ve 1 video telefona geldi, Google Fotoğraflar orijinal kalitede ve doğru tarihle yükledi, köprü bunları "yüklendi" olarak gördü.
+- **Denenmedi:** başka bir Android telefondan (Syncthing-Fork) gönderme ve gerçek telefonda süre dolunca silme (silme uçtan uca testte denendi).
+
 ## v0.7.2 — Güvenlik: başka sitelerden tetiklenemez
 
 - Düzeltme (CSRF): Tarayıcı panel şifresini hatırladığı için, açık olan başka bir web sitesi gizlice panele istek gönderip dosya silme/yükleme veya Telegram sahibini sıfırlama gibi işlemleri tetikleyebilirdi. Artık değişiklik yapan her istekte tarayıcının bildirdiği kaynak (Origin/Referer) panelin kendi adresiyle eşleşmeli; eşleşmezse 403 döner ve günlüğe yazılır.

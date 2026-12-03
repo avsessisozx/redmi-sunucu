@@ -1068,7 +1068,7 @@ async function kopruYukle() {
       <span class="cip ${st[1]}"><span class="nokta"></span><span>${st[0]}</span></span></div>`;
   }).join('') : `<div class="bos">${ik('klasor')}Henüz klasör yok. Bir cihazdan klasör paylaşınca burada görünür.</div>`;
   const son = d.son_gelenler || [];
-  $('#kpSon').innerHTML = son.length ? son.map(g => `<div class="satir"><div class="tas resim">${ik('resim')}</div><div class="orta"><div class="ad">${kacis(g.ad)}</div><div class="etiket">${kacis(g.klasor)} · ${onceMetin(g.zaman)}</div></div></div>`).join('')
+  $('#kpSon').innerHTML = son.length ? son.map(g => `<div class="satir"><div class="tas resim">${ik('resim')}</div><div class="orta"><div class="ad">${kacis(g.ad)}</div><div class="etiket">${kacis((kl.find(k => k.id === g.klasor) || {}).etiket || g.klasor)} · ${onceMetin(g.zaman)}</div></div></div>`).join('')
     : `<div class="bos">${ik('resim')}Henüz dosya gelmedi.</div>`;
   const odak = document.activeElement && document.activeElement.closest && document.activeElement.closest('#kpAyarKatla');
   if (!odak && !$('#kpAyarKatla')._degisti) { $('#kpAktif').checked = !!s.aktif; $('#kpSil').value = String(s.sil_saat ?? 24); $('#kpUyari').value = s.uyari_gb ?? 5; }
