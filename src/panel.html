@@ -150,6 +150,12 @@
   .secenek { position:relative; text-align:left; display:block; padding:11px 12px; border-radius:13px; background:var(--bg2); border:1.5px solid var(--cizgi); cursor:pointer; }
   .secenek b { display:flex; align-items:center; gap:6px; font-size:16px; }
   .secenek .etiket { display:block; font-size:12.5px; }
+  .tor-liste { max-height:min(55vh,460px); overflow:auto; border:1px solid var(--cizgi); border-radius:12px; margin:10px 0; }
+  .tor-liste label { display:flex; align-items:center; gap:10px; padding:9px 12px; border-bottom:1px solid var(--cizgi); cursor:pointer; min-height:44px; }
+  .tor-liste label:last-child { border-bottom:0; }
+  .tor-liste input { width:18px; height:18px; flex:none; accent-color:var(--vurgu); }
+  .tor-liste .ad { flex:1; min-width:0; overflow-wrap:anywhere; font-size:14px; }
+  .tor-liste .boyut { white-space:nowrap; font-size:13px; color:var(--soluk); }
   .secenek .boyut { display:block; font-size:12.5px; color:var(--yazi); margin-top:2px; }
   .secenek.secili { border-color:var(--vurgu); background:color-mix(in srgb, var(--vurgu) 10%, var(--bg2)); box-shadow:0 0 0 3px color-mix(in srgb, var(--vurgu) 18%, transparent); }
   .secenek.secili::after { content:"✓"; position:absolute; top:8px; right:10px; color:var(--vurgu); font-weight:800; }
@@ -353,7 +359,19 @@
         <span class="cip"><svg class="ik" style="width:14px;height:14px"><use href="#i-miknatis"/></svg>Magnet · torrent</span>
         <span class="cip"><svg class="ik" style="width:14px;height:14px"><use href="#i-link"/></svg>Doğrudan link</span>
       </div>
+      <label class="anahtar" style="margin-top:10px"><input type="checkbox" id="indSecerek"><span class="kol"></span><span>Torrent'te önce dosyaları seçeyim <span class="etiket">(liste gelince bekler; sen seçip başlatırsın)</span></span></label>
       <p class="etiket" id="indBilgi" style="margin:10px 0 0"></p>
+    </div>
+
+    <div class="kart gizli" id="torKart">
+      <h2><svg class="ik"><use href="#i-miknatis"/></svg><span id="torBaslik">Dosyalar</span></h2>
+      <div class="araclar"><button id="torHepsi">Hepsini seç</button><button id="torHicbiri">Hiçbirini</button><input id="torAra" type="search" placeholder="Süz: mkv, S01E03..." style="flex:1;min-width:10em"></div>
+      <div class="tor-liste" id="torListe"></div>
+      <div class="araclar" style="justify-content:space-between">
+        <span class="etiket" id="torOzet"></span>
+        <div class="araclar"><button id="torKapat"><svg class="ik"><use href="#i-x"/></svg>Kapat</button><button id="torKaydet" class="birincil"><svg class="ik"><use href="#i-indir"/></svg>Kaydet ve indir</button></div>
+      </div>
+      <p class="etiket" style="margin:8px 0 0">Seçilmeyen dosyalar indirilmez; indirme bitince yarım parçaları da silinir.</p>
     </div>
 
     <div class="kart gizli" id="vidKart">
@@ -772,7 +790,7 @@ function videoLinkiMi(l) {
   return !(son.includes('.') && DOSYA_UZANTI.includes(son.split('.').pop().toLowerCase()));
 }
 async function dogrudanEkle(link) {
-  await postJson('/api/indirmeler/ekle', { link });
+  await postJson('/api/indirmeler/ekle', { link, secerek: $('#indSecerek').checked });
   $('#indLink').value = ''; mesaj('İndirme eklendi'); indirYukle();
 }
 let vid = null, vidSecim = null, vidLink = '';
@@ -833,7 +851,7 @@ $('#indYapistir').onclick = async () => {
 };
 $('#indTorrent').onchange = async e => {
   const f = new FormData(); for (const d of e.target.files) f.append('dosya', d, d.name);
-  try { await api('/api/indirmeler/torrent', { method: 'POST', body: f }); mesaj('Torrent eklendi'); indirYukle(); }
+  try { await api('/api/indirmeler/torrent' + ($('#indSecerek').checked ? '?secerek=1' : ''), { method: 'POST', body: f }); mesaj('Torrent eklendi'); indirYukle(); }
   catch (h) { mesaj('Eklenemedi: ' + h.message); }
   e.target.value = '';
 };
@@ -872,7 +890,7 @@ function ariaIsHtml(g, kok) {
     <div class="orta"><div class="ust"><div class="ad">${kacis(g.ad)}</div>${cip(g.durum)}</div>
       ${g.durum !== 'bitti' ? `<div class="cubuk ${cubukSinif}"><div style="width:${g.durum === 'hata' ? 100 : yuzde}%"></div></div>` : ''}
       <div class="etiket">${kacis(detay)}${g.hata ? ' · <span class="kirmizi">' + kacis(g.hata) + '</span>' : ''}</div>
-      <div class="islem">${dosya ? `<button data-oynat="${kacis(dosya)}">${ik('oynat')}Oynat</button>` : ''}${g.durum === 'aktif' || g.durum === 'sirada' ? `<button data-ind="duraklat" data-gid="${g.gid}">${ik('durdur')}Duraklat</button>` : ''}${g.durum === 'duraklatildi' ? `<button data-ind="devam" data-gid="${g.gid}">${ik('oynat')}Devam</button>` : ''}
+      <div class="islem">${dosya ? `<button data-oynat="${kacis(dosya)}">${ik('oynat')}Oynat</button>` : ''}${g.durum === 'aktif' || g.durum === 'sirada' ? `<button data-ind="duraklat" data-gid="${g.gid}">${ik('durdur')}Duraklat</button>` : ''}${g.durum === 'duraklatildi' ? `<button data-ind="devam" data-gid="${g.gid}">${ik('oynat')}Devam</button>` : ''}${surer && g.tur === 'torrent' && g.dosya_sayisi > 1 ? `<button data-tor="${g.gid}" data-ad="${kacis(g.ad)}">${ik('klasor')}Dosyalar (${g.secili_sayisi}/${g.dosya_sayisi})</button>` : ''}
         <button class="${surer ? 'tehlike' : ''}" data-ind="iptal" data-gid="${g.gid}" data-surer="${surer}">${ik(surer ? 'x' : 'cop')}${surer ? 'İptal' : 'Kaldır'}</button></div>
     </div></div>`;
 }
@@ -891,8 +909,55 @@ async function indirYukle() {
   $('#indListe').innerHTML = html.length ? html.join('') : `<div class="bos">${ik('indir')}Henüz indirme yok. Yukarıya bir link yapıştır.</div>`;
   const suren = videolar.filter(g => ['aktif','sirada','isleniyor'].includes(g.durum)).length + d.liste.filter(g => ['aktif','sirada'].includes(g.durum)).length;
   $('#indSay').textContent = suren; $('#indSay').classList.toggle('gizli', !suren);
+  // "Önce dosyaları seçeyim" açıkken: dosya listesi gelen ve bekleyen torrent için seçim kartını bir kez aç.
+  if ($('#indSecerek').checked && !torGid) {
+    const bekleyen = d.liste.find(g => g.tur === 'torrent' && g.durum === 'duraklatildi' && !g.metadata && g.dosya_sayisi > 0 && !torOtomatik.has(g.gid));
+    if (bekleyen) { torOtomatik.add(bekleyen.gid); torAc(bekleyen.gid, bekleyen.ad); }
+  }
 }
+// Torrent dosya seçimi
+let torGid = null, torDosyalar = [];
+function torCiz() {
+  const s = $('#torAra').value.trim().toLowerCase();
+  $('#torListe').innerHTML = torDosyalar.map(d => `<label class="${s && !d.yol.toLowerCase().includes(s) ? 'gizli' : ''}"><input type="checkbox" data-sira="${d.sira}" ${d.secili ? 'checked' : ''}><span class="ad">${kacis(d.yol)}</span><span class="boyut">${boyut(d.boyut)}${d.inen && d.inen < d.boyut ? ' · %' + Math.floor(d.inen / d.boyut * 100) : d.inen && d.inen >= d.boyut ? ' · bitti' : ''}</span></label>`).join('') || '<div class="bos">Dosya listesi yok</div>';
+  torOzet();
+}
+function torOzet() {
+  const sec = torDosyalar.filter(d => d.secili);
+  $('#torOzet').textContent = `${sec.length} / ${torDosyalar.length} dosya · ${boyut(sec.reduce((a, d) => a + d.boyut, 0))}`;
+  $('#torKaydet').disabled = !sec.length;
+}
+async function torAc(gid, ad) {
+  try {
+    const d = await (await api('/api/indirmeler/dosyalar?gid=' + encodeURIComponent(gid))).json();
+    torGid = gid; torDosyalar = d.dosyalar; $('#torAra').value = '';
+    $('#torBaslik').textContent = ad || 'Dosyalar';
+    $('#torKart').classList.remove('gizli'); torCiz();
+    $('#torKart').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (h) { mesaj('Dosya listesi alınamadı: ' + h.message); }
+}
+$('#torListe').addEventListener('change', e => {
+  const c = e.target.closest('[data-sira]'); if (!c) return;
+  const d = torDosyalar.find(x => x.sira == c.dataset.sira); if (d) d.secili = c.checked; torOzet();
+});
+$('#torAra').addEventListener('input', torCiz);
+const torGorunen = () => { const s = $('#torAra').value.trim().toLowerCase(); return torDosyalar.filter(d => !s || d.yol.toLowerCase().includes(s)); };
+$('#torHepsi').onclick = () => { torGorunen().forEach(d => d.secili = true); torCiz(); };
+$('#torHicbiri').onclick = () => { torGorunen().forEach(d => d.secili = false); torCiz(); };
+$('#torKapat').onclick = () => { $('#torKart').classList.add('gizli'); torGid = null; };
+$('#torKaydet').onclick = async () => {
+  if (!torGid) return;
+  $('#torKaydet').disabled = true;
+  try {
+    await postJson('/api/indirmeler/sec', { gid: torGid, dosyalar: torDosyalar.filter(d => d.secili).map(d => d.sira), baslat: true });
+    mesaj('Seçim kaydedildi'); $('#torKart').classList.add('gizli'); torGid = null; indirYukle();
+  } catch (h) { mesaj('Kaydedilemedi: ' + h.message); }
+  finally { $('#torKaydet').disabled = false; }
+};
+let torOtomatik = new Set();
 document.addEventListener('click', async e => {
+  const tb = e.target.closest('[data-tor]');
+  if (tb) { torAc(tb.dataset.tor, tb.dataset.ad); return; }
   const yg = e.target.closest('#ytdlpGuncelle');
   if (yg) {
     yg.disabled = true; yg.lastChild.textContent = 'Güncelleniyor...';

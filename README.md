@@ -12,7 +12,7 @@ Ekranı çalışmayan, root'lu bir Android telefonu (Redmi Note 10 Pro) 7/24 aç
 - **Kendini koruma:** program çökerse 5 sn içinde yeniden başlar; Android'in düşük bellekte öldürmesine, ekran kapalıyken uyumasına ve ağı kısmasına karşı ayarlıdır
 - **Hata raporu:** panelde tek tuşla kopyalanabilir rapor
 - **Uzaktan erişim (Tailscale):** evin dışından, mobil veriyle panele şifreli bağlantı; modemden port açmak gerekmez
-- **İndir sekmesi:** link, magnet ya da .torrent ver; telefon evdeki internetle `Sunucu/İndirilenler` klasörüne indirir (ilerleme, hız, duraklat, iptal)
+- **İndir sekmesi:** link, magnet ya da .torrent ver; telefon evdeki internetle `Sunucu/İndirilenler` klasörüne indirir (ilerleme, hız, duraklat, iptal; torrent içinden yalnız istediğin dosyaları seçebilirsin)
 - **Video sitelerinden indirme:** YouTube, Instagram, X, TikTok gibi bir linki yapıştırınca kalite seçenekleri (4K'dan 144p'ye, sadece ses M4A/MP3) boyutlarıyla çıkar; isteğe bağlı Türkçe altyazı. yt-dlp + ffmpeg modülle gelir, panelden güncellenir
 - **Telegram botu:** botu bir gruba ekle, gruba link at; telefon indirir, bot dosyayı o gruba yükler (2 GB'a kadar), telefondaki kopya silinir. Panelden bilgisayardaki ya da telefondaki dosyayı gruba gönderme
 - **Fotoğraf köprüsü:** bilgisayardaki ve diğer telefonlardaki fotoğraf/videolar Syncthing ile bu telefona gelir, Google Fotoğraflar telefonun sınırsız orijinal kalite yedeklemesiyle yükler; yüklenenler (bekleme süresinden sonra) telefondan silinir. Panelde her dosyanın geçmişi (geldi → Google gördü → yüklendi → silindi ve nedeni) ve şu an gelen dosyanın hızı görünür; yüklenince ya da takılınca Telegram'dan haber. Yer azalınca Telegram'dan uyarı

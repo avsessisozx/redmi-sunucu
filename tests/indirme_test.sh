@@ -68,7 +68,32 @@ sleep 1
 liste | grep -q '"ad":"deneme-torrent.bin"' && ok "torrent adıyla listede" || fail "torrent listede yok"
 echo "bozuk" > /tmp/bozuk.torrent
 [ "$(curl -s -o /dev/null -w '%{http_code}' "${A[@]}" -F "dosya=@/tmp/bozuk.torrent" "$BASE/api/indirmeler/torrent")" = "400" ] && ok "bozuk .torrent reddedildi" || fail "bozuk torrent"
-for ad in deneme-torrent Torrent yavas2 yavas3; do
+echo "-- torrent dosya seçme"
+python3 - > /tmp/coklu.torrent <<'PY'
+import hashlib, sys
+def b(x):
+    if isinstance(x, int): return b"i%de" % x
+    if isinstance(x, bytes): return b"%d:%s" % (len(x), x)
+    if isinstance(x, str): return b(x.encode())
+    if isinstance(x, list): return b"l" + b"".join(b(i) for i in x) + b"e"
+    if isinstance(x, dict): return b"d" + b"".join(b(k) + b(v) for k, v in sorted(x.items())) + b"e"
+files = [{"length": 262144, "path": ["oku.txt"]}, {"length": 262144, "path": ["Sezon 1", "b1.mkv"]}, {"length": 262144, "path": ["Sezon 1", "b2.mkv"]}]
+info = {"name": "coklu-paket", "piece length": 262144, "files": files, "pieces": hashlib.sha1(b"y").digest() * 3}
+sys.stdout.buffer.write(b({"announce": "udp://127.0.0.1:1/announce", "info": info}))
+PY
+[ "$(curl -s -o /dev/null -w '%{http_code}' "${A[@]}" -F "dosya=@/tmp/coklu.torrent" "$BASE/api/indirmeler/torrent?secerek=1")" = "200" ] && ok "seçerek torrent eklendi" || fail "seçerek torrent eklenemedi"
+sleep 1
+GC="$(gid_bul coklu-paket)"
+[ "$(durum_bul "$GC")" = "duraklatildi" ] && ok "seçerek eklenen duraklatılmış bekliyor" || fail "seçerek eklenen beklemiyor: $(durum_bul "$GC")"
+liste | python3 -c "import json,sys; g=[g for g in json.load(sys.stdin)['liste'] if g['gid']=='$GC'][0]; sys.exit(0 if (g['dosya_sayisi'],g['secili_sayisi'])==(3,3) else 1)" && ok "listede 3/3 dosya" || fail "dosya sayısı yanlış"
+curl -s "${A[@]}" "$BASE/api/indirmeler/dosyalar?gid=$GC" | python3 -c "import json,sys; d=json.load(sys.stdin)['dosyalar']; sys.exit(0 if [x['yol'] for x in d]==['oku.txt','Sezon 1/b1.mkv','Sezon 1/b2.mkv'] and all(x['secili'] for x in d) else 1)" && ok "dosya listesi ve yolları" || fail "dosya listesi yanlış"
+[ "$(post /api/indirmeler/sec "{\"gid\":\"$GC\",\"dosyalar\":[]}")" = "400" ] && ok "boş seçim reddedildi" || fail "boş seçim kabul edildi"
+[ "$(post /api/indirmeler/sec '{"gid":"../x","dosyalar":[1]}')" = "400" ] && ok "geçersiz kimlikle seçim reddedildi" || fail "geçersiz kimlik"
+[ "$(post /api/indirmeler/sec "{\"gid\":\"$GC\",\"dosyalar\":[3,2],\"baslat\":true}")" = "200" ] && ok "seçim kaydedildi" || fail "seçim kaydedilemedi: $(cat /tmp/yanit.json)"
+sleep 1
+curl -s "${A[@]}" "$BASE/api/indirmeler/dosyalar?gid=$GC" | python3 -c "import json,sys; d=json.load(sys.stdin)['dosyalar']; sys.exit(0 if [x['secili'] for x in d]==[False,True,True] else 1)" && ok "yalnız seçilenler işaretli" || fail "seçim uygulanmadı"
+[ "$(durum_bul "$GC")" != "duraklatildi" ] && ok "seçimden sonra başladı" || fail "seçimden sonra başlamadı"
+for ad in deneme-torrent coklu-paket Torrent yavas2 yavas3; do
   G="$(gid_bul $ad)"; [ -n "$G" ] && post /api/indirmeler/iptal "{\"gid\":\"$G\"}" >/dev/null
 done
 [ "$(post /api/indirmeler/temizle '{}')" = "200" ] && ok "biten listesi temizlendi" || fail "temizle"

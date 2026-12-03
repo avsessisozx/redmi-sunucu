@@ -1,3 +1,10 @@
+## v0.9.0 — Torrent'te dosya seçme
+
+- Yeni: İndir sekmesinde torrent satırında **Dosyalar (seçili/toplam)** düğmesi. Açılan listede dosyaları işaretle, süz (ör. "S01E03", "mkv"), **Kaydet ve indir**. İndirme sürerken de değiştirilebilir; seçilmeyenler inmez, bitince yarım parçaları silinir.
+- Yeni: **"Torrent'te önce dosyaları seçeyim"** anahtarı. Açıkken magnet, .torrent linki ya da .torrent dosyası eklenince dosya listesi gelir gelmez indirme bekler ve seçim kartı kendiliğinden açılır.
+- aria2'nin kendi `select-file` özelliği kullanıldı (telefonda archive.org torrent'iyle denendi: bekleyen ve süren indirmede çalışıyor).
+- Testler: dosya listesi ve yolları, boş seçim ve geçersiz kimlik reddi, seçimin uygulanması, seçimden sonra başlama (uçtan uca); yol sadeleştirme ve seçim biçimi (birim).
+
 ## v0.8.3 — Köprü internetten de çalışır
 
 - Düzeltme: telefondaki Syncthing relay ve global keşif sunucularına bağlanamıyordu ("x509: certificate signed by unknown authority"); köprü yalnız aynı Wi-Fi'de çalışıyordu. Syncthing artık Android'in kök sertifika klasörüyle (`/apex/com.android.conscrypt/cacerts` ya da `/system/etc/security/cacerts`) başlatılıyor; ev dışındaki cihazlar da telefona relay üzerinden ulaşabilir.

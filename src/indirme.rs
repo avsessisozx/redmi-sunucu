@@ -127,6 +127,27 @@ impl Indirici {
         }
     }
 
+    /// Torrent'in içindeki dosyalar (seçim ekranı için).
+    pub async fn torrent_dosyalari(&self, gid: &str) -> Result<Vec<TorrentDosya>, String> {
+        let v = self.rpc("aria2.getFiles", vec![json!(gid)]).await?;
+        Ok(torrent_dosyalari_coz(&v))
+    }
+
+    /// Torrent'te yalnız verilen dosyalar insin (1'den başlayan sıra numaraları).
+    /// İndirme sürerken de çalışır; seçilmeyenler bitince silinir (bt-remove-unselected-file).
+    pub async fn dosya_sec(&self, gid: &str, secilen: &[u32], baslat: bool) -> Result<(), String> {
+        let deger = secim_degeri(secilen)?;
+        self.rpc("aria2.changeOption", vec![json!(gid), json!({ "select-file": deger })]).await?;
+        bilgi!("Torrent dosya seçimi: {gid} → {deger}");
+        if baslat {
+            let durum = self.rpc("aria2.tellStatus", vec![json!(gid), json!(["status"])]).await?;
+            if durum.get("status").and_then(|s| s.as_str()) == Some("paused") {
+                self.rpc("aria2.unpause", vec![json!(gid)]).await?;
+            }
+        }
+        Ok(())
+    }
+
     /// İptal: indirmeyi durdurur, yarım kalan dosyaları siler, listeden kaldırır.
     pub async fn iptal(&self, gid: &str) -> Result<(), String> {
         let durum = self
@@ -189,6 +210,78 @@ pub struct Girdi {
     pub kaynak: u64,
     pub hata: Option<String>,
     pub metadata: bool,
+    /// Torrent'teki dosya sayısı (1'den fazlaysa panel "Dosyalar" düğmesini gösterir).
+    pub dosya_sayisi: usize,
+    /// Kaç dosyası seçili (hepsi seçiliyse dosya_sayisi ile aynı).
+    pub secili_sayisi: usize,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct TorrentDosya {
+    pub sira: u32,
+    /// Torrent'in kök klasörüne göre yol (tek dosyada yalnız adı).
+    pub yol: String,
+    pub boyut: u64,
+    pub inen: u64,
+    pub secili: bool,
+}
+
+/// aria2.getFiles yanıtını panel için sadeleştirir; ortak üst klasörü (torrent adı) atar.
+pub fn torrent_dosyalari_coz(v: &Value) -> Vec<TorrentDosya> {
+    let ham: Vec<(u32, String, u64, u64, bool)> = v
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|f| {
+                    let yol = f.get("path")?.as_str()?.to_string();
+                    if yol.starts_with("[METADATA]") {
+                        return None;
+                    }
+                    Some((
+                        f.get("index")?.as_str()?.parse().ok()?,
+                        yol,
+                        sayi(f, "length"),
+                        sayi(f, "completedLength"),
+                        f.get("selected").and_then(|s| s.as_str()) == Some("true"),
+                    ))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    // Hepsinin paylaştığı en uzun klasör önekini bul ve at.
+    let parcalar: Vec<Vec<&str>> = ham.iter().map(|h| h.1.split('/').collect()).collect();
+    // Ortak önek yalnız klasörlerden oluşur (son parça dosya adıdır, atılmaz).
+    let mut ortak = parcalar.first().map(|p| p.len().saturating_sub(1)).unwrap_or(0);
+    if let Some(ilk) = parcalar.first() {
+        for p in &parcalar[1..] {
+            ortak = ortak.min(p.len().saturating_sub(1));
+            ortak = (0..ortak).take_while(|&i| p[i] == ilk[i]).count();
+        }
+    }
+    ham.iter()
+        .zip(parcalar.iter())
+        .map(|((sira, _, boyut, inen, secili), p)| TorrentDosya {
+            sira: *sira,
+            yol: p[ortak..].join("/"),
+            boyut: *boyut,
+            inen: *inen,
+            secili: *secili,
+        })
+        .collect()
+}
+
+/// Seçim listesini aria2'nin "select-file" biçimine çevirir ("1,3,7").
+pub fn secim_degeri(secilen: &[u32]) -> Result<String, String> {
+    let mut s: Vec<u32> = secilen.iter().copied().filter(|&i| i > 0).collect();
+    s.sort_unstable();
+    s.dedup();
+    if s.is_empty() {
+        return Err("en az bir dosya seçilmeli".into());
+    }
+    if s.len() > 10000 {
+        return Err("çok fazla dosya".into());
+    }
+    Ok(s.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(","))
 }
 
 fn sayi(v: &Value, k: &str) -> u64 {
@@ -204,6 +297,12 @@ pub fn girdi_coz(v: &Value) -> Option<Girdi> {
         return None;
     }
     let dosyalar = v.get("files").and_then(|f| f.as_array()).cloned().unwrap_or_default();
+    let gercek: Vec<&Value> = dosyalar
+        .iter()
+        .filter(|f| !f.get("path").and_then(|p| p.as_str()).unwrap_or("").starts_with("[METADATA]"))
+        .collect();
+    let dosya_sayisi = gercek.len();
+    let secili_sayisi = gercek.iter().filter(|f| f.get("selected").and_then(|s| s.as_str()) != Some("false")).count();
     let ilk_yol = dosyalar.first().and_then(|f| f.get("path")).and_then(|p| p.as_str()).unwrap_or("");
     let ilk_link = dosyalar
         .first()
@@ -254,6 +353,8 @@ pub fn girdi_coz(v: &Value) -> Option<Girdi> {
         kaynak: sayi(v, "numSeeders"),
         hata,
         metadata,
+        dosya_sayisi,
+        secili_sayisi,
     })
 }
 
@@ -554,6 +655,32 @@ mod testler {
         assert_eq!(g.durum, "aktif");
         assert_eq!(g.tur, "link");
         assert_eq!((g.toplam, g.inen, g.hiz, g.baglanti), (1000, 250, 50, 3));
+    }
+
+    #[test]
+    fn torrent_dosyalari() {
+        let v = json!([
+            {"index":"1","path":"/s/İndirilenler/Paket/a.txt","length":"10","completedLength":"0","selected":"true"},
+            {"index":"2","path":"/s/İndirilenler/Paket/Sezon 1/b.mkv","length":"2000","completedLength":"500","selected":"false"},
+            {"index":"3","path":"/s/İndirilenler/Paket/Sezon 1/c.mkv","length":"3000","completedLength":"0","selected":"true"}
+        ]);
+        let d = torrent_dosyalari_coz(&v);
+        assert_eq!(d.iter().map(|x| x.yol.as_str()).collect::<Vec<_>>(), ["a.txt", "Sezon 1/b.mkv", "Sezon 1/c.mkv"]);
+        assert_eq!((d[1].sira, d[1].boyut, d[1].inen, d[1].secili), (2, 2000, 500, false));
+        // Tek dosyalı torrent: yalnız dosya adı kalır.
+        let tek = torrent_dosyalari_coz(&json!([{"index":"1","path":"/s/x/film.mp4","length":"5","completedLength":"5","selected":"true"}]));
+        assert_eq!(tek[0].yol, "film.mp4");
+        // Metadata aşaması listede görünmez.
+        assert!(torrent_dosyalari_coz(&json!([{"index":"1","path":"[METADATA]abc","length":"0","completedLength":"0","selected":"true"}])).is_empty());
+        let g = girdi_coz(&json!({"gid":"t","status":"paused","bittorrent":{"info":{"name":"Paket"}},"files":v})).unwrap();
+        assert_eq!((g.dosya_sayisi, g.secili_sayisi), (3, 2));
+    }
+
+    #[test]
+    fn secim() {
+        assert_eq!(secim_degeri(&[3, 1, 3, 0]).unwrap(), "1,3");
+        assert!(secim_degeri(&[]).is_err());
+        assert!(secim_degeri(&[0]).is_err());
     }
 
     #[test]

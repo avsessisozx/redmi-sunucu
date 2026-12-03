@@ -67,6 +67,8 @@ pub fn yonlendirici(durum: Durum) -> Router {
         .route("/api/indirmeler/duraklat", post(api_indirme_duraklat))
         .route("/api/indirmeler/devam", post(api_indirme_devam))
         .route("/api/indirmeler/temizle", post(api_indirme_temizle))
+        .route("/api/indirmeler/dosyalar", get(api_indirme_dosyalar))
+        .route("/api/indirmeler/sec", post(api_indirme_sec))
         .route("/api/video", get(api_video))
         .route("/api/video/bilgi", post(api_video_bilgi))
         .route("/api/video/indir", post(api_video_indir))
@@ -889,6 +891,19 @@ async fn api_video_guncelle(State(d): State<Durum>) -> Result<impl IntoResponse,
 #[derive(Deserialize)]
 struct EkleIstek {
     link: String,
+    /// Torrent/magnet ise dosya listesi gelince duraklat; kullanıcı dosyaları seçsin.
+    #[serde(default)]
+    secerek: bool,
+}
+
+/// Seçerek indirmede aria2'ye verilecek seçenekler: magnet ve .torrent linkinde
+/// asıl indirme duraklatılmış başlar (pause-metadata); .torrent yüklemesinde doğrudan pause.
+fn secerek_secenek(secerek: bool, yukleme: bool) -> serde_json::Value {
+    match (secerek, yukleme) {
+        (false, _) => serde_json::json!({}),
+        (true, false) => serde_json::json!({ "pause-metadata": "true" }),
+        (true, true) => serde_json::json!({ "pause": "true" }),
+    }
 }
 
 async fn api_indirme_ekle(State(d): State<Durum>, Json(i): Json<EkleIstek>) -> Result<impl IntoResponse, Hata> {
@@ -900,13 +915,27 @@ async fn api_indirme_ekle(State(d): State<Durum>, Json(i): Json<EkleIstek>) -> R
     if d.indirici.durum.lock().unwrap_or_else(|e| e.into_inner()).alan_az {
         return Err(kotu("boş alan az; önce yer aç"));
     }
-    let gid = ind.rpc("aria2.addUri", vec![serde_json::json!([link])]).await.map_err(rpc_hatasi)?;
+    let gid = ind
+        .rpc("aria2.addUri", vec![serde_json::json!([link]), secerek_secenek(i.secerek, false)])
+        .await
+        .map_err(rpc_hatasi)?;
     let kisa: String = link.chars().take(120).collect();
     bilgi!("İndirme eklendi: {kisa}");
     Ok(Json(serde_json::json!({ "gid": gid })))
 }
 
-async fn api_indirme_torrent(State(d): State<Durum>, mut cok: Multipart) -> Result<impl IntoResponse, Hata> {
+#[derive(Deserialize, Default)]
+struct TorrentSorgu {
+    #[serde(default)]
+    secerek: Option<String>,
+}
+
+async fn api_indirme_torrent(
+    State(d): State<Durum>,
+    Query(q): Query<TorrentSorgu>,
+    mut cok: Multipart,
+) -> Result<impl IntoResponse, Hata> {
+    let secerek = q.secerek.as_deref() == Some("1");
     let ind = indirici_hazir(&d)?;
     let mut gidler = Vec::new();
     while let Some(alan) = cok.next_field().await.map_err(|e| kotu(format!("yükleme okunamadı: {e}")))? {
@@ -918,7 +947,7 @@ async fn api_indirme_torrent(State(d): State<Durum>, mut cok: Multipart) -> Resu
         }
         let kod = base64::engine::general_purpose::STANDARD.encode(&veri);
         let gid = ind
-            .rpc("aria2.addTorrent", vec![serde_json::json!(kod)])
+            .rpc("aria2.addTorrent", vec![serde_json::json!(kod), serde_json::json!([]), secerek_secenek(secerek, true)])
             .await
             .map_err(rpc_hatasi)?;
         bilgi!("Torrent eklendi: {ad}");
@@ -967,6 +996,35 @@ async fn api_indirme_devam(State(d): State<Durum>, Json(i): Json<GidIstek>) -> R
         .rpc("aria2.unpause", vec![serde_json::json!(i.gid)])
         .await
         .map_err(rpc_hatasi)?;
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+#[derive(Deserialize)]
+struct GidSorgu {
+    gid: String,
+}
+
+async fn api_indirme_dosyalar(State(d): State<Durum>, Query(q): Query<GidSorgu>) -> Result<impl IntoResponse, Hata> {
+    gid_gecerli(&q.gid)?;
+    let dosyalar = indirici_hazir(&d)?.torrent_dosyalari(&q.gid).await.map_err(rpc_hatasi)?;
+    Ok(Json(serde_json::json!({ "dosyalar": dosyalar })))
+}
+
+#[derive(Deserialize)]
+struct SecIstek {
+    gid: String,
+    dosyalar: Vec<u32>,
+    #[serde(default)]
+    baslat: bool,
+}
+
+async fn api_indirme_sec(State(d): State<Durum>, Json(i): Json<SecIstek>) -> Result<impl IntoResponse, Hata> {
+    gid_gecerli(&i.gid)?;
+    if i.baslat && d.indirici.durum.lock().unwrap_or_else(|e| e.into_inner()).alan_az {
+        return Err(kotu("boş alan az; önce yer aç"));
+    }
+    crate::indirme::secim_degeri(&i.dosyalar).map_err(kotu)?;
+    indirici_hazir(&d)?.dosya_sec(&i.gid, &i.dosyalar, i.baslat).await.map_err(rpc_hatasi)?;
     Ok(Json(serde_json::json!({ "tamam": true })))
 }
 
