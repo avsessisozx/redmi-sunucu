@@ -100,7 +100,7 @@ adb push "$PROG" $M/redmi-sunucu >/dev/null
 adb shell chmod 755 $M/service.sh $M/redmi-sunucu
 if [ -n "$EK" ]; then
   for f in "$EK"/*; do adb push "$f" $M/ >/dev/null; done
-  adb shell "chmod 755 $M/tailscaled $M/tailscale $M/aria2c $M/telegram-bot-api $M/video/ld-musl $M/video/qjs $M/video/ffmpeg $M/video/python/bin/python $M/7zz 2>/dev/null; ls -la $M"
+  adb shell "chmod 755 $M/tailscaled $M/tailscale $M/aria2c $M/telegram-bot-api $M/video/ld-musl $M/video/qjs $M/video/ffmpeg $M/video/python/bin/python $M/7zz $M/rclone 2>/dev/null; ls -la $M"
 fi
 adb shell "rm -rf /data/adb/redmi-sunucu"
 # Kablosuz ADB adbd'yi yeniden başlatır ve testin bağlantısını koparır; testte kapalı tut
@@ -154,6 +154,13 @@ fi
 if [ -n "$EK" ] && [ -f "$EK/7zz" ]; then
   echo "-- Arşiv ve dönüştürme (Android'de 7-Zip + ffmpeg)"
   FFMPEG="$EK/video/ffmpeg" bash "$KOK/tests/islem_test.sh" http://127.0.0.1:18080 admin "$SIFRE2"
+fi
+if [ -n "$EK" ] && [ -f "$EK/rclone" ]; then
+  echo "-- Bulut (Android'de rclone)"
+  KONTROL="adb shell" bash "$KOK/tests/bulut_test.sh" http://127.0.0.1:18080 admin "$SIFRE2" /data/local/tmp/sahte-bulut
+  # Android'de /etc/resolv.conf yok: rclone (Go) sunucunun DNS aktarıcısıyla ad çözüp HTTPS'e ulaşabilmeli.
+  L="$(adb shell "cd /data/local/tmp && HOME=/data/local/tmp SSL_CERT_DIR=/system/etc/security/cacerts $M/rclone lsf :http: --http-url https://downloads.rclone.org/v1.76.0/ 2>&1" | tr -d '\r')"
+  echo "$L" | grep -q 'rclone-v1.76.0-linux-arm64.zip' && echo "  GEÇTİ: rclone Android'de DNS + HTTPS ile internete ulaştı" || { echo "$L" | tail -5; echo "KALDI: rclone internete ulaşamadı"; exit 1; }
 fi
 if [ -n "$EK" ] && [ -f "$EK/telegram-bot-api" ]; then
   echo "-- Telegram Bot API sunucusu"

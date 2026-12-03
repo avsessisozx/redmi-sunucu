@@ -47,6 +47,17 @@ pub async fn sor(sorgu: &[u8], sunucular: &[SocketAddr], sure: Duration) -> Opti
     None
 }
 
+static HAZIR: tokio::sync::Mutex<bool> = tokio::sync::Mutex::const_new(false);
+
+/// Aktarıcıyı bir kez başlatır (köprü ve bulut paylaşır); başlamışsa hemen true döner.
+pub async fn hazirla(liste: Vec<String>, adresler: &[&str]) -> bool {
+    let mut h = HAZIR.lock().await;
+    if !*h {
+        *h = baslat(liste, adresler).await;
+    }
+    *h
+}
+
 /// Aktarıcıyı başlatır; adreslerden en az biri dinlenebilirse true döner.
 pub async fn baslat(liste: Vec<String>, adresler: &[&str]) -> bool {
     let hedefler = Arc::new(sunucular(&liste));

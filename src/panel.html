@@ -167,8 +167,8 @@
   .anahtar input:checked + span.kol::after { transform:translateX(17px); }
   .form { display:grid; gap:10px; }
   .form label.alan-ad { display:grid; gap:5px; font-size:13px; color:var(--soluk); font-weight:600; }
-  .form input[type=text], .form input[type=password], .form input[type=number], select.secim { width:100%; background:var(--bg2); border:1.5px solid var(--cizgi); border-radius:11px; padding:10px 12px; color:var(--yazi); font:inherit; font-size:15px; outline:0; }
-  .form input:focus, select.secim:focus { border-color:var(--vurgu); }
+  .form input[type=text], .form input[type=password], .form textarea, .form input[type=number], select.secim { width:100%; background:var(--bg2); border:1.5px solid var(--cizgi); border-radius:11px; padding:10px 12px; color:var(--yazi); font:inherit; font-size:15px; outline:0; }
+  .form input:focus, .form textarea:focus, select.secim:focus { border-color:var(--vurgu); }
   .adimlar { margin:0 0 12px; padding-left:20px; display:grid; gap:6px; font-size:14px; }
   .adimlar code { background:var(--kart2); padding:1px 6px; border-radius:6px; }
   details.katla > summary { cursor:pointer; font-weight:600; list-style:none; display:flex; align-items:center; gap:8px; }
@@ -217,6 +217,7 @@
   <symbol id="i-uyari" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></symbol>
   <symbol id="i-oynat" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
   <symbol id="i-durdur" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></symbol>
+  <symbol id="i-bulut" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
   <symbol id="i-cop" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m3 0V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/></symbol>
   <symbol id="i-yenile" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></symbol>
@@ -346,6 +347,10 @@
     <div class="kart gizli" id="islemlerKart">
       <h2><svg class="ik"><use href="#i-saat"/></svg>Süren ve biten işler<span class="sag"><button id="islemTemizle" class="simge" title="Bitenleri listeden kaldır"><svg class="ik"><use href="#i-cop"/></svg></button></span></h2>
       <div id="islemListe"></div>
+    </div>
+    <div class="kart" id="bulutKart">
+      <h2><svg class="ik"><use href="#i-bulut"/></svg>Bulut <span class="etiket" style="font-weight:400">&nbsp;Google Drive ya da başka bir bulut</span><span class="sag" id="bulutCip"></span></h2>
+      <div id="bulutIcerik" class="etiket">-</div>
     </div>
   </section>
 
@@ -790,6 +795,9 @@ function islemAc(yolu, klasor) {
     <p class="etiket" style="margin:0 0 10px">Dönüştürme telefonun işlemcisinde yapılır; uzun videolarda sürebilir. Asıl dosya silinmez.</p>`;
   if (!klasor && medyaTuru(ad) === 'audio' && uzanti(ad) !== 'mp3') h += `<div class="araclar" style="margin-bottom:10px"><button data-islem-tur="mp3">${ik('muzik')}MP3'e çevir</button></div>`;
   h += `<div class="araclar"><button data-islem-tur="zip">${ik('klasor-arti')}Zip yap</button><button data-islem-tur="7z">${ik('klasor-arti')}7z yap (daha küçük)</button></div>`;
+  h += bulutDurum && bulutDurum.bagli
+    ? `<div class="araclar" style="margin-top:10px"><button data-islem-tur="yukle">${ik('bulut')}Buluta yükle</button><button data-islem-tur="tasi">${ik('bulut')}Buluta taşı (telefondan sil)</button></div><p class="etiket" style="margin:6px 0 0">Gider: bulut/${kacis(bulutDurum.klasor)}/${kacis(ad)} · Taşıda dosya ancak yükleme tamamlanınca silinir.</p>`
+    : `<p class="etiket" style="margin:10px 0 0">Buluta yüklemek için aşağıdaki <b>Bulut</b> kartından hesabını bağla.</p>`;
   $('#islemSecenek').innerHTML = h;
   $('#islemKart').classList.remove('gizli');
   $('#islemKart').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -801,6 +809,7 @@ $('#islemSecenek').onclick = async e => {
   try {
     if (tur === 'ac') await postJson('/api/islem/ac', { yol: islemYol, sifre: ($('#islemSifre') || {}).value || '' });
     else if (tur === 'zip' || tur === '7z') await postJson('/api/islem/sikistir', { yollar: [islemYol], tur });
+    else if (tur === 'yukle' || tur === 'tasi') await postJson('/api/islem/yukle', { yol: islemYol, tasi: tur === 'tasi' });
     else await postJson('/api/islem/donustur', { yol: islemYol, tur });
     $('#islemKart').classList.add('gizli'); mesaj('İş başladı'); islemYukle();
   } catch (h) { mesaj('Hata: ' + h.message); }
@@ -829,6 +838,52 @@ async function islemYukle() {
 $('#islemListe').onclick = async e => {
   const b = e.target.closest('[data-islem-iptal]'); if (!b) return;
   try { await postJson('/api/islem/iptal', { id: b.dataset.islemIptal }); islemYukle(); } catch (h) { mesaj('Hata: ' + h.message); }
+};
+// ---------- Bulut (rclone) ----------
+let bulutDurum = null;
+async function bulutYukle() {
+  const b = bulutDurum = await (await api('/api/bulut')).json();
+  const TUR = { drive: 'Google Drive', onedrive: 'OneDrive', mega: 'Mega', webdav: 'WebDAV', dropbox: 'Dropbox', s3: 'S3', local: 'Yerel klasör' };
+  $('#bulutCip').innerHTML = b.bagli ? `<span class="cip yesil"><span class="nokta"></span><span>Bağlı</span></span>` : `<span class="cip"><span class="nokta"></span><span>Bağlı değil</span></span>`;
+  if (!b.program) { $('#bulutIcerik').innerHTML = 'rclone programı modülde yok. Modülü güncelleyip telefonu yeniden başlat.'; return; }
+  if (b.bagli) {
+    $('#bulutIcerik').innerHTML = `<div class="form">
+      <div>Bağlı hesap: <b>${kacis(TUR[b.tur] || b.tur)}</b> · <a href="#" id="bulutAlan">kalan alanı göster</a> <span id="bulutAlanMetin"></span></div>
+      <label class="alan-ad">Yüklemeler bu klasöre gider<input type="text" id="bulutKlasor" value="${kacis(b.klasor)}" autocomplete="off"></label>
+      <div class="araclar"><button id="bulutKlasorKaydet">Klasörü kaydet</button><button class="tehlike" id="bulutKopar">${ik('x')}Bağlantıyı kaldır</button></div>
+      <p class="etiket" style="margin:0">Yüklemek için yukarıdaki listede dosyanın yanındaki işlem düğmesine bas → <b>Buluta yükle</b>. Yüklemeler arşiv ve dönüştürme işlerini beklemez, ayrı sırada gider.</p></div>`;
+    return;
+  }
+  $('#bulutIcerik').innerHTML = `<div class="form">
+    <div><b>1.</b> <button class="birincil" id="bulutGoogle">${ik('bulut')}Google Drive'ı bağla</button> <span id="bulutBag"></span></div>
+    <div><b>2.</b> Google'da hesabını seçip izin ver. Sonra açılan sayfa <i>"bağlanılamıyor"</i> der; bu normal. O sayfanın <b>adres çubuğundaki adresi</b> (<code>http://127.0.0.1:53682/?state=…</code>) kopyala.</div>
+    <label class="alan-ad"><span><b>3.</b> Buraya yapıştır <span class="etiket">(başka bulut için: bilgisayardaki <code>rclone config</code> bölümünü ya da <code>rclone authorize</code> anahtarını da yapıştırabilirsin)</span></span><textarea id="bulutMetin" rows="3" autocomplete="off" spellcheck="false"></textarea></label>
+    <div class="araclar"><button class="birincil" id="bulutBagla">Bağla</button></div>
+    <p class="etiket" style="margin:0">Hazır araç: rclone. Bağlantı bilgisi yalnız telefonda (veri/rclone.conf) durur.</p></div>`;
+}
+$('#bulutIcerik').onclick = async e => {
+  const b = e.target.closest('button, a'); if (!b) return;
+  try {
+    if (b.id === 'bulutGoogle') {
+      b.disabled = true; $('#bulutBag').textContent = 'hazırlanıyor…';
+      try { const r = await (await postJson('/api/bulut/google')).json(); $('#bulutBag').innerHTML = `→ <a href="${kacis(r.adres)}" target="_blank" rel="noopener noreferrer">Google'da izin ver</a>`; }
+      finally { b.disabled = false; }
+    } else if (b.id === 'bulutBagla') {
+      const metin = $('#bulutMetin').value.trim(); if (!metin) { mesaj('Önce adresi yapıştır'); return; }
+      b.disabled = true;
+      try { const r = await (await postJson('/api/bulut/bagla', { metin })).json(); mesaj('Bulut bağlandı: ' + r.tur); await bulutYukle(); }
+      finally { b.disabled = false; }
+    } else if (b.id === 'bulutKopar') {
+      if (!confirm('Bulut bağlantısı kaldırılsın mı? Buluttaki dosyalara dokunulmaz.')) return;
+      await postJson('/api/bulut/kopar'); await bulutYukle();
+    } else if (b.id === 'bulutKlasorKaydet') {
+      const r = await (await postJson('/api/bulut/klasor', { klasor: $('#bulutKlasor').value })).json(); mesaj('Klasör: ' + r.klasor); await bulutYukle();
+    } else if (b.id === 'bulutAlan') {
+      e.preventDefault(); $('#bulutAlanMetin').textContent = 'soruluyor…';
+      try { const h = await (await api('/api/bulut/hesap')).json(); $('#bulutAlanMetin').textContent = h.bos != null ? `· boş ${boyut(h.bos)}${h.toplam ? ' / ' + boyut(h.toplam) : ''}` : '· bulut alan bilgisi vermiyor'; }
+      catch (h) { $('#bulutAlanMetin').textContent = '· ' + h.message; }
+    }
+  } catch (h) { mesaj('Hata: ' + h.message); }
 };
 $('#islemTemizle').onclick = async () => { try { await postJson('/api/islem/temizle'); islemYukle(); } catch (h) { mesaj('Hata: ' + h.message); } };
 
@@ -1366,7 +1421,7 @@ $('#kopru').addEventListener('click', async e => {
 });
 
 function yukle() {
-  const f = { durum: durumYukle, dosyalar: async () => { if (!tg) await telegramYukle().catch(() => {}); return dosyaYukle(); }, indir: indirYukle, telegram: telegramYukle, kopru: kopruYukle, gunluk: gunlukYukle, rapor: raporYukle }[sekme];
+  const f = { durum: durumYukle, dosyalar: async () => { if (!tg) await telegramYukle().catch(() => {}); bulutYukle().catch(() => {}); return dosyaYukle(); }, indir: indirYukle, telegram: telegramYukle, kopru: kopruYukle, gunluk: gunlukYukle, rapor: raporYukle }[sekme];
   f().catch(h => mesaj('Hata: ' + h.message));
 }
 let ilkSekme = 'durum'; try { ilkSekme = sessionStorage.getItem('sekme') || 'durum'; } catch (e) {}

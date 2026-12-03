@@ -5,6 +5,7 @@ mod baglanti;
 mod denetci;
 #[macro_use]
 mod gunluk;
+mod bulut;
 mod dns;
 mod guncelleme;
 mod indirme;
@@ -170,7 +171,8 @@ async fn calistir_async(mut ayar: ayar::Ayar, ayar_yolu: PathBuf) -> i32 {
     let islemler = {
         let ff = video.ffmpeg();
         let prog = ff.parent().and_then(|p| p.parent()).map(|p| p.to_path_buf()).unwrap_or_default();
-        islem::Islemler::yeni(&ayar.dosya_klasoru, &prog, ff)
+        let bulut = bulut::Bulut::yeni(&veri_klasoru, &prog, ayar.indirme.dns_sunuculari.clone(), ayar.kopru.dns_adresleri.clone());
+        islem::Islemler::yeni(&ayar.dosya_klasoru, &prog, ff, bulut)
     };
 
     let telegram = telegram::Telegram::yeni(

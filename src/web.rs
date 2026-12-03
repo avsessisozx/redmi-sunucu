@@ -60,6 +60,13 @@ pub fn yonlendirici(durum: Durum) -> Router {
         .route("/api/islem/donustur", post(api_islem_donustur))
         .route("/api/islem/iptal", post(api_islem_iptal))
         .route("/api/islem/temizle", post(api_islem_temizle))
+        .route("/api/islem/yukle", post(api_islem_yukle))
+        .route("/api/bulut", get(api_bulut))
+        .route("/api/bulut/hesap", get(api_bulut_hesap))
+        .route("/api/bulut/google", post(api_bulut_google))
+        .route("/api/bulut/bagla", post(api_bulut_bagla))
+        .route("/api/bulut/kopar", post(api_bulut_kopar))
+        .route("/api/bulut/klasor", post(api_bulut_klasor))
         .route("/api/uzak", get(api_uzak))
         .route("/api/guncelleme", get(api_guncelleme))
         .route("/api/guncelleme/kontrol", post(api_guncelleme_kontrol))
@@ -584,7 +591,7 @@ async fn api_sil(State(d): State<Durum>, Json(i): Json<SilIstek>) -> Result<impl
 // ---------- Dosya işlemleri (arşiv, dönüştürme) ----------
 
 async fn api_islemler(State(d): State<Durum>) -> impl IntoResponse {
-    Json(serde_json::json!({ "liste": d.islemler.liste(), "yedizip": d.islemler.yedizip_var(), "ffmpeg": d.video.ffmpeg().is_file() }))
+    Json(serde_json::json!({ "liste": d.islemler.liste(), "yedizip": d.islemler.yedizip_var(), "ffmpeg": d.video.ffmpeg().is_file(), "bulut": d.islemler.bulut.bagli() }))
 }
 
 /// Dosya kökünün kendisi değil, içinde var olan bir öğe.
@@ -659,6 +666,62 @@ async fn api_islem_iptal(State(d): State<Durum>, Json(i): Json<IslemIdIstek>) ->
 async fn api_islem_temizle(State(d): State<Durum>) -> impl IntoResponse {
     d.islemler.temizle();
     Json(serde_json::json!({ "tamam": true }))
+}
+
+#[derive(Deserialize)]
+struct IslemYukleIstek {
+    yol: String,
+    #[serde(default)]
+    tasi: bool,
+}
+
+async fn api_islem_yukle(State(d): State<Durum>, Json(i): Json<IslemYukleIstek>) -> Result<impl IntoResponse, Hata> {
+    let p = islem_yolu(&d, &i.yol)?;
+    let id = d.islemler.yukle(p, i.tasi).map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "id": id })))
+}
+
+// ---------- Bulut (rclone) ----------
+
+async fn api_bulut(State(d): State<Durum>) -> impl IntoResponse {
+    Json(d.islemler.bulut.durum().await)
+}
+
+async fn api_bulut_hesap(State(d): State<Durum>) -> Result<impl IntoResponse, Hata> {
+    Ok(Json(d.islemler.bulut.hesap().await.map_err(kotu)?))
+}
+
+async fn api_bulut_google(State(d): State<Durum>) -> Result<impl IntoResponse, Hata> {
+    let adres = d.islemler.bulut.google_baslat().await.map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "adres": adres })))
+}
+
+#[derive(Deserialize)]
+struct BulutBaglaIstek {
+    metin: String,
+}
+
+async fn api_bulut_bagla(State(d): State<Durum>, Json(i): Json<BulutBaglaIstek>) -> Result<impl IntoResponse, Hata> {
+    if i.metin.len() > 64 * 1024 {
+        return Err(kotu("metin çok uzun"));
+    }
+    let tur = d.islemler.bulut.bagla(&i.metin).await.map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "tur": tur })))
+}
+
+async fn api_bulut_kopar(State(d): State<Durum>) -> impl IntoResponse {
+    d.islemler.bulut.kopar().await;
+    Json(serde_json::json!({ "tamam": true }))
+}
+
+#[derive(Deserialize)]
+struct BulutKlasorIstek {
+    klasor: String,
+}
+
+async fn api_bulut_klasor(State(d): State<Durum>, Json(i): Json<BulutKlasorIstek>) -> Result<impl IntoResponse, Hata> {
+    d.islemler.bulut.klasor_ayarla(&i.klasor).map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "klasor": d.islemler.bulut.klasor() })))
 }
 
 async fn api_uzak(State(d): State<Durum>) -> impl IntoResponse {

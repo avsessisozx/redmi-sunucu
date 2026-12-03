@@ -1,3 +1,16 @@
+## v0.9.6 — Buluta yükleme (Google Drive, rclone) + v0.9.5'in yayını
+
+- v0.9.5 (arşiv/dönüştürme) CI'da yalnız yeni Rust sürümünün clippy uyarısına takıldığı için yayınlanmamıştı; bu sürümle birlikte çıkıyor.
+- Yeni: Dosyalar sekmesinde **Bulut** kartı.
+  - **Google Drive'ı bağla**: düğmeye bas → "Google'da izin ver" bağlantısını bilgisayarda aç → izin ver → açılan "bağlanılamıyor" sayfasının adresini panele yapıştır. Ekransız telefonda bilgisayara rclone kurmadan bağlanır.
+  - Başka bulut: bilgisayardaki `rclone config` bölümü (OneDrive, Mega, WebDAV, Dropbox…) ya da `rclone authorize` anahtarı da yapıştırılabilir.
+  - Yüklemelerin gideceği klasör ayarlanır (varsayılan "Redmi Sunucu"); "kalan alanı göster".
+- Yeni: her dosya/klasörün işlem menüsünde **Buluta yükle** ve **Buluta taşı (telefondan sil)**. Taşımada dosya yükleme tamamlanınca silinir; hata olursa telefonda kalır. Yüklemeler "Süren ve biten işler"de yüzde ve iptal ile görünür; arşiv/dönüştürme işlerini beklemez.
+- Hazır araç: rclone v1.76.0'ın resmi statik programı (sha256 sabit) modüle eklendi. Android'de DNS için sunucunun DNS aktarıcısı, sertifikalar için sistem deposu kullanılır (köprüdeki Syncthing ile aynı çözüm, aktarıcı artık ortak).
+- Bağlantı bilgisi yalnız telefonda: `veri/rclone.conf` (izin 600).
+- Testler (bilgisayarda ve Android emülatöründe): Google giriş adresi alınıyor, yanlış/izinsiz dönüş adresi anlaşılır hatayla reddediliyor, yapıştırılan rclone ayarıyla bağlanma, Türkçe adlı dosya birebir yükleniyor, klasör taşınıp telefondan siliniyor, yazılamayan bulutta iş hata veriyor ve dosya silinmiyor; emülatörde rclone DNS + HTTPS ile internete ulaşıyor.
+- Denenmedi: gerçek Google hesabıyla bağlama ve Drive'a yükleme (kullanıcının hesabı gerekir).
+
 ## v0.9.5 — Arşiv aç/sıkıştır, video dönüştür
 
 - Yeni: Dosyalar'da her satırda **işlem menüsü** (liste simgesi):

@@ -1,6 +1,6 @@
-//! Dosya işlemleri: arşiv açma/sıkıştırma (7-Zip) ve video/ses dönüştürme (ffmpeg).
+//! Dosya işlemleri: arşiv açma/sıkıştırma (7-Zip), video/ses dönüştürme (ffmpeg), buluta yükleme (rclone).
 //!
-//! İşler arka planda sırayla (aynı anda bir tane) çalışır; panel ilerlemeyi gösterir,
+//! İşler arka planda sırayla çalışır (yerel işler bir, bulut yüklemeleri ayrı bir sırada); panel ilerlemeyi gösterir,
 //! iş iptal edilebilir. Çıktı kaynak dosyanın yanına yazılır, var olan dosyanın üstüne yazılmaz.
 
 use serde::Serialize;
@@ -19,7 +19,7 @@ const LISTE_SINIRI: usize = 50;
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Islem {
     pub id: String,
-    /// ac | sikistir | donustur
+    /// ac | sikistir | donustur | yukle
     pub tur: String,
     /// Kullanıcıya gösterilen ad (ör. "tatil.zip → klasöre aç").
     pub ad: String,
@@ -131,6 +131,8 @@ pub struct Islemler {
     liste: Arc<Mutex<Vec<Islem>>>,
     durdur: Arc<Mutex<HashMap<String, Arc<Notify>>>>,
     sira: Arc<Semaphore>,
+    bulut_sira: Arc<Semaphore>,
+    pub bulut: crate::bulut::Bulut,
     kok: PathBuf,
     yedizip: PathBuf,
     ffmpeg: PathBuf,
@@ -140,14 +142,17 @@ enum Is {
     Ac { kaynak: PathBuf, hedef: PathBuf, sifre: String },
     Sikistir { klasor: PathBuf, adlar: Vec<String>, hedef: PathBuf, tur: &'static str },
     Donustur { kaynak: PathBuf, hedef: PathBuf, d: Donusum },
+    Yukle { kaynak: PathBuf, uzak: String, tasi: bool },
 }
 
 impl Islemler {
-    pub fn yeni(kok: &Path, program_klasoru: &Path, ffmpeg: PathBuf) -> Self {
+    pub fn yeni(kok: &Path, program_klasoru: &Path, ffmpeg: PathBuf, bulut: crate::bulut::Bulut) -> Self {
         Islemler {
             liste: Default::default(),
             durdur: Default::default(),
             sira: Arc::new(Semaphore::new(1)),
+            bulut_sira: Arc::new(Semaphore::new(1)),
+            bulut,
             kok: kok.to_path_buf(),
             yedizip: program_klasoru.join("7zz"),
             ffmpeg,
@@ -186,11 +191,12 @@ impl Islemler {
         }
     }
 
-    fn baslat(&self, tur: &str, ad: String, cikti: &Path, is: Is) -> String {
+    fn baslat(&self, tur: &str, ad: String, cikti: Option<&Path>, is: Is) -> String {
+        let sira = if matches!(is, Is::Yukle { .. }) { self.bulut_sira.clone() } else { self.sira.clone() };
         let id = format!("i{:x}", SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
         {
             let mut l = kilit(&self.liste);
-            l.push(Islem { id: id.clone(), tur: tur.into(), ad, durum: "sirada".into(), cikti: Some(self.goreli(cikti)), basla: simdi(), ..Default::default() });
+            l.push(Islem { id: id.clone(), tur: tur.into(), ad, durum: "sirada".into(), cikti: cikti.map(|c| self.goreli(c)), basla: simdi(), ..Default::default() });
             while l.len() > LISTE_SINIRI {
                 match l.iter().position(|i| !matches!(i.durum.as_str(), "sirada" | "calisiyor")) {
                     Some(p) => {
@@ -206,7 +212,7 @@ impl Islemler {
         let id2 = id.clone();
         tokio::spawn(async move {
             let izin = tokio::select! {
-                i = ben.sira.clone().acquire_owned() => i.ok(),
+                i = sira.acquire_owned() => i.ok(),
                 _ = durdur.notified() => None,
             };
             let sonuc = match izin {
@@ -252,7 +258,7 @@ impl Islemler {
         alan_yeter(&klasor, std::fs::metadata(&kaynak).map(|m| m.len()).unwrap_or(0))?;
         let hedef = bos_yol(&klasor, &arsiv_kok_adi(&ad), "");
         bilgi!("Arşiv açılıyor: {ad}");
-        Ok(self.baslat("ac", format!("{ad} açılıyor"), &hedef.clone(), Is::Ac { kaynak, hedef, sifre: sifre.unwrap_or_default() }))
+        Ok(self.baslat("ac", format!("{ad} açılıyor"), Some(&hedef.clone()), Is::Ac { kaynak, hedef, sifre: sifre.unwrap_or_default() }))
     }
 
     /// Aynı klasördeki dosya/klasörleri tek arşive koyar. `tur`: zip | 7z.
@@ -291,7 +297,7 @@ impl Islemler {
         let hedef = bos_yol(&klasor, &kok_ad, tur);
         let gorunen = hedef.file_name().map(|a| a.to_string_lossy().into_owned()).unwrap_or_default();
         bilgi!("Sıkıştırılıyor: {} öğe → {gorunen}", adlar.len());
-        Ok(self.baslat("sikistir", format!("{gorunen} hazırlanıyor"), &hedef.clone(), Is::Sikistir { klasor, adlar, hedef, tur }))
+        Ok(self.baslat("sikistir", format!("{gorunen} hazırlanıyor"), Some(&hedef.clone()), Is::Sikistir { klasor, adlar, hedef, tur }))
     }
 
     /// Videoyu ya da sesi dönüştürür; çıktı yanına yazılır.
@@ -313,7 +319,26 @@ impl Islemler {
             hedef.file_name().map(|a| a.to_string_lossy().into_owned()).unwrap_or_default()
         );
         bilgi!("Dönüştürülüyor: {ad}");
-        Ok(self.baslat("donustur", ad, &hedef.clone(), Is::Donustur { kaynak, hedef, d }))
+        Ok(self.baslat("donustur", ad, Some(&hedef.clone()), Is::Donustur { kaynak, hedef, d }))
+    }
+
+    /// Dosya ya da klasörü bağlı buluta yükler. `tasi`: bitince telefondan siler.
+    pub fn yukle(&self, kaynak: PathBuf, tasi: bool) -> Result<String, String> {
+        if !self.bulut.program_var() {
+            return Err("rclone programı modülde yok.".into());
+        }
+        if !self.bulut.bagli() {
+            return Err("Önce Dosyalar sekmesindeki Bulut kartından bir hesap bağla.".into());
+        }
+        if !kaynak.exists() || kaynak == self.kok {
+            return Err("Dosya bulunamadı.".into());
+        }
+        let ad = kaynak.file_name().map(|a| a.to_string_lossy().into_owned()).ok_or("dosya adı yok")?;
+        let uzak = format!("{}:{}/{ad}", crate::bulut::UZAK, self.bulut.klasor());
+        bilgi!("Buluta yükleniyor: {ad}");
+        let gorunen = format!("{ad} → bulut/{}{}", self.bulut.klasor(), if tasi { " (sonra telefondan silinir)" } else { "" });
+        let cikti = kaynak.clone();
+        Ok(self.baslat("yukle", gorunen, (!tasi).then_some(cikti.as_path()), Is::Yukle { kaynak, uzak, tasi }))
     }
 
     async fn calistir(&self, id: &str, is: Is, durdur: &Notify) -> Result<(), String> {
@@ -397,6 +422,58 @@ impl Islemler {
                 bilgi!("Dönüştürüldü: {}", self.goreli(&hedef));
                 Ok(())
             }
+            Is::Yukle { kaynak, uzak, tasi } => {
+                let klasor = kaynak.is_dir();
+                let alt = match (klasor, tasi) {
+                    (true, true) => "move",
+                    (true, false) => "copy",
+                    (false, true) => "moveto",
+                    (false, false) => "copyto",
+                };
+                let mut k = self.bulut.komut().await;
+                k.arg(alt).arg(&kaynak).arg(&uzak).args(["--use-json-log", "--log-level", "NOTICE", "--stats", "1s", "--stats-log-level", "NOTICE"]);
+                if klasor && tasi {
+                    k.arg("--delete-empty-src-dirs");
+                }
+                k.stdout(Stdio::null()).stderr(Stdio::piped());
+                let mut c = k.spawn().map_err(|e| format!("rclone başlatılamadı: {e}"))?;
+                let mut satirlar = BufReader::new(c.stderr.take().ok_or("çıktı yok")?).lines();
+                let mut gunluk = String::new();
+                let iptal = loop {
+                    tokio::select! {
+                        s = satirlar.next_line() => match s {
+                            Ok(Some(satir)) => {
+                                if let Some((b, t)) = crate::bulut::istatistik(&satir) {
+                                    if let Some(y) = b.saturating_mul(100).checked_div(t) {
+                                        self.guncelle(id, |i| i.yuzde = Some(y.min(99) as u32));
+                                    }
+                                } else {
+                                    gunluk.push_str(&satir);
+                                    gunluk.push('\n');
+                                    if gunluk.len() > 32 * 1024 {
+                                        gunluk.drain(..gunluk.len() - 16 * 1024);
+                                    }
+                                }
+                            }
+                            _ => break false,
+                        },
+                        _ = durdur.notified() => break true,
+                    }
+                };
+                if iptal {
+                    let _ = c.kill().await;
+                    return Err("iptal".into());
+                }
+                let durum = c.wait().await.map_err(|e| e.to_string())?;
+                if !durum.success() {
+                    return Err(crate::bulut::rclone_hatasi(&gunluk));
+                }
+                if tasi && klasor && kaynak.exists() {
+                    let _ = tokio::fs::remove_dir(&kaynak).await;
+                }
+                bilgi!("Buluta yüklendi: {uzak}");
+                Ok(())
+            }
         }
     }
 
@@ -441,7 +518,7 @@ impl Islemler {
         } else if k.contains("no space") || k.contains("disk full") {
             "Telefonda yer kalmadı.".into()
         } else {
-            let son: String = tum.lines().map(str::trim).filter(|l| !l.is_empty() && !l.ends_with('%') && *l != "ERRORS:").last().unwrap_or("").chars().take(300).collect();
+            let son: String = tum.lines().map(str::trim).rfind(|l| !l.is_empty() && !l.ends_with('%') && *l != "ERRORS:").unwrap_or("").chars().take(300).collect();
             format!("7-Zip hata kodu {}{}", durum.code().unwrap_or(-1), if son.is_empty() { String::new() } else { format!(": {son}") })
         })
     }

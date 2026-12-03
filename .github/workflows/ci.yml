@@ -35,6 +35,7 @@ jobs:
           bash scripts/video_indir.sh x86_64 ek-pc
           bash scripts/syncthing_indir.sh amd64 ek-pc
           bash scripts/yedizip_indir.sh x64 ek-pc
+          bash scripts/rclone_indir.sh amd64 ek-pc
       - name: Uçtan uca test (sahte pil + Tailscale)
         run: bash tests/host_test.sh target/release/redmi-sunucu ek-pc
       - name: Telegram botu testi (sahte Bot API)
@@ -81,12 +82,15 @@ jobs:
           bash scripts/syncthing_indir.sh amd64 ek-x86_64
           bash scripts/yedizip_indir.sh arm64 ek-arm64
           bash scripts/yedizip_indir.sh x64 ek-x86_64
+          bash scripts/rclone_indir.sh arm64 ek-arm64
+          bash scripts/rclone_indir.sh amd64 ek-x86_64
           file ek-arm64/tailscaled | grep -q "ARM aarch64"
           file ek-arm64/aria2c | grep -q "ARM aarch64"
           file ek-arm64/video/ffmpeg | grep -q "ARM aarch64"
           file ek-arm64/telegram-bot-api | grep -q "ARM aarch64"
           file ek-arm64/syncthing | grep -q "ARM aarch64"
           file ek-arm64/7zz | grep -q "ARM aarch64"
+          file ek-arm64/rclone | grep -q "ARM aarch64"
       - name: Magisk zip
         run: |
           SURUM=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)

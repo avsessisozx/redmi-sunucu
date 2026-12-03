@@ -941,7 +941,7 @@ impl Kopru {
             }
             if !dns_hazir {
                 let adresler: Vec<&str> = self.ayar.dns_adresleri.iter().map(String::as_str).collect();
-                dns_hazir = crate::dns::baslat(self.dns.clone(), &adresler).await;
+                dns_hazir = crate::dns::hazirla(self.dns.clone(), &adresler).await;
             }
             let ev = self.klasor.join("syncthing");
             let _ = std::fs::create_dir_all(&ev);
@@ -1580,7 +1580,7 @@ impl Kopru {
 
 /// Yüklenmeyi bekleyen dosya varken kontrol aralığı (testler RS_KOPRU_ARALIK ile kısaltır).
 /// Android'in kök sertifika klasörü (Android 14+ APEX, öncesi /system). Yoksa None.
-fn sertifika_klasoru() -> Option<&'static str> {
+pub fn sertifika_klasoru() -> Option<&'static str> {
     ["/apex/com.android.conscrypt/cacerts", "/system/etc/security/cacerts"]
         .into_iter()
         .find(|d| std::fs::read_dir(d).map(|mut r| r.next().is_some()).unwrap_or(false))
