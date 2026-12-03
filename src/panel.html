@@ -579,7 +579,7 @@ async function durumYukle() {
   const TR = { 'Charging':'Şarj oluyor', 'Discharging':'Pilden çalışıyor', 'Not charging':'Şarj olmuyor', 'Full':'Dolu', 'Unknown':'Bilinmiyor' };
   $('#pilYuzde').textContent = p.yuzde != null ? '%' + p.yuzde : '-';
   halka($('#pilHalka'), p.yuzde || 0, p.yuzde <= 20 ? 'var(--hata)' : p.yuzde <= 40 ? 'var(--uyari)' : 'var(--vurgu)');
-  $('#pilSarj').textContent = TR[p.durum] || p.durum || '-';
+  $('#pilSarj').textContent = (TR[p.durum] || p.durum || '-') + (p.kablo === true ? (['USB', 'USB_CDP'].includes(p.kaynak) ? ' · kablo: bilgisayar USB' : ' · kablo takılı') : p.kablo === false ? ' · kablo yok' : '');
   $('#pilSicak').textContent = p.sicaklik != null ? p.sicaklik.toFixed(1) + ' °C' : '-';
   $('#pilSicak').className = p.sicaklik >= 45 ? 'kirmizi' : p.sicaklik >= 40 ? 'sari' : '';
   $('#pilKoruma').innerHTML = p.koruma_aktif ? (p.sarj_izni ? '<span class="yesil">açık · şarj izinli</span>' : '<span class="yesil">açık · şarj kesik</span>') : '<span class="etiket">kapalı</span>';

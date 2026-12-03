@@ -176,6 +176,7 @@ async fn calistir_async(mut ayar: ayar::Ayar, ayar_yolu: PathBuf) -> i32 {
         uzak.clone(),
     );
     let telegram_is = tokio::spawn(telegram.clone().dongu(kapat_rx.clone()));
+    tokio::spawn(pil::uyari_dongusu(pil_durumu.clone(), telegram.clone(), kapat_rx.clone()));
 
     let kopru = kopru::Kopru::yeni(&veri_klasoru, ayar.kopru.clone(), ayar.indirme.dns_sunuculari.clone(), telegram.clone());
     let kopru_is = tokio::spawn(kopru.clone().dongu(kapat_rx.clone()));

@@ -33,6 +33,24 @@ pub struct PilDurumu {
     pub kontrol_dosyasi: Option<String>,
     pub koruma_aktif: bool,
     pub son_karar: String,
+    /// Şarj kablosu takılı mı (usb/present). Şarj koruması şarjı durdursa da takılıysa true.
+    pub kablo: Option<bool>,
+    /// Şarj kaynağının türü (usb/real_type): USB = bilgisayar portu, USB_DCP/USB_PD/... = şarj aleti.
+    pub kaynak: Option<String>,
+}
+
+/// Kablo takılı mı: bulunan ilk bilgi dosyalarından biri "1" ise takılı.
+fn kablo_oku(kok: &Path) -> Option<bool> {
+    let mut bulundu = false;
+    for f in ["usb/present", "usb/online", "ac/online", "wireless/online", "dc/present"] {
+        if let Some(v) = oku(&kok.join(f)) {
+            bulundu = true;
+            if v == "1" {
+                return Some(true);
+            }
+        }
+    }
+    bulundu.then_some(false)
 }
 
 #[derive(Debug, Clone)]
@@ -83,7 +101,85 @@ pub fn oku_pil(kok: &Path) -> PilDurumu {
         durum: oku(&b.join("status")),
         saglik: oku(&b.join("health")),
         voltaj_mv,
+        kablo: kablo_oku(kok),
+        kaynak: oku(&kok.join("usb/real_type")).filter(|t| t != "Unknown"),
         ..Default::default()
+    }
+}
+
+// ---------- Şarj uyarıları (Telegram) ----------
+
+/// Uyarı kararı için hafıza.
+#[derive(Debug, Default)]
+pub struct UyariHafiza {
+    /// Kabul edilmiş (iki okumada aynı çıkmış) kablo durumu.
+    kablo: Option<bool>,
+    /// Son okuma (kararsızlığı süzmek için).
+    aday: Option<bool>,
+    /// Gönderilen düşük pil uyarısı: 0 yok, 1 = %20, 2 = %10.
+    dusuk: u8,
+}
+
+/// Bilgisayar portu mu: Qualcomm "USB" (SDP) ya da "USB_CDP" bildirir.
+pub fn bilgisayar_portu(kaynak: Option<&str>) -> bool {
+    matches!(kaynak, Some("USB") | Some("USB_CDP"))
+}
+
+/// Saf karar: bu okumada gönderilecek uyarılar. İlk kararlı okumada uyarı yok (açılışta gürültü olmasın).
+pub fn uyari_adimi(h: &mut UyariHafiza, kablo: Option<bool>, yuzde: Option<u8>, kaynak: Option<&str>) -> Vec<String> {
+    let mut mesajlar = Vec::new();
+    let yuzde_metni = yuzde.map(|y| format!("%{y}")).unwrap_or_else(|| "bilinmiyor".into());
+    if kablo.is_some() && kablo == h.aday && kablo != h.kablo {
+        if let (Some(eski), Some(yeni)) = (h.kablo, kablo) {
+            if eski && !yeni {
+                mesajlar.push(format!(
+                    "🔌 Şarj kablosu çıkarıldı. Pil {yuzde_metni}. Takılmazsa telefon pili bitince kapanır (sunucu da durur)."
+                ));
+            } else if !eski && yeni {
+                let mut m = format!("🔌 Şarj kablosu takıldı. Pil {yuzde_metni}.");
+                if bilgisayar_portu(kaynak) {
+                    m.push_str(" Not: bilgisayarın USB portuna takılı; bilgisayar kapanınca şarj da kesilir. Duvar şarj aleti daha güvenli.");
+                }
+                mesajlar.push(m);
+            }
+        }
+        h.kablo = kablo;
+    }
+    h.aday = kablo;
+    if let Some(y) = yuzde {
+        let seviye = if y <= 10 { 2 } else if y <= 20 { 1 } else { 0 };
+        if seviye > h.dusuk {
+            let durum = if h.kablo == Some(true) {
+                "Kablo takılı ama pil azalıyor: şarj aleti telefonun harcadığını karşılamıyor (bilgisayar portu zayıf ya da kapalı olabilir)."
+            } else {
+                "Şarj kablosu takılı değil."
+            };
+            mesajlar.push(format!("🪫 Pil düşük: %{y}. {durum} Pil biterse sunucu kapanır."));
+            h.dusuk = seviye;
+        } else if y >= 30 {
+            h.dusuk = 0;
+        }
+    }
+    mesajlar
+}
+
+/// Pil durumunu izleyip kablo çıkarılınca/takılınca ve pil azalınca Telegram'dan sahibine yazar.
+pub async fn uyari_dongusu(durum: PaylasilanPil, telegram: crate::telegram::Telegram, mut kapat: tokio::sync::watch::Receiver<bool>) {
+    let mut h = UyariHafiza::default();
+    let mut aralik = tokio::time::interval(std::time::Duration::from_secs(20));
+    loop {
+        tokio::select! {
+            _ = aralik.tick() => {}
+            _ = kapat.changed() => break,
+        }
+        let (kablo, yuzde, kaynak) = {
+            let p = durum.lock().unwrap_or_else(|e| e.into_inner());
+            (p.kablo, p.yuzde, p.kaynak.clone())
+        };
+        for m in uyari_adimi(&mut h, kablo, yuzde, kaynak.as_deref()) {
+            bilgi!("Pil uyarısı: {m}");
+            telegram.sahibe_yaz(&m).await;
+        }
     }
 }
 
@@ -309,6 +405,54 @@ mod testler {
         assert_eq!(k.mevcut(), Some(true));
         k.sarj_ayarla(false).unwrap();
         assert_eq!(k.mevcut(), Some(false));
+    }
+
+    #[test]
+    fn kablo_okuma() {
+        let d = tempfile::tempdir().unwrap();
+        assert_eq!(oku_pil(d.path()).kablo, None);
+        std::fs::create_dir_all(d.path().join("usb")).unwrap();
+        std::fs::write(d.path().join("usb/present"), "1\n").unwrap();
+        std::fs::write(d.path().join("usb/online"), "0\n").unwrap();
+        std::fs::write(d.path().join("usb/real_type"), "USB\n").unwrap();
+        let p = oku_pil(d.path());
+        assert_eq!(p.kablo, Some(true));
+        assert_eq!(p.kaynak.as_deref(), Some("USB"));
+        std::fs::write(d.path().join("usb/present"), "0\n").unwrap();
+        assert_eq!(oku_pil(d.path()).kablo, Some(false));
+    }
+
+    #[test]
+    fn sarj_uyarilari() {
+        let mut h = UyariHafiza::default();
+        // Açılış: takılı, uyarı yok
+        assert!(uyari_adimi(&mut h, Some(true), Some(70), Some("USB_DCP")).is_empty());
+        assert!(uyari_adimi(&mut h, Some(true), Some(70), Some("USB_DCP")).is_empty());
+        // Tek okumalık kopma: süzülür
+        assert!(uyari_adimi(&mut h, Some(false), Some(70), None).is_empty());
+        assert!(uyari_adimi(&mut h, Some(true), Some(70), Some("USB_DCP")).is_empty());
+        // Gerçek çıkarma: iki okuma
+        assert!(uyari_adimi(&mut h, Some(false), Some(69), None).is_empty());
+        let m = uyari_adimi(&mut h, Some(false), Some(69), None);
+        assert_eq!(m.len(), 1);
+        assert!(m[0].contains("çıkarıldı") && m[0].contains("%69"));
+        assert!(uyari_adimi(&mut h, Some(false), Some(69), None).is_empty());
+        // Düşük pil: %20'de bir, %10'da bir kez
+        assert!(uyari_adimi(&mut h, Some(false), Some(20), None)[0].contains("takılı değil"));
+        assert!(uyari_adimi(&mut h, Some(false), Some(15), None).is_empty());
+        assert_eq!(uyari_adimi(&mut h, Some(false), Some(10), None).len(), 1);
+        assert!(uyari_adimi(&mut h, Some(false), Some(5), None).is_empty());
+        // Bilgisayar portuna takıldı: not ekli
+        uyari_adimi(&mut h, Some(true), Some(5), Some("USB"));
+        let m = uyari_adimi(&mut h, Some(true), Some(6), Some("USB"));
+        assert!(m[0].contains("takıldı") && m[0].contains("bilgisayar"));
+        // Doldu, sonra takılıyken yine düştü: uyarı yeniden gelir ve şarj aletini suçlar
+        assert!(uyari_adimi(&mut h, Some(true), Some(35), Some("USB")).is_empty());
+        let m = uyari_adimi(&mut h, Some(true), Some(19), Some("USB"));
+        assert!(m[0].contains("karşılamıyor"));
+        // Kablo bilgisi hiç yoksa yalnız düşük pil
+        let mut h2 = UyariHafiza::default();
+        assert_eq!(uyari_adimi(&mut h2, None, Some(9), None).len(), 1);
     }
 
     #[test]

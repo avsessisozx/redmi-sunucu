@@ -1,3 +1,10 @@
+## v0.8.1 — Şarj uyarısı
+
+- Yeni: **Telegram'dan şarj uyarısı.** Şarj kablosu çıkarılınca ve takılınca bot sahibine yazar; pil %20'ye ve %10'a inince uyarır (kablo takılıyken pil azalıyorsa "şarj aleti yetmiyor" der). Kablo bilgisi şarj koruması şarjı durdurduğunda da doğru okunur (`usb/present`). Anlık kopmalar süzülür; açılışta uyarı gönderilmez.
+- Telefon bilgisayarın USB portuna takılıysa uyarı bunu belirtir: bilgisayar kapanınca şarj da kesilir (bu yüzden 2–3 Aralık gecesi telefon kapanmıştı).
+- Panel → Durum → Pil: kablonun takılı olup olmadığı ve bilgisayar USB'sine mi takılı olduğu görünür.
+- Testler: kablo okuma ve uyarı kararı birim testleri.
+
 ## v0.8.0 — Fotoğraf köprüsü
 
 - Yeni: **Fotoğraf köprüsü.** Bilgisayardaki ve diğer Android telefonlardaki fotoğraf ve videolar bu telefona gelir; Google Fotoğraflar bunları telefonun **sınırsız, orijinal kalite** yedeklemesiyle yükler (hesabın kotasından düşmez). Yüklenen dosyalar telefondan silinir, yer dolmaz.
