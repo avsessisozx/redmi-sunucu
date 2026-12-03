@@ -633,6 +633,15 @@ impl Telegram {
         }
     }
 
+    /// Bot bağlıysa sahibine özelden yazar (metin HTML olarak gider; çağıran kaçış yapmalı).
+    pub async fn sahibe_yaz(&self, metin: &str) -> bool {
+        if !self.bagli() {
+            return false;
+        }
+        let Some(sahip) = kilit(&self.kayit).sahip else { return false };
+        self.mesaj(sahip, metin, None, None).await.is_some()
+    }
+
     async fn mesaj_sil(&self, sohbet: i64, mesaj: i64) {
         let _ = self.api("deleteMessage", json!({ "chat_id": sohbet, "message_id": mesaj })).await;
     }

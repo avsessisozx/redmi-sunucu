@@ -5,8 +5,10 @@ mod baglanti;
 mod denetci;
 #[macro_use]
 mod gunluk;
+mod dns;
 mod guncelleme;
 mod indirme;
+mod kopru;
 mod pil;
 mod tailscale;
 mod telegram;
@@ -175,6 +177,9 @@ async fn calistir_async(mut ayar: ayar::Ayar, ayar_yolu: PathBuf) -> i32 {
     );
     let telegram_is = tokio::spawn(telegram.clone().dongu(kapat_rx.clone()));
 
+    let kopru = kopru::Kopru::yeni(&veri_klasoru, ayar.kopru.clone(), ayar.indirme.dns_sunuculari.clone(), telegram.clone());
+    let kopru_is = tokio::spawn(kopru.clone().dongu(kapat_rx.clone()));
+
     let servisler = denetci::baslangic_listesi(&ayar.servisler);
     let mut servis_isleri = Vec::new();
     for (i, s) in ayar.servisler.iter().enumerate() {
@@ -204,6 +209,7 @@ async fn calistir_async(mut ayar: ayar::Ayar, ayar_yolu: PathBuf) -> i32 {
         indirici,
         video,
         telegram,
+        kopru,
         baslangic: Instant::now(),
         dinleme,
     };
@@ -220,6 +226,7 @@ async fn calistir_async(mut ayar: ayar::Ayar, ayar_yolu: PathBuf) -> i32 {
     let _ = tokio::time::timeout(Duration::from_secs(5), uzak_is).await;
     guncelleme_is.abort();
     let _ = tokio::time::timeout(Duration::from_secs(5), telegram_is).await;
+    let _ = tokio::time::timeout(Duration::from_secs(5), kopru_is).await;
     let _ = tokio::time::timeout(Duration::from_secs(8), indirme_is).await;
     for is in servis_isleri {
         let _ = tokio::time::timeout(Duration::from_secs(3), is).await;

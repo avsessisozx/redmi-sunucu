@@ -35,6 +35,7 @@ pub struct Durum {
     pub indirici: Indirici,
     pub video: crate::video::Video,
     pub telegram: crate::telegram::Telegram,
+    pub kopru: crate::kopru::Kopru,
     pub baslangic: Instant,
     pub dinleme: &'static str,
 }
@@ -83,6 +84,12 @@ pub fn yonlendirici(durum: Durum) -> Router {
         )
         .route("/api/telegram/iptal", post(api_telegram_iptal))
         .route("/api/telegram/temizle", post(api_telegram_temizle))
+        .route("/api/kopru", get(api_kopru))
+        .route("/api/kopru/ayar", post(api_kopru_ayar))
+        .route("/api/kopru/cihaz", post(api_kopru_cihaz))
+        .route("/api/kopru/cihaz-sil", post(api_kopru_cihaz_sil))
+        .route("/api/kopru/reddet", post(api_kopru_reddet))
+        .route("/api/kopru/kontrol", post(api_kopru_kontrol))
         .route("/api/gunluk", get(api_gunluk))
         .route("/api/hata-raporu", get(api_hata_raporu))
         .layer(middleware::from_fn_with_state(durum.clone(), giris_kontrol));
@@ -718,6 +725,49 @@ struct TgAyarIstek {
 async fn api_telegram_ayar(State(d): State<Durum>, Json(i): Json<TgAyarIstek>) -> Result<impl IntoResponse, Hata> {
     d.telegram.ayar_degistir(i.aktif, &i.bot_anahtari, &i.api_id, &i.api_hash).map_err(kotu)?;
     Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+async fn api_kopru(State(d): State<Durum>) -> impl IntoResponse {
+    Json(d.kopru.panel_bilgisi().await)
+}
+
+#[derive(Deserialize)]
+struct KopruAyarIstek {
+    aktif: bool,
+    sil_saat: u32,
+    uyari_gb: u32,
+}
+
+async fn api_kopru_ayar(State(d): State<Durum>, Json(i): Json<KopruAyarIstek>) -> Result<impl IntoResponse, Hata> {
+    d.kopru.secenek_degistir(i.aktif, i.sil_saat, i.uyari_gb).map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+#[derive(Deserialize)]
+struct KopruCihazIstek {
+    id: String,
+    #[serde(default)]
+    ad: String,
+}
+
+async fn api_kopru_cihaz(State(d): State<Durum>, Json(i): Json<KopruCihazIstek>) -> Result<impl IntoResponse, Hata> {
+    d.kopru.cihaz_ekle(&i.id, &i.ad).await.map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+async fn api_kopru_cihaz_sil(State(d): State<Durum>, Json(i): Json<KopruCihazIstek>) -> Result<impl IntoResponse, Hata> {
+    d.kopru.cihaz_sil(&i.id).await.map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+async fn api_kopru_reddet(State(d): State<Durum>, Json(i): Json<KopruCihazIstek>) -> Result<impl IntoResponse, Hata> {
+    d.kopru.istek_reddet(&i.id).await.map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+async fn api_kopru_kontrol(State(d): State<Durum>) -> impl IntoResponse {
+    d.kopru.simdi_kontrol();
+    Json(serde_json::json!({ "tamam": true }))
 }
 
 async fn api_telegram_sahip_sifirla(State(d): State<Durum>) -> impl IntoResponse {

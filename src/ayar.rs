@@ -22,6 +22,7 @@ pub struct Ayar {
     pub tailscale: TailscaleAyar,
     pub guncelleme: GuncellemeAyar,
     pub indirme: IndirmeAyar,
+    pub kopru: KopruAyar,
     #[serde(rename = "servis")]
     pub servisler: Vec<ServisAyar>,
 }
@@ -155,6 +156,48 @@ impl Default for GuncellemeAyar {
     }
 }
 
+/// Fotoğraf köprüsünün sabit yolları. Açma/kapama ve silme süresi panelden değişir
+/// (veri klasöründeki kopru/ayar.json).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct KopruAyar {
+    /// Gelen fotoğrafların kök klasörü. DCIM altında olmalı: Google Fotoğraflar DCIM'i
+    /// "film rulosu" sayıp varsayılan olarak yedekler.
+    pub hedef: PathBuf,
+    /// Google Fotoğraflar veritabanı klasörü (yüklenen dosyaları öğrenmek için okunur).
+    pub gphotos_klasoru: PathBuf,
+    /// sqlite3 programı.
+    pub sqlite: String,
+    /// Medya kütüphanesini tarama komutu (yeni dosyalar Google Fotoğraflar'a görünsün).
+    pub tarama_komutu: Vec<String>,
+    /// Syncthing yönetim portu (sadece telefonun içinden).
+    pub gui_portu: u16,
+    /// Yerel DNS aktarıcısının adresleri (Syncthing alan adı çözebilsin).
+    pub dns_adresleri: Vec<String>,
+    /// syncthing programının klasörü. Boşsa bu programın klasörü.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub program_klasoru: Option<PathBuf>,
+}
+
+impl Default for KopruAyar {
+    fn default() -> Self {
+        KopruAyar {
+            hedef: PathBuf::from("/storage/emulated/0/DCIM/Kopru"),
+            gphotos_klasoru: PathBuf::from("/data/data/com.google.android.apps.photos/databases"),
+            sqlite: "/system/bin/sqlite3".into(),
+            tarama_komutu: [
+                "content", "call", "--uri", "content://media/external_primary/file", "--method", "scan_volume", "--arg",
+                "external_primary",
+            ]
+            .map(String::from)
+            .to_vec(),
+            gui_portu: 8384,
+            dns_adresleri: vec!["127.0.0.1:53".into(), "[::1]:53".into()],
+            program_klasoru: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct ServisAyar {
@@ -177,6 +220,7 @@ impl Default for Ayar {
             tailscale: TailscaleAyar::default(),
             guncelleme: GuncellemeAyar::default(),
             indirme: IndirmeAyar::default(),
+            kopru: KopruAyar::default(),
             servisler: Vec::new(),
         }
     }

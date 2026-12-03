@@ -112,6 +112,7 @@
   .tas.video { color:var(--mor); background:color-mix(in srgb, var(--mor) 15%, transparent); }
   .tas.ses { color:var(--vurgu2); background:color-mix(in srgb, var(--vurgu2) 15%, transparent); }
   .tas.resim { color:var(--vurgu); background:color-mix(in srgb, var(--vurgu) 14%, transparent); }
+  .kimlik { font-family:ui-monospace, SFMono-Regular, Consolas, monospace; font-size:13.5px; word-break:break-all; background:var(--kart2); border:1px solid var(--cizgi); border-radius:10px; padding:10px 12px; }
   .bos { text-align:center; padding:28px 10px; color:var(--soluk); }
   .bos svg.ik { width:34px; height:34px; opacity:.5; display:block; margin:0 auto 8px; }
 
@@ -160,7 +161,7 @@
   .anahtar input:checked + span.kol::after { transform:translateX(17px); }
   .form { display:grid; gap:10px; }
   .form label.alan-ad { display:grid; gap:5px; font-size:13px; color:var(--soluk); font-weight:600; }
-  .form input[type=text], .form input[type=password], select.secim { width:100%; background:var(--bg2); border:1.5px solid var(--cizgi); border-radius:11px; padding:10px 12px; color:var(--yazi); font:inherit; font-size:15px; outline:0; }
+  .form input[type=text], .form input[type=password], .form input[type=number], select.secim { width:100%; background:var(--bg2); border:1.5px solid var(--cizgi); border-radius:11px; padding:10px 12px; color:var(--yazi); font:inherit; font-size:15px; outline:0; }
   .form input:focus, select.secim:focus { border-color:var(--vurgu); }
   .adimlar { margin:0 0 12px; padding-left:20px; display:grid; gap:6px; font-size:14px; }
   .adimlar code { background:var(--kart2); padding:1px 6px; border-radius:6px; }
@@ -248,6 +249,7 @@
   <button data-sekme="dosyalar"><svg class="ik"><use href="#i-klasor"/></svg><span>Dosyalar</span></button>
   <button data-sekme="indir"><svg class="ik"><use href="#i-indir"/></svg><span>İndir</span><span class="rozet-say gizli" id="indSay">0</span></button>
   <button data-sekme="telegram"><svg class="ik"><use href="#i-gonder"/></svg><span>Telegram</span><span class="rozet-say gizli" id="tgSay">0</span></button>
+  <button data-sekme="kopru"><svg class="ik"><use href="#i-resim"/></svg><span>Köprü</span><span class="rozet-say gizli" id="kpSay">0</span></button>
   <button data-sekme="gunluk"><svg class="ik"><use href="#i-liste"/></svg><span>Günlük</span></button>
   <button data-sekme="rapor"><svg class="ik"><use href="#i-uyari"/></svg><span>Rapor</span></button>
 </nav>
@@ -441,6 +443,72 @@
             <button id="tgSahipSifirla"><svg class="ik"><use href="#i-x"/></svg>Sahibi sıfırla</button>
           </div>
           <p class="etiket" style="margin:0">Kayıtlı anahtarlar gizli gösterilir; değiştirmeyeceksen alanları olduğu gibi bırak.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- KÖPRÜ -->
+  <section id="kopru" class="gizli">
+    <h1>Fotoğraf köprüsü<small>Bilgisayar ve telefonlardaki fotoğraflar buraya gelir, Google Fotoğraflar sınırsız yedekler, yüklenenler telefondan silinir.</small></h1>
+    <div class="izgara-2">
+      <div class="kart">
+        <h2><svg class="ik"><use href="#i-resim"/></svg>Köprü <span class="sag"><span class="cip" id="kpRozet"><span class="nokta"></span><span>-</span></span></span></h2>
+        <div id="kpDurum" class="etiket">-</div>
+        <div class="araclar" style="margin-top:10px"><button id="kpKontrol"><svg class="ik"><use href="#i-yenile"/></svg>Şimdi kontrol et</button></div>
+      </div>
+      <div class="kart">
+        <h2><svg class="ik"><use href="#i-link"/></svg>Bu telefonun kimliği</h2>
+        <p class="etiket" style="margin:0 0 8px">Bilgisayardaki ve diğer telefondaki Syncthing'de <b>Uzak cihaz ekle</b> deyip bu kimliği yapıştır.</p>
+        <div id="kpKimlik" class="kimlik">-</div>
+        <div class="araclar" style="margin-top:10px"><button id="kpKopyala"><svg class="ik"><use href="#i-kopya"/></svg>Kopyala</button></div>
+      </div>
+    </div>
+    <div class="kart gizli" id="kpBekleyenKart">
+      <h2><svg class="ik"><use href="#i-uyari"/></svg>Bağlanmak isteyen cihazlar</h2>
+      <div id="kpBekleyen"></div>
+    </div>
+    <div class="kart">
+      <h2><svg class="ik"><use href="#i-sunucu"/></svg>Cihazlar</h2>
+      <div id="kpCihazlar"></div>
+      <details class="katla" style="margin-top:8px">
+        <summary><svg class="ik"><use href="#i-klasor-arti"/></svg>Kimlikle cihaz ekle</summary>
+        <div class="form">
+          <label class="alan-ad">Cihaz kimliği<input type="text" id="kpYeniId" autocomplete="off" placeholder="XXXXXXX-XXXXXXX-…"></label>
+          <label class="alan-ad">Ad<input type="text" id="kpYeniAd" autocomplete="off" placeholder="Bilgisayar"></label>
+          <div class="araclar"><button id="kpEkle" class="birincil"><svg class="ik"><use href="#i-klasor-arti"/></svg>Ekle</button></div>
+        </div>
+      </details>
+    </div>
+    <div class="kart">
+      <h2><svg class="ik"><use href="#i-klasor"/></svg>Gelen klasörler</h2>
+      <div id="kpKlasorler"></div>
+    </div>
+    <div class="kart">
+      <h2><svg class="ik"><use href="#i-saat"/></svg>Son gelenler</h2>
+      <div id="kpSon"></div>
+    </div>
+    <div class="kart">
+      <details class="katla" id="kpAyarKatla">
+        <summary><svg class="ik"><use href="#i-pano"/></svg>Kurulum ve ayarlar</summary>
+        <ol class="adimlar">
+          <li>Aşağıdan köprüyü aç ve kaydet. Durum "Çalışıyor" olunca bu telefonun kimliği görünür.</li>
+          <li><b>Bilgisayar:</b> syncthing.net'ten Windows için Syncthing'i kur ve aç. <b>Uzak Cihaz Ekle</b> → bu telefonun kimliğini yapıştır → Kaydet.</li>
+          <li>Bu sayfada "Bağlanmak isteyen cihazlar" altında bilgisayar görünür: <b>Onayla</b>.</li>
+          <li>Bilgisayarda <b>Klasör Ekle</b>: göndermek istediğin klasörü (ör. Resimler) seç. <b>Gelişmiş</b> sekmesinde Klasör Türü: <b>Yalnızca Gönder</b>. <b>Paylaşım</b> sekmesinde <b>Redmi Sunucu</b>'yu işaretle. Telefon klasörü kendiliğinden kabul eder.</li>
+          <li><b>Android telefon:</b> <b>Syncthing-Fork</b> uygulamasını kur (F-Droid ya da GitHub). Aynı adımlar: bu telefonu ekle, burada onayla, Kamera klasörünü (DCIM/Camera) <b>Yalnızca Gönder</b> olarak paylaş.</li>
+          <li>Fotoğraf gönderen cihazlarda Google Fotoğraflar yedeklemesini kapat; yoksa aynı fotoğraf iki kez gider ve o hesabın kotasından yer.</li>
+        </ol>
+        <p class="etiket">Gelen dosyalar <code id="kpHedef">DCIM/Kopru</code> altına iner. Google Fotoğraflar DCIM'i varsayılan olarak yedekler. Telefondan silinen dosyalar kaynak cihazda silinmez.</p>
+        <div class="form">
+          <label class="anahtar"><input type="checkbox" id="kpAktif"><span class="kol"></span><span>Köprü açık</span></label>
+          <label class="alan-ad">Google'a yüklenen dosyaları telefondan sil
+            <select class="secim" id="kpSil">
+              <option value="0">Silme</option><option value="1">1 saat sonra</option><option value="6">6 saat sonra</option>
+              <option value="24">1 gün sonra</option><option value="72">3 gün sonra</option><option value="168">1 hafta sonra</option>
+            </select></label>
+          <label class="alan-ad">Boş yer bu kadar GB'ın altına inerse Telegram'dan uyar (0: uyarma)<input type="number" id="kpUyari" min="0" max="1000" inputmode="numeric"></label>
+          <div class="araclar"><button id="kpKaydet" class="birincil"><svg class="ik"><use href="#i-yenile"/></svg>Kaydet</button></div>
         </div>
       </details>
     </div>
@@ -959,8 +1027,85 @@ $('#raporKopyala').onclick = async () => {
   catch (e) { const r = document.createRange(); r.selectNodeContents($('#raporMetin')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); mesaj('Metin seçildi, kopyala tuşuna bas'); }
 };
 
+// ---------- Köprü ----------
+const KP_DURUM = { kapali: ['Kapalı', ''], baslatiliyor: ['Başlatılıyor', 'sari'], calisiyor: ['Çalışıyor', 'yesil'], hata: ['Hata', 'kirmizi'], 'program-yok': ['Program yok', 'kirmizi'] };
+const KP_KLASOR = { idle: ['Hazır', 'yesil'], syncing: ['Alınıyor', 'mavi'], 'sync-preparing': ['Hazırlanıyor', 'mavi'], scanning: ['Taranıyor', 'sari'], 'scan-waiting': ['Taramayı bekliyor', ''], error: ['Hata', 'kirmizi'] };
+let kp = null;
+function onceMetin(z) { if (!z) return '-'; const s = Math.max(0, Date.now() / 1000 - z); return s < 60 ? 'az önce' : s < 3600 ? Math.floor(s / 60) + ' dk önce' : s < 86400 ? Math.floor(s / 3600) + ' sa önce' : Math.floor(s / 86400) + ' gün önce'; }
+async function kopruYukle() {
+  kp = await (await api('/api/kopru')).json();
+  const d = kp.durum || {}, t = KP_DURUM[d.durum] || [d.durum, ''], s = kp.secenek || {};
+  cipAyarla($('#kpRozet'), t[0], t[1]);
+  let h = d.aciklama ? `<div class="${d.durum === 'hata' || d.durum === 'program-yok' ? 'kirmizi' : ''}">${kacis(d.aciklama)}</div>` : '';
+  if (d.durum === 'kapali') h += '<div>Köprü kapalı. Açmak için aşağıdaki "Kurulum ve ayarlar" bölümünü kullan.</div>';
+  h += `<div class="satirlar" style="margin-top:8px">
+    <div><span>Google'a yüklenmiş</span><span>${d.son_kontrol && !d.kontrol_hatasi ? d.yuklenen + ' dosya' : '-'}</span></div>
+    <div><span>Yüklenmeyi bekleyen</span><span>${d.son_kontrol && !d.kontrol_hatasi ? d.bekleyen + ' dosya' : '-'}</span></div>
+    <div><span>Telefondan silinen</span><span>${d.silinen_toplam || 0} dosya · ${boyut(d.silinen_bayt || 0)}</span></div>
+    <div><span>Silme</span><span>${s.sil_saat ? (s.sil_saat >= 24 ? s.sil_saat / 24 + ' gün' : s.sil_saat + ' saat') + ' sonra' : 'kapalı'}</span></div>
+    <div><span>Son kontrol</span><span>${onceMetin(d.son_kontrol)}</span></div>
+    <div><span>Boş yer</span><span>${kp.disk ? boyut(kp.disk.bos) : '-'}</span></div>
+    ${d.surum ? `<div><span>Syncthing</span><span>${kacis(d.surum)}</span></div>` : ''}
+  </div>`;
+  if (d.kontrol_hatasi) h += `<div class="sari" style="margin-top:6px">Yükleme durumu okunamadı, hiçbir şey silinmiyor: ${kacis(d.kontrol_hatasi)}</div>`;
+  if (!kp.program_var) h += '<div class="kirmizi" style="margin-top:6px">Syncthing programı modülde yok.</div>';
+  $('#kpDurum').innerHTML = h;
+  $('#kpKimlik').textContent = d.cihaz_id || (d.durum === 'calisiyor' ? '-' : 'Köprü çalışınca görünür');
+  $('#kpHedef').textContent = kp.hedef || 'DCIM/Kopru';
+  const bek = kp.bekleyen_cihazlar || [];
+  $('#kpBekleyenKart').classList.toggle('gizli', !bek.length);
+  $('#kpBekleyen').innerHTML = bek.map(b => `<div class="satir"><div class="tas">${ik('sunucu')}</div><div class="orta"><div class="ad">${kacis(b.ad || 'Adsız cihaz')}</div><div class="etiket">${kacis(String(b.id).slice(0, 7))}… · ${kacis(b.adres || '')}</div></div>
+    <div class="islem"><button class="birincil" data-kp-onay="${kacis(b.id)}" data-ad="${kacis(b.ad || '')}">Onayla</button><button class="simge tehlike" data-kp-red="${kacis(b.id)}" title="Reddet">${ik('x')}</button></div></div>`).join('');
+  const cl = kp.cihazlar || [];
+  $('#kpCihazlar').innerHTML = cl.length ? cl.map(c => `<div class="satir"><div class="tas">${ik('sunucu')}</div><div class="orta"><div class="ad">${kacis(c.ad || c.id.slice(0, 7))}</div><div class="etiket">${c.bagli ? '<span class="yesil">bağlı</span> · ' + kacis(c.adres) : 'bağlı değil'} · ${kacis(c.id.slice(0, 7))}…</div></div>
+    <div class="islem"><button class="simge tehlike" data-kp-sil="${kacis(c.id)}" data-ad="${kacis(c.ad || '')}" title="Cihazı kaldır">${ik('cop')}</button></div></div>`).join('')
+    : `<div class="bos">${ik('sunucu')}Henüz cihaz yok. Kurulum adımlarına bak.</div>`;
+  const kl = kp.klasorler || [];
+  $('#kpKlasorler').innerHTML = kl.length ? kl.map(k => {
+    const st = KP_KLASOR[k.durum] || [k.durum || '-', ''];
+    return `<div class="satir"><div class="tas klasor">${ik('klasor')}</div><div class="orta"><div class="ad">${kacis(k.etiket || k.id)}</div>
+      <div class="etiket">${(k.kimden || []).map(kacis).join(', ')} · ${k.dosya ?? 0} dosya · ${boyut(k.bayt || 0)}${k.eksik ? ' · gelecek: ' + k.eksik + ' dosya, ' + boyut(k.eksik_bayt) : ''}${k.yerel_degisen ? ' · telefondan silinen: ' + k.yerel_degisen : ''}${k.hata ? ' · <span class="kirmizi">' + kacis(k.hata) + '</span>' : ''}</div></div>
+      <span class="cip ${st[1]}"><span class="nokta"></span><span>${st[0]}</span></span></div>`;
+  }).join('') : `<div class="bos">${ik('klasor')}Henüz klasör yok. Bir cihazdan klasör paylaşınca burada görünür.</div>`;
+  const son = d.son_gelenler || [];
+  $('#kpSon').innerHTML = son.length ? son.map(g => `<div class="satir"><div class="tas resim">${ik('resim')}</div><div class="orta"><div class="ad">${kacis(g.ad)}</div><div class="etiket">${kacis(g.klasor)} · ${onceMetin(g.zaman)}</div></div></div>`).join('')
+    : `<div class="bos">${ik('resim')}Henüz dosya gelmedi.</div>`;
+  const odak = document.activeElement && document.activeElement.closest && document.activeElement.closest('#kpAyarKatla');
+  if (!odak && !$('#kpAyarKatla')._degisti) { $('#kpAktif').checked = !!s.aktif; $('#kpSil').value = String(s.sil_saat ?? 24); $('#kpUyari').value = s.uyari_gb ?? 5; }
+  if (!s.aktif && !$('#kpAyarKatla')._acildi) { $('#kpAyarKatla').open = true; $('#kpAyarKatla')._acildi = true; }
+  $('#kpSay').textContent = bek.length; $('#kpSay').classList.toggle('gizli', !bek.length);
+}
+['kpAktif','kpSil','kpUyari'].forEach(i => $('#' + i).addEventListener('input', () => { $('#kpAyarKatla')._degisti = true; }));
+$('#kpKaydet').onclick = async () => {
+  try {
+    await postJson('/api/kopru/ayar', { aktif: $('#kpAktif').checked, sil_saat: +$('#kpSil').value, uyari_gb: Math.max(0, +$('#kpUyari').value || 0) });
+    $('#kpAyarKatla')._degisti = false; mesaj('Kaydedildi'); kopruYukle();
+  } catch (h) { mesaj('Hata: ' + h.message); }
+};
+$('#kpKopyala').onclick = () => { if (kp && kp.durum && kp.durum.cihaz_id) kopyala(kp.durum.cihaz_id); };
+$('#kpKontrol').onclick = async () => { try { await postJson('/api/kopru/kontrol'); mesaj('Kontrol başladı; birkaç saniye sonra güncellenir.'); setTimeout(() => kopruYukle().catch(() => {}), 4000); } catch (h) { mesaj('Hata: ' + h.message); } };
+$('#kpEkle').onclick = async () => {
+  try { await postJson('/api/kopru/cihaz', { id: $('#kpYeniId').value, ad: $('#kpYeniAd').value }); $('#kpYeniId').value = ''; $('#kpYeniAd').value = ''; mesaj('Cihaz eklendi'); kopruYukle(); }
+  catch (h) { mesaj('Hata: ' + h.message); }
+};
+$('#kopru').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  try {
+    if (b.dataset.kpOnay) {
+      const ad = prompt('Bu cihaza bir ad ver:', b.dataset.ad || 'Bilgisayar'); if (ad === null) return;
+      await postJson('/api/kopru/cihaz', { id: b.dataset.kpOnay, ad }); mesaj('Onaylandı. Şimdi o cihazda klasörü Redmi Sunucu ile paylaş.');
+    } else if (b.dataset.kpRed) {
+      await postJson('/api/kopru/reddet', { id: b.dataset.kpRed }); mesaj('Reddedildi');
+    } else if (b.dataset.kpSil) {
+      if (!confirm((b.dataset.ad || 'Bu cihaz') + ' kaldırılsın mı? Telefona gelmiş dosyalar silinmez.')) return;
+      await postJson('/api/kopru/cihaz-sil', { id: b.dataset.kpSil }); mesaj('Kaldırıldı');
+    } else return;
+    kopruYukle();
+  } catch (h) { mesaj('Hata: ' + h.message); }
+});
+
 function yukle() {
-  const f = { durum: durumYukle, dosyalar: async () => { if (!tg) await telegramYukle().catch(() => {}); return dosyaYukle(); }, indir: indirYukle, telegram: telegramYukle, gunluk: gunlukYukle, rapor: raporYukle }[sekme];
+  const f = { durum: durumYukle, dosyalar: async () => { if (!tg) await telegramYukle().catch(() => {}); return dosyaYukle(); }, indir: indirYukle, telegram: telegramYukle, kopru: kopruYukle, gunluk: gunlukYukle, rapor: raporYukle }[sekme];
   f().catch(h => mesaj('Hata: ' + h.message));
 }
 let ilkSekme = 'durum'; try { ilkSekme = sessionStorage.getItem('sekme') || 'durum'; } catch (e) {}
@@ -969,6 +1114,7 @@ else { durumYukle().catch(h => mesaj('Hata: ' + h.message)); }
 if (sekme !== 'durum') durumYukle().catch(() => {});
 setInterval(() => { if (sekme === 'durum' || sekme === 'gunluk') yukle(); }, 5000);
 setInterval(() => { if (sekme === 'indir' || sekme === 'telegram') yukle(); }, 2000);
+setInterval(() => { if (sekme === 'kopru') yukle(); }, 4000);
 setInterval(() => { if (sekme !== 'durum') durumYukle().catch(() => {}); }, 30000);
 </script>
 </body>
