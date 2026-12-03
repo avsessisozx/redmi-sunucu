@@ -36,6 +36,7 @@ pub struct Durum {
     pub video: crate::video::Video,
     pub telegram: crate::telegram::Telegram,
     pub kopru: crate::kopru::Kopru,
+    pub rss: crate::rss::Rss,
     pub baslangic: Instant,
     pub dinleme: &'static str,
 }
@@ -87,6 +88,13 @@ pub fn yonlendirici(durum: Durum) -> Router {
         .route("/api/telegram/iptal", post(api_telegram_iptal))
         .route("/api/telegram/temizle", post(api_telegram_temizle))
         .route("/api/kopru", get(api_kopru))
+        .route("/api/rss", get(api_rss))
+        .route("/api/rss/ekle", post(api_rss_ekle))
+        .route("/api/rss/duzenle", post(api_rss_duzenle))
+        .route("/api/rss/sil", post(api_rss_sil))
+        .route("/api/rss/ayar", post(api_rss_ayar))
+        .route("/api/rss/kontrol", post(api_rss_kontrol))
+        .route("/api/rss/onizle", post(api_rss_onizle))
         .route("/api/kopru/ayar", post(api_kopru_ayar))
         .route("/api/kopru/cihaz", post(api_kopru_cihaz))
         .route("/api/kopru/cihaz-sil", post(api_kopru_cihaz_sil))
@@ -745,6 +753,93 @@ struct KopruAyarIstek {
     /// İkinci kopya cihazının kimliği ("" = kapalı, verilmezse değişmez).
     #[serde(default)]
     kopya_cihaz: Option<String>,
+}
+
+// ---------- RSS ----------
+
+async fn api_rss(State(d): State<Durum>) -> impl IntoResponse {
+    Json(d.rss.panel_bilgisi())
+}
+
+#[derive(Deserialize)]
+struct RssEkleIstek {
+    url: String,
+    #[serde(default)]
+    ad: String,
+    #[serde(default)]
+    filtre: String,
+    #[serde(default)]
+    haric: String,
+}
+
+async fn api_rss_ekle(State(d): State<Durum>, Json(i): Json<RssEkleIstek>) -> Result<impl IntoResponse, Hata> {
+    let (id, n) = d.rss.ekle(&i.url, &i.ad, &i.filtre, &i.haric).await.map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "id": id, "oge_sayisi": n })))
+}
+
+#[derive(Deserialize)]
+struct RssDuzenleIstek {
+    id: String,
+    ad: Option<String>,
+    filtre: Option<String>,
+    haric: Option<String>,
+    aktif: Option<bool>,
+}
+
+async fn api_rss_duzenle(State(d): State<Durum>, Json(i): Json<RssDuzenleIstek>) -> Result<impl IntoResponse, Hata> {
+    d.rss.duzenle(&i.id, i.ad.as_deref(), i.filtre.as_deref(), i.haric.as_deref(), i.aktif).map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+#[derive(Deserialize)]
+struct RssSilIstek {
+    id: String,
+}
+
+async fn api_rss_sil(State(d): State<Durum>, Json(i): Json<RssSilIstek>) -> Result<impl IntoResponse, Hata> {
+    d.rss.sil(&i.id).map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+#[derive(Deserialize)]
+struct RssAyarIstek {
+    aralik_dk: Option<u32>,
+    bildir: Option<bool>,
+}
+
+async fn api_rss_ayar(State(d): State<Durum>, Json(i): Json<RssAyarIstek>) -> Result<impl IntoResponse, Hata> {
+    d.rss.ayar(i.aralik_dk, i.bildir).map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+async fn api_rss_kontrol(State(d): State<Durum>) -> impl IntoResponse {
+    d.rss.simdi();
+    Json(serde_json::json!({ "tamam": true }))
+}
+
+#[derive(Deserialize)]
+struct RssOnizleIstek {
+    url: String,
+    #[serde(default)]
+    filtre: String,
+    #[serde(default)]
+    haric: String,
+}
+
+/// Beslemeyi okuyup filtrenin hangi öğeleri seçeceğini gösterir (hiçbir şey indirmez).
+async fn api_rss_onizle(Json(i): Json<RssOnizleIstek>) -> Result<impl IntoResponse, Hata> {
+    let url = i.url.trim();
+    let k = url.to_ascii_lowercase();
+    if !(k.starts_with("http://") || k.starts_with("https://")) || !crate::indirme::link_gecerli(url) {
+        return Err(kotu("Besleme adresi http:// ya da https:// ile başlamalı."));
+    }
+    let ogeler = crate::rss::besleme_oku(url).await.map_err(kotu)?;
+    let l: Vec<serde_json::Value> = ogeler
+        .iter()
+        .take(100)
+        .map(|o| serde_json::json!({ "baslik": o.baslik, "link": o.link, "eslesir": crate::rss::eslesir(&o.baslik, &i.filtre, &i.haric) }))
+        .collect();
+    Ok(Json(serde_json::json!({ "ogeler": l, "toplam": ogeler.len() })))
 }
 
 async fn api_kopru_ayar(State(d): State<Durum>, Json(i): Json<KopruAyarIstek>) -> Result<impl IntoResponse, Hata> {

@@ -69,7 +69,7 @@ KONTROL_MAGISK="grep -q 'install-module $D/redmi-sunucu-v9.9.9.zip' '$D/magisk.l
   bash "$(dirname "$0")/guncelleme_test.sh" http://127.0.0.1:18080 admin "$SIFRE"
 test -f "$D/redmi-sunucu-v9.9.9.zip" && { echo "KALDI: geçici zip silinmedi"; exit 1; } || echo "  GEÇTİ: geçici zip silindi"
 if [ "$ARIA" = true ]; then
-  INDIRME_OKU="$D/oku.sh" DOSYA_VAR="$D/var.sh" KUCUK_SHA="$(sha256sum "$D/gh/dl/kucuk.bin" | cut -d' ' -f1)" \
+  RSS_KLASOR="$D/gh/dl" INDIRME_OKU="$D/oku.sh" DOSYA_VAR="$D/var.sh" KUCUK_SHA="$(sha256sum "$D/gh/dl/kucuk.bin" | cut -d' ' -f1)" \
     bash "$(dirname "$0")/indirme_test.sh" http://127.0.0.1:18080 admin "$SIFRE" http://127.0.0.1:18090
   echo "-- yeniden başlatınca yarım indirme kaldığı yerden sürmeli"
   curl -s -u "admin:$SIFRE" -H 'Content-Type: application/json' -d '{"link":"http://127.0.0.1:18090/dl/yavas3.bin"}' http://127.0.0.1:18080/api/indirmeler/ekle >/dev/null

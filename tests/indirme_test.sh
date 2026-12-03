@@ -96,6 +96,39 @@ curl -s "${A[@]}" "$BASE/api/indirmeler/dosyalar?gid=$GC" | python3 -c "import j
 for ad in deneme-torrent coklu-paket Torrent yavas2 yavas3; do
   G="$(gid_bul $ad)"; [ -n "$G" ] && post /api/indirmeler/iptal "{\"gid\":\"$G\"}" >/dev/null
 done
+if [ -n "${RSS_KLASOR:-}" ]; then
+  echo "-- RSS otomatik indirme"
+  for a in rss-eski rss-yeni rss-haric rss-baska; do head -c 4096 /dev/urandom > "$RSS_KLASOR/$a.bin"; done
+  besleme() { # besleme <öğe adı>... : dl/besleme.xml yazar
+    python3 - "$RSS_KLASOR/besleme.xml" "$KAYNAK" "$@" <<'PY'
+import sys
+out, kaynak, *adlar = sys.argv[1:]
+baslik = {"rss-haric": "Dizi rss-haric 1080p HEVC", "rss-baska": "Baska rss-baska 720p"}
+items = "".join(f"<item><title>{baslik.get(a, 'Dizi ' + a + ' 1080p')}</title><link>{kaynak}/dl/{a}.bin</link><guid>{a}</guid></item>" for a in adlar)
+open(out, "w").write(f'<?xml version="1.0"?><rss version="2.0"><channel><title>Deneme</title>{items}</channel></rss>')
+PY
+  }
+  besleme rss-eski
+  [ "$(post /api/rss/ekle '{"url":"file:///etc/passwd"}')" = "400" ] && ok "file:// besleme reddedildi" || fail "file:// besleme kabul edildi"
+  [ "$(post /api/rss/ekle "{\"url\":\"$KAYNAK/dl/kucuk.bin\"}")" = "400" ] && ok "RSS olmayan adres reddedildi" || fail "RSS olmayan adres kabul edildi"
+  [ "$(post /api/rss/onizle "{\"url\":\"$KAYNAK/dl/besleme.xml\",\"filtre\":\"dizi 1080p\",\"haric\":\"hevc\"}")" = "200" ] && python3 -c "import json; d=json.load(open('/tmp/yanit.json')); assert d['toplam']==1 and d['ogeler'][0]['eslesir'] and d['ogeler'][0]['link'].endswith('/dl/rss-eski.bin')" && ok "önizleme filtreyi uyguluyor" || fail "önizleme: $(cat /tmp/yanit.json)"
+  [ "$(post /api/rss/ekle "{\"url\":\"$KAYNAK/dl/besleme.xml\",\"ad\":\"Deneme dizi\",\"filtre\":\"dizi 1080p\",\"haric\":\"hevc\"}")" = "200" ] && ok "besleme eklendi" || fail "besleme eklenemedi: $(cat /tmp/yanit.json)"
+  RID="$(python3 -c "import json; print(json.load(open('/tmp/yanit.json'))['id'])")"
+  sleep 2
+  liste | grep -q 'rss-eski' && fail "ilk okumada eski öğe indirildi" || ok "eklenirken var olan öğe indirilmedi"
+  besleme rss-yeni rss-haric rss-baska rss-eski
+  post /api/rss/kontrol '{}' >/dev/null
+  for i in $(seq 1 30); do [ "$(durum_bul "$(gid_bul rss-yeni)")" = "bitti" ] && break; sleep 1; done
+  [ "$(durum_bul "$(gid_bul rss-yeni)")" = "bitti" ] && ok "yeni öğe kendiliğinden indirildi" || fail "yeni öğe indirilmedi"
+  [ "$($INDIRME_OKU rss-yeni.bin | sha256sum | cut -d' ' -f1)" = "$(sha256sum "$RSS_KLASOR/rss-yeni.bin" | cut -d' ' -f1)" ] && ok "RSS dosyası aynı" || fail "RSS dosyası farklı"
+  liste | grep -q 'rss-haric\|rss-baska\|rss-eski' && fail "filtre dışı öğe indirildi" || ok "hariç tutulan ve filtreye uymayan indirilmedi"
+  curl -s "${A[@]}" "$BASE/api/rss" | python3 -c "import json,sys; b=json.load(sys.stdin)['beslemeler'][0]; sys.exit(0 if b['eklenen']==1 and b['son_hata'] is None and b['gorulen']==4 and 'rss-yeni' in b['son_eklenenler'][0] else 1)" && ok "besleme sayaçları doğru" || fail "besleme sayaçları: $(curl -s "${A[@]}" "$BASE/api/rss")"
+  post /api/rss/kontrol '{}' >/dev/null; sleep 3
+  [ "$(liste | python3 -c "import json,sys; print(sum(1 for g in json.load(sys.stdin)['liste'] if 'rss-' in g['ad']))")" = "1" ] && ok "ikinci okumada aynı öğe yeniden eklenmedi" || fail "öğe iki kez eklendi"
+  [ "$(post /api/rss/ayar '{"aralik_dk":1}')" = "400" ] && ok "çok kısa aralık reddedildi" || fail "aralık"
+  [ "$(post /api/rss/duzenle "{\"id\":\"$RID\",\"aktif\":false}")" = "200" ] && ok "besleme durduruldu" || fail "düzenle"
+  [ "$(post /api/rss/sil "{\"id\":\"$RID\"}")" = "200" ] && [ "$(curl -s "${A[@]}" "$BASE/api/rss" | python3 -c "import json,sys; print(len(json.load(sys.stdin)['beslemeler']))")" = "0" ] && ok "besleme silindi" || fail "besleme silinemedi"
+fi
 [ "$(post /api/indirmeler/temizle '{}')" = "200" ] && ok "biten listesi temizlendi" || fail "temizle"
 [ "$(liste | python3 -c "import json,sys; print(len(json.load(sys.stdin)['liste']))")" = "0" ] && ok "liste boş" || fail "liste boş değil"
 echo "== İndirme testi tamam"

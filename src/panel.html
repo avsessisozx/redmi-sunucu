@@ -409,6 +409,30 @@
       <div id="indListe"></div>
       <div class="etiket" id="ytdlpBilgi" style="margin-top:10px; display:flex; gap:10px; align-items:center; flex-wrap:wrap"></div>
     </div>
+
+    <div class="kart">
+      <h2><svg class="ik"><use href="#i-liste"/></svg>RSS ile otomatik indirme
+        <span class="sag araclar"><button id="rssKontrol" class="simge" title="Beslemeleri şimdi kontrol et"><svg class="ik"><use href="#i-yenile"/></svg></button></span>
+      </h2>
+      <p class="etiket" style="margin:0 0 8px">Dizi ya da torrent sitesinin RSS adresini ekle; filtreye uyan yeni öğeler kendiliğinden İndirmeler'e eklenir. Eklerken beslemede zaten olanlar indirilmez.</p>
+      <div id="rssListe"></div>
+      <details class="katla" id="rssEkleKatla" style="margin-top:8px">
+        <summary><svg class="ik"><use href="#i-klasor-arti"/></svg>Besleme ekle</summary>
+        <div class="form">
+          <label class="alan-ad">RSS adresi<input type="text" id="rssUrl" inputmode="url" autocomplete="off" placeholder="https://…/rss"></label>
+          <label class="alan-ad">Ad<input type="text" id="rssAd" autocomplete="off" placeholder="Boş bırakılırsa site adı"></label>
+          <label class="alan-ad">Başlıkta geçsin <span class="etiket">(boşlukla ayrılan kelimelerin hepsi; virgülle seçenek: "dizi 1080p, belgesel"; boş: hepsi)</span><input type="text" id="rssFiltre" autocomplete="off"></label>
+          <label class="alan-ad">Başlıkta geçerse alma <span class="etiket">(virgülle: "hevc, cam")</span><input type="text" id="rssHaric" autocomplete="off"></label>
+          <div class="araclar"><button id="rssOnizle"><svg class="ik"><use href="#i-liste"/></svg>Önizle</button><button id="rssEkle" class="birincil"><svg class="ik"><use href="#i-klasor-arti"/></svg>Ekle</button></div>
+          <div id="rssOnizleme"></div>
+        </div>
+      </details>
+      <div class="araclar" style="margin-top:10px; align-items:center">
+        <label class="etiket" style="display:flex; gap:6px; align-items:center">Kontrol aralığı
+          <select class="secim" id="rssAralik"><option value="5">5 dk</option><option value="15">15 dk</option><option value="30">30 dk</option><option value="60">1 saat</option><option value="180">3 saat</option><option value="720">12 saat</option></select></label>
+        <label class="anahtar"><input type="checkbox" id="rssBildir"><span class="kol"></span><span>Eklenince Telegram'dan haber ver</span></label>
+      </div>
+    </div>
   </section>
 
   <!-- TELEGRAM -->
@@ -917,7 +941,54 @@ async function indirYukle() {
     const bekleyen = d.liste.find(g => g.tur === 'torrent' && g.durum === 'duraklatildi' && !g.metadata && g.dosya_sayisi > 0 && !torOtomatik.has(g.gid));
     if (bekleyen) { torOtomatik.add(bekleyen.gid); torAc(bekleyen.gid, bekleyen.ad); }
   }
+  if (Date.now() - rssSon > 10000) { rssSon = Date.now(); rssYukle().catch(() => {}); }
 }
+
+// ---------- RSS ----------
+let rssSon = 0;
+async function rssYukle() {
+  const r = await (await api('/api/rss')).json();
+  const l = r.beslemeler || [];
+  $('#rssListe').innerHTML = l.length ? l.map(b => `<div class="satir"><div class="tas">${ik('liste')}</div><div class="orta">
+      <div class="ad">${kacis(b.ad)}${b.aktif ? '' : ' <span class="etiket">(durduruldu)</span>'}</div>
+      <div class="etiket">${b.filtre ? 'geçsin: ' + kacis(b.filtre) : 'filtre yok (hepsi)'}${b.haric ? ' · alma: ' + kacis(b.haric) : ''}</div>
+      <div class="etiket">Son kontrol ${onceMetin(b.son_kontrol)} · bugüne kadar ${b.eklenen} öğe eklendi${b.son_hata ? ' · <span class="kirmizi">' + kacis(b.son_hata) + '</span>' : ''}</div>
+      ${(b.son_eklenenler || []).length ? `<div class="etiket">Son: ${b.son_eklenenler.slice(0, 3).map(kacis).join(' · ')}</div>` : ''}</div>
+    <div class="islem"><button class="simge" data-rss-dur="${kacis(b.id)}" data-aktif="${b.aktif ? 1 : 0}" title="${b.aktif ? 'Durdur' : 'Sürdür'}">${ik(b.aktif ? 'durdur' : 'oynat')}</button><button class="simge tehlike" data-rss-sil="${kacis(b.id)}" data-ad="${kacis(b.ad)}" title="Kaldır">${ik('cop')}</button></div></div>`).join('')
+    : `<div class="bos">${ik('liste')}Henüz besleme yok.</div>`;
+  if (document.activeElement !== $('#rssAralik')) $('#rssAralik').value = String(r.aralik_dk || 30);
+  $('#rssBildir').checked = r.bildir !== false;
+}
+function rssForm() { return { url: $('#rssUrl').value.trim(), ad: $('#rssAd').value.trim(), filtre: $('#rssFiltre').value, haric: $('#rssHaric').value }; }
+$('#rssOnizle').onclick = async () => {
+  const f = rssForm(); if (!f.url) { mesaj('RSS adresini yaz'); return; }
+  $('#rssOnizleme').innerHTML = '<div class="etiket">Okunuyor…</div>';
+  try {
+    const r = await (await postJson('/api/rss/onizle', f)).json();
+    const uyan = r.ogeler.filter(o => o.eslesir).length;
+    $('#rssOnizleme').innerHTML = `<div class="etiket" style="margin:6px 0">${r.toplam} öğe, filtreye uyan ${uyan}. Eklersen bunlar indirilmez; bundan sonra gelen ve filtreye uyanlar indirilir.</div>` +
+      r.ogeler.slice(0, 30).map(o => `<div class="etiket" style="padding:2px 0">${o.eslesir ? '<span class="yesil">✓</span>' : '<span style="color:var(--soluk)">✗</span>'} ${kacis(o.baslik || o.link)}</div>`).join('');
+  } catch (h) { $('#rssOnizleme').innerHTML = `<div class="kirmizi">${kacis(h.message)}</div>`; }
+};
+$('#rssEkle').onclick = async () => {
+  const f = rssForm(); if (!f.url) { mesaj('RSS adresini yaz'); return; }
+  try {
+    const r = await (await postJson('/api/rss/ekle', f)).json();
+    mesaj(`Eklendi (${r.oge_sayisi} mevcut öğe atlandı)`);
+    ['rssUrl', 'rssAd', 'rssFiltre', 'rssHaric'].forEach(i => { $('#' + i).value = ''; });
+    $('#rssOnizleme').innerHTML = ''; $('#rssEkleKatla').open = false; rssYukle();
+  } catch (h) { mesaj('Hata: ' + h.message); }
+};
+$('#rssKontrol').onclick = async () => { try { await postJson('/api/rss/kontrol'); mesaj('Beslemeler okunuyor'); setTimeout(() => rssYukle().catch(() => {}), 4000); } catch (h) { mesaj('Hata: ' + h.message); } };
+$('#rssAralik').onchange = async () => { try { await postJson('/api/rss/ayar', { aralik_dk: +$('#rssAralik').value }); mesaj('Kaydedildi'); } catch (h) { mesaj('Hata: ' + h.message); } };
+$('#rssBildir').onchange = async () => { try { await postJson('/api/rss/ayar', { bildir: $('#rssBildir').checked }); mesaj('Kaydedildi'); } catch (h) { mesaj('Hata: ' + h.message); } };
+$('#rssListe').onclick = async e => {
+  const dur = e.target.closest('[data-rss-dur]'), sil = e.target.closest('[data-rss-sil]');
+  try {
+    if (dur) { await postJson('/api/rss/duzenle', { id: dur.dataset.rssDur, aktif: dur.dataset.aktif !== '1' }); rssYukle(); }
+    if (sil && confirm(`"${sil.dataset.ad}" beslemesi kaldırılsın mı? (İndirilenler silinmez.)`)) { await postJson('/api/rss/sil', { id: sil.dataset.rssSil }); mesaj('Kaldırıldı'); rssYukle(); }
+  } catch (h) { mesaj('Hata: ' + h.message); }
+};
 // Torrent dosya seçimi
 let torGid = null, torDosyalar = [];
 function torCiz() {

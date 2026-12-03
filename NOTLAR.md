@@ -1,3 +1,11 @@
+## v0.9.4 — RSS ile otomatik indirme
+
+- Yeni: İndir sekmesinde **RSS ile otomatik indirme** kartı. Dizi/torrent sitesinin RSS (ya da Atom) adresini ekle; filtreye uyan yeni öğeler kendiliğinden İndirmeler'e eklenir (torrent eki, magnet ya da doğrudan link).
+- Filtre: "Başlıkta geçsin" (boşlukla ayrılan kelimelerin hepsi; virgülle seçenekler) ve "Başlıkta geçerse alma". **Önizle** düğmesi beslemedeki öğeleri ve hangilerinin filtreye uyduğunu gösterir.
+- Besleme eklenirken içindeki mevcut öğeler indirilmez; yalnız sonra gelenler. Bir okumada en çok 20 öğe eklenir. Kontrol aralığı 5 dk – 12 saat (varsayılan 30 dk); besleme durdurulup sürdürülebilir.
+- Yeni öğe eklenince Telegram'dan haber (kapatılabilir).
+- Testler: filtreye uyan yeni öğe kendiliğinden indiriliyor ve içerik aynı; hariç tutulan, filtreye uymayan ve eklerken var olan indirilmiyor; aynı öğe iki kez eklenmiyor; RSS olmayan ve file:// adresler reddediliyor (bilgisayarda ve Android emülatöründe). RSS 2.0, Atom, CDATA, enclosure ve magnet çözümü (birim).
+
 ## v0.9.3 — 2 GB'tan büyük dosyalar parça parça
 
 - Yeni: Telegram'a 2 GB'tan büyük dosya artık parça parça gider: `film.mkv.001`, `.002`… (her biri en çok 1,9 GB). Hepsini indirip 7-Zip ile `.001`'i açınca tek dosya olur (ya da Windows'ta `copy /b film.mkv.001+film.mkv.002 film.mkv`). Her parçanın açıklamasında "Parça 1/3" yazar.

@@ -10,6 +10,7 @@ mod guncelleme;
 mod indirme;
 mod kopru;
 mod pil;
+mod rss;
 mod tailscale;
 mod telegram;
 mod video;
@@ -181,6 +182,9 @@ async fn calistir_async(mut ayar: ayar::Ayar, ayar_yolu: PathBuf) -> i32 {
     let kopru = kopru::Kopru::yeni(&veri_klasoru, ayar.kopru.clone(), ayar.indirme.dns_sunuculari.clone(), telegram.clone());
     let kopru_is = tokio::spawn(kopru.clone().dongu(kapat_rx.clone()));
 
+    let rss = rss::Rss::yeni(&veri_klasoru, indirici.clone(), telegram.clone());
+    tokio::spawn(rss.clone().dongu(kapat_rx.clone()));
+
     let servisler = denetci::baslangic_listesi(&ayar.servisler);
     let mut servis_isleri = Vec::new();
     for (i, s) in ayar.servisler.iter().enumerate() {
@@ -211,6 +215,7 @@ async fn calistir_async(mut ayar: ayar::Ayar, ayar_yolu: PathBuf) -> i32 {
         video,
         telegram,
         kopru,
+        rss,
         baslangic: Instant::now(),
         dinleme,
     };
