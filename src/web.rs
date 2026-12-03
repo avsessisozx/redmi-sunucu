@@ -37,6 +37,7 @@ pub struct Durum {
     pub telegram: crate::telegram::Telegram,
     pub kopru: crate::kopru::Kopru,
     pub rss: crate::rss::Rss,
+    pub islemler: crate::islem::Islemler,
     pub baslangic: Instant,
     pub dinleme: &'static str,
 }
@@ -53,6 +54,12 @@ pub fn yonlendirici(durum: Durum) -> Router {
         )
         .route("/api/klasor", post(api_klasor))
         .route("/api/sil", post(api_sil))
+        .route("/api/islemler", get(api_islemler))
+        .route("/api/islem/ac", post(api_islem_ac))
+        .route("/api/islem/sikistir", post(api_islem_sikistir))
+        .route("/api/islem/donustur", post(api_islem_donustur))
+        .route("/api/islem/iptal", post(api_islem_iptal))
+        .route("/api/islem/temizle", post(api_islem_temizle))
         .route("/api/uzak", get(api_uzak))
         .route("/api/guncelleme", get(api_guncelleme))
         .route("/api/guncelleme/kontrol", post(api_guncelleme_kontrol))
@@ -573,6 +580,86 @@ async fn api_sil(State(d): State<Durum>, Json(i): Json<SilIstek>) -> Result<impl
 }
 
 // ---------- Uzaktan erişim ----------
+
+// ---------- Dosya işlemleri (arşiv, dönüştürme) ----------
+
+async fn api_islemler(State(d): State<Durum>) -> impl IntoResponse {
+    Json(serde_json::json!({ "liste": d.islemler.liste(), "yedizip": d.islemler.yedizip_var(), "ffmpeg": d.video.ffmpeg().is_file() }))
+}
+
+/// Dosya kökünün kendisi değil, içinde var olan bir öğe.
+fn islem_yolu(d: &Durum, yol: &str) -> Result<PathBuf, Hata> {
+    if yol.trim_matches('/').is_empty() {
+        return Err(kotu("bir dosya ya da klasör seç"));
+    }
+    let p = guvenli_yol(&d.ayar.dosya_klasoru, yol)?;
+    if !p.exists() {
+        return Err(bulunamadi("bulunamadı"));
+    }
+    Ok(p)
+}
+
+#[derive(Deserialize)]
+struct IslemAcIstek {
+    yol: String,
+    #[serde(default)]
+    sifre: Option<String>,
+}
+
+async fn api_islem_ac(State(d): State<Durum>, Json(i): Json<IslemAcIstek>) -> Result<impl IntoResponse, Hata> {
+    let p = islem_yolu(&d, &i.yol)?;
+    let id = d.islemler.ac(p, i.sifre.filter(|s| !s.is_empty())).map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "id": id })))
+}
+
+#[derive(Deserialize)]
+struct IslemSikistirIstek {
+    yollar: Vec<String>,
+    #[serde(default)]
+    ad: String,
+    #[serde(default)]
+    tur: String,
+}
+
+async fn api_islem_sikistir(State(d): State<Durum>, Json(i): Json<IslemSikistirIstek>) -> Result<impl IntoResponse, Hata> {
+    if i.yollar.is_empty() || i.yollar.len() > 1000 {
+        return Err(kotu("1 ile 1000 arasında öğe seç"));
+    }
+    let yollar = i.yollar.iter().map(|y| islem_yolu(&d, y)).collect::<Result<Vec<_>, _>>()?;
+    let tur = if i.tur.is_empty() { "zip" } else { i.tur.as_str() };
+    let id = d.islemler.sikistir(yollar, &i.ad, tur).map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "id": id })))
+}
+
+#[derive(Deserialize)]
+struct IslemDonusturIstek {
+    yol: String,
+    tur: String,
+}
+
+async fn api_islem_donustur(State(d): State<Durum>, Json(i): Json<IslemDonusturIstek>) -> Result<impl IntoResponse, Hata> {
+    let p = islem_yolu(&d, &i.yol)?;
+    let tur = crate::islem::Donusum::coz(&i.tur).ok_or_else(|| kotu("tür: mp4, 720p ya da mp3"))?;
+    let id = d.islemler.donustur(p, tur).map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "id": id })))
+}
+
+#[derive(Deserialize)]
+struct IslemIdIstek {
+    id: String,
+}
+
+async fn api_islem_iptal(State(d): State<Durum>, Json(i): Json<IslemIdIstek>) -> Result<impl IntoResponse, Hata> {
+    if !d.islemler.iptal(&i.id) {
+        return Err(bulunamadi("süren böyle bir iş yok"));
+    }
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+async fn api_islem_temizle(State(d): State<Durum>) -> impl IntoResponse {
+    d.islemler.temizle();
+    Json(serde_json::json!({ "tamam": true }))
+}
 
 async fn api_uzak(State(d): State<Durum>) -> impl IntoResponse {
     Json(d.uzak.lock().unwrap_or_else(|e| e.into_inner()).clone())

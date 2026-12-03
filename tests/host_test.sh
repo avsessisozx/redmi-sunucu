@@ -84,6 +84,9 @@ if [ "$ARIA" = true ]; then
   G="$(echo "$L" | python3 -c "import json,sys; print([x for x in json.load(sys.stdin)['liste'] if x['ad']=='yavas3.bin'][0]['gid'])")"
   curl -s -u "admin:$SIFRE" -H 'Content-Type: application/json' -d "{\"gid\":\"$G\"}" http://127.0.0.1:18080/api/indirmeler/iptal >/dev/null
 fi
+if [ -n "$TS" ] && [ -x "$TS/7zz" ]; then
+  FFMPEG="$TS/video/ffmpeg" bash "$(dirname "$0")/islem_test.sh" http://127.0.0.1:18080 admin "$SIFRE"
+fi
 echo "-- bozuk indirme reddedilmeli"
 rm -f "$D/magisk.log"; echo bozuk > "$D/gh/dl/redmi-sunucu-v9.9.9.zip"
 curl -s -u "admin:$SIFRE" -X POST http://127.0.0.1:18080/api/guncelleme/kur >/dev/null

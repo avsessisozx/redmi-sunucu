@@ -8,6 +8,7 @@ mod gunluk;
 mod dns;
 mod guncelleme;
 mod indirme;
+mod islem;
 mod kopru;
 mod pil;
 mod rss;
@@ -166,6 +167,12 @@ async fn calistir_async(mut ayar: ayar::Ayar, ayar_yolu: PathBuf) -> i32 {
         tokio::spawn(async move { v.hazirla().await });
     }
 
+    let islemler = {
+        let ff = video.ffmpeg();
+        let prog = ff.parent().and_then(|p| p.parent()).map(|p| p.to_path_buf()).unwrap_or_default();
+        islem::Islemler::yeni(&ayar.dosya_klasoru, &prog, ff)
+    };
+
     let telegram = telegram::Telegram::yeni(
         &veri_klasoru,
         ayar.indirme.program_klasoru.clone(),
@@ -216,6 +223,7 @@ async fn calistir_async(mut ayar: ayar::Ayar, ayar_yolu: PathBuf) -> i32 {
         telegram,
         kopru,
         rss,
+        islemler,
         baslangic: Instant::now(),
         dinleme,
     };

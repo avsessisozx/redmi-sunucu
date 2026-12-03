@@ -1,3 +1,14 @@
+## v0.9.5 — Arşiv aç/sıkıştır, video dönüştür
+
+- Yeni: Dosyalar'da her satırda **işlem menüsü** (liste simgesi):
+  - Arşivi **klasöre aç**: zip, 7z, rar, tar, tar.gz, iso, .001 parçalı dosyalar… Şifreli arşiv için şifre alanı. `.tar.gz` tek adımda açılır. Var olan dosyaların üstüne yazılmaz ("ad (2)").
+  - **Zip yap / 7z yap**: dosya ya da klasörü sıkıştırır.
+  - Videoyu **MP4'e çevir** (H.264 + AAC; tarayıcıda ve her telefonda oynar), **720p'ye küçült**, **sesini MP3 yap**.
+- Yeni: **Süren ve biten işler** kartı: yüzde, iptal, çıktıya git. İşler sırayla (aynı anda bir tane) çalışır; iptal edilen ya da hata veren işin yarım çıktısı silinir. Yer yetmeyecekse iş başlamaz.
+- Hazır araç: 7-Zip 26.06'nın resmi statik Linux programı (7zz, sha256 sabit) modüle eklendi; dönüştürme için zaten modülde olan ffmpeg kullanılıyor.
+- Güvenlik: arşivdeki `../` yolları klasör dışına yazılamıyor (testli); yalnız Sunucu klasörü içindeki dosyalarla çalışır.
+- Testler (bilgisayarda ve Android emülatöründe): zip/7z/tar.gz açma, içerik birebir aynı, Türkçe adlar, zip-slip, arşiv olmayan dosyada anlaşılır hata, çoklu sıkıştırma, MKV→720p (oran korunuyor), MP3, sessiz videoda hata, süren işi iptal.
+
 ## v0.9.4 — RSS ile otomatik indirme
 
 - Yeni: İndir sekmesinde **RSS ile otomatik indirme** kartı. Dizi/torrent sitesinin RSS (ya da Atom) adresini ekle; filtreye uyan yeni öğeler kendiliğinden İndirmeler'e eklenir (torrent eki, magnet ya da doğrudan link).

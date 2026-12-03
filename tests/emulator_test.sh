@@ -100,7 +100,7 @@ adb push "$PROG" $M/redmi-sunucu >/dev/null
 adb shell chmod 755 $M/service.sh $M/redmi-sunucu
 if [ -n "$EK" ]; then
   for f in "$EK"/*; do adb push "$f" $M/ >/dev/null; done
-  adb shell "chmod 755 $M/tailscaled $M/tailscale $M/aria2c $M/telegram-bot-api $M/video/ld-musl $M/video/qjs $M/video/ffmpeg $M/video/python/bin/python 2>/dev/null; ls -la $M"
+  adb shell "chmod 755 $M/tailscaled $M/tailscale $M/aria2c $M/telegram-bot-api $M/video/ld-musl $M/video/qjs $M/video/ffmpeg $M/video/python/bin/python $M/7zz 2>/dev/null; ls -la $M"
 fi
 adb shell "rm -rf /data/adb/redmi-sunucu"
 # Kablosuz ADB adbd'yi yeniden başlatır ve testin bağlantısını koparır; testte kapalı tut
@@ -150,6 +150,10 @@ if [ -n "$EK" ] && [ -d "$EK/video" ]; then
   kill $SUNUCU 2>/dev/null || true
   echo "$L" | grep -q '"durum":"bitti"' && echo "  GEÇTİ: video indirildi" || { adb shell tail -20 /data/adb/redmi-sunucu/gunluk.txt; echo "KALDI: video indirilemedi"; exit 1; }
   adb shell "ls -la '/sdcard/Sunucu/İndirilenler/'" | grep -q 'deneme.*\.mp4' && echo "  GEÇTİ: dosya İndirilenler'de" || { adb shell "ls -la '/sdcard/Sunucu/İndirilenler/'"; echo "KALDI: dosya yok"; exit 1; }
+fi
+if [ -n "$EK" ] && [ -f "$EK/7zz" ]; then
+  echo "-- Arşiv ve dönüştürme (Android'de 7-Zip + ffmpeg)"
+  FFMPEG="$EK/video/ffmpeg" bash "$KOK/tests/islem_test.sh" http://127.0.0.1:18080 admin "$SIFRE2"
 fi
 if [ -n "$EK" ] && [ -f "$EK/telegram-bot-api" ]; then
   echo "-- Telegram Bot API sunucusu"
