@@ -1196,7 +1196,7 @@ impl Kopru {
                     for (yol, (yuklendi, ts)) in &bilgi.yerel {
                         let Some(k) = g.kayitlar.get_mut(yol) else { continue };
                         let mut d = false;
-                        if k.gordu.is_none() {
+                        if k.gordu.is_none() && k.yuklendi.is_none() {
                             k.gordu = Some(su_an);
                             d = true;
                         }
@@ -1204,6 +1204,13 @@ impl Kopru {
                             // Google'ın yükleme anı gelişten önce görünemez (saat farkı vb.).
                             k.yuklendi = Some(ts.unwrap_or(su_an).max(k.geldi));
                             d = true;
+                        }
+                        // Sunucu ilk kez baktığında zaten yüklenmişse "gördü" anı bilinmez; yüklemeden sonra gösterilmesin.
+                        if let (Some(gr), Some(y)) = (k.gordu, k.yuklendi) {
+                            if gr > y {
+                                k.gordu = None;
+                                d = true;
+                            }
                         }
                         g.degisti |= d;
                     }
