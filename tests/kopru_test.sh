@@ -105,9 +105,17 @@ gec "['tatil.jpg']['yuklendi']" | grep -qx None && echo "  GEÇTİ: henüz yükl
 echo "-- Google'a yüklenenlerin silinmesi"
 YT=$(( ($(date +%s) + 3) * 1000 ))
 sqlite3 "$T/gp/gphotos3.db" "CREATE TABLE local_media(filepath TEXT, dedup_key TEXT);
-  CREATE TABLE remote_media(dedup_key TEXT, remote_media_key TEXT, server_creation_timestamp INTEGER, filename TEXT, size_bytes INTEGER);
+  CREATE TABLE remote_media(dedup_key TEXT, remote_media_key TEXT, server_creation_timestamp INTEGER, filename TEXT, size_bytes INTEGER, quota_charged_bytes INTEGER);
   INSERT INTO local_media VALUES('$H/tatil.jpg','k1'),('$H/yuklenmemis.jpg','k2'),('$H/alt/klip.mp4','k3'),('$T/Sunucu/dis.jpg','k4');
-  INSERT INTO remote_media VALUES('k1','AF1',$YT,'tatil.jpg',300000),('k3','AF3',$YT,'klip.mp4',1000),('k4','AF4',$YT,'dis.jpg',1),('k2','',NULL,'yuklenmemis.jpg',200000);"
+  INSERT INTO remote_media VALUES('k1','AF1',$YT,'tatil.jpg',300000,0),('k3','AF3',$YT,'klip.mp4',1000,0),('k4','AF4',$YT,'dis.jpg',1,1),('k2','',NULL,'yuklenmemis.jpg',200000,0);"
+# Sınırsız yedekleme bekçisi: bir yükleme kotadan düşülmüş (dis.jpg); hesap kotası ayar dosyasından.
+mkdir -p "$T/shared_prefs"
+cat > "$T/shared_prefs/accounts.xml" <<'XML'
+<map><string name="3.account_name">gizli@ornek</string>
+<long name="3.com.google.android.apps.photos.cloudstorage.quota.photos_storage_quota_usage" value="1" />
+<long name="3.com.google.android.apps.photos.cloudstorage.quota.storage_quota_usage" value="5000" />
+<long name="3.com.google.android.apps.photos.cloudstorage.quota.storage_quota_limit" value="16106127360" /></map>
+XML
 # Google Fotoğraflar "Alanı boşalt" ile yüklenmiş videoyu telefondan sildi.
 rm -f "$H/alt/klip.mp4"
 # Eşik 2 sn: gelişin üzerinden daha geçmediyse silinmemeli (eski çekim tarihine rağmen).
@@ -121,6 +129,8 @@ gec "['tatil.jpg']['yuklendi']" | grep -qx $((YT / 1000)) && echo "  GEÇTİ: y�
 gec "['tatil.jpg']['gordu'] is not None" | grep -qx True && echo "  GEÇTİ: Google gördü anı" || kaldi "gördü"
 gec "['tatil.jpg']['sil_zamani'] > 0" | grep -qx True && echo "  GEÇTİ: silinme zamanı gösteriliyor" || kaldi "silinme zamanı"
 gec "['yuklenmemis.jpg']['yuklendi']" | grep -qx None && echo "  GEÇTİ: remote_media_key boş olan yüklenmiş sayılmadı" || kaldi "boş anahtar yüklendi sayıldı"
+panel | jal "(d['durum']['kota']['yuklenen_7g'], d['durum']['kota']['ucretli_7g'], d['durum']['kota']['hesap_limit'])" | grep -qx '(3, 1, 16106127360)' && echo "  GEÇTİ: bekçi kotadan düşüleni ve hesap kotasını gördü" || { panel | jal "d['durum'].get('kota')"; kaldi "kota bekçisi"; }
+bekle 10 "grep -q kota_uyari_ms.*[1-9] '$T/veri/kopru/ayar.json'" && echo "  GEÇTİ: kota uyarısı verildi ve bir daha verilmemek üzere kaydedildi" || kaldi "kota uyarısı"
 bekle 10 "gec \"['alt/klip.mp4']['neden']\" | grep -qx alan" && echo "  GEÇTİ: Alanı boşalt ile silinen tanındı" || { gec "['alt/klip.mp4']"; kaldi "silinme nedeni (alan)"; }
 post /api/kopru/ayar '{"aktif":true,"sil_saat":1,"uyari_gb":0}' >/dev/null
 sleep 2

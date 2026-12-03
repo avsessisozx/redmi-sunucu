@@ -35,11 +35,21 @@ pub struct KopruSecenek {
     pub bildir_yuklendi: bool,
     /// Telefona gelen dosya bu kadar dakikada yüklenmezse uyar (0 = uyarma).
     pub takilma_dk: u32,
+    /// Kotadan düşülen en son yüklemenin anı (ms); bundan yenisi görülünce bir kez uyarılır.
+    pub kota_uyari_ms: u64,
 }
 
 impl Default for KopruSecenek {
     fn default() -> Self {
-        KopruSecenek { aktif: false, sil_saat: 24, uyari_gb: 5, api_anahtari: String::new(), bildir_yuklendi: true, takilma_dk: 30 }
+        KopruSecenek {
+            aktif: false,
+            sil_saat: 24,
+            uyari_gb: 5,
+            api_anahtari: String::new(),
+            bildir_yuklendi: true,
+            takilma_dk: 30,
+            kota_uyari_ms: 0,
+        }
     }
 }
 
@@ -200,6 +210,71 @@ pub struct YuklemeBilgisi {
     pub yerel: HashMap<String, (bool, Option<u64>)>,
     /// (dosya adı, boyut) → yükleme zamanı sn: telefondan kaybolan dosyalar için bulut kaydı.
     pub uzak: HashMap<(String, u64), u64>,
+    /// Sınırsız yedekleme bekçisi (sütun yoksa None).
+    pub kota: Option<KotaBilgisi>,
+}
+
+/// Google Fotoğraflar'ın yüklemeleri kotadan düşüp düşmediği.
+/// remote_media.quota_charged_bytes: sınırsız yedeklemede 0; hak kapanırsa dosya boyutu kadar olur.
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
+pub struct KotaBilgisi {
+    /// Son 7 günde yüklenen dosya sayısı.
+    pub yuklenen_7g: u64,
+    /// Bunlardan kotadan düşülenler.
+    pub ucretli_7g: u64,
+    pub ucretli_bayt_7g: u64,
+    /// Kotadan düşülen en son yüklemenin anı (ms, 0 = yok).
+    pub son_ucretli_ms: u64,
+    /// Google hesabının kota bilgisi (Fotoğraflar uygulamasının ayar dosyasından; yoksa None).
+    pub fotograf_kullanim: Option<u64>,
+    pub hesap_kullanim: Option<u64>,
+    pub hesap_limit: Option<u64>,
+}
+
+impl KotaBilgisi {
+    /// Sınırsız yedekleme çalışıyor mu: son 7 günde kotadan düşülen yükleme yok.
+    pub fn sinirsiz(&self) -> bool {
+        self.ucretli_7g == 0
+    }
+}
+
+/// `Q|<yüklenen>|<ücretli>|<ücretli bayt>|<son ücretli ms>` satırını çözer.
+pub fn kota_coz(cikti: &str) -> Option<KotaBilgisi> {
+    let l = cikti.lines().map(|l| l.trim_end_matches('\r')).find(|l| l.starts_with("Q|"))?;
+    let p: Vec<u64> = l[2..].split('|').map(|x| x.trim().parse().unwrap_or(0)).collect();
+    (p.len() == 4).then(|| KotaBilgisi { yuklenen_7g: p[0], ucretli_7g: p[1], ucretli_bayt_7g: p[2], son_ucretli_ms: p[3], ..Default::default() })
+}
+
+/// Google Fotoğraflar'ın accounts.xml'inden kota değerlerini okur (yalnız bu üç anahtar; başka hesap bilgisi okunmaz).
+/// Birden çok hesap varsa en çok Fotoğraflar kotası kullananınki alınır.
+pub fn hesap_kotasi(xml: &str) -> (Option<u64>, Option<u64>, Option<u64>) {
+    let mut hesaplar: HashMap<String, [Option<u64>; 3]> = HashMap::new();
+    for (i, anahtar) in ["photos_storage_quota_usage", "storage_quota_usage", "storage_quota_limit"].iter().enumerate() {
+        let iz = format!("cloudstorage.quota.{anahtar}\" value=\"");
+        let mut kalan = xml;
+        while let Some(k) = kalan.find(&iz) {
+            let once = &kalan[..k];
+            let on_ek = once.rsplit("name=\"").next().unwrap_or("").split('.').next().unwrap_or("").to_string();
+            let son = &kalan[k + iz.len()..];
+            let deger = son.split('"').next().and_then(|d| d.parse::<u64>().ok());
+            hesaplar.entry(on_ek).or_default()[i] = deger;
+            kalan = son;
+        }
+    }
+    hesaplar
+        .into_values()
+        .max_by_key(|h| (h[0].unwrap_or(0), h[2].unwrap_or(0)))
+        .map(|h| (h[0], h[1], h[2]))
+        .unwrap_or((None, None, None))
+}
+
+pub fn kota_mesaji(k: &KotaBilgisi) -> String {
+    format!(
+        "⚠️ Google Fotoğraflar artık yüklemeleri kotandan düşüyor: son 7 günde {} dosya, {}. Sınırsız yedekleme kapanmış olabilir.\n\
+         Köprü çalışmaya devam ediyor; yüklenenler hesabındaki alanı dolduracak. Durdurmak istersen panelden köprüyü kapat.",
+        k.ucretli_7g,
+        crate::telegram::boyut_yaz(k.ucretli_bayt_7g)
+    )
 }
 
 #[derive(Default)]
@@ -230,6 +305,8 @@ pub struct KopruDurum {
     pub son_gelenler: Vec<GelenDosya>,
     /// Şu an gelen dosyalar.
     pub aktarim: Vec<Aktarim>,
+    /// Sınırsız yedekleme bekçisi.
+    pub kota: Option<KotaBilgisi>,
 }
 
 #[derive(Clone)]
@@ -1115,8 +1192,25 @@ impl Kopru {
         if matches!(&sonuc, Err(e) if e.contains("no such column")) {
             sonuc = self.sqlite_calistir(&db_yolu, &eski_sorgu).await;
         }
+        // Sınırsız yedekleme bekçisi: ayrı sorgu (sütun yoksa yalnız bu kısım atlanır).
+        let yedi_gun_once = simdi().saturating_sub(7 * 24 * 3600) * 1000;
+        let kota_sorgu = format!(
+            "SELECT 'Q', COUNT(*), COALESCE(SUM(CASE WHEN COALESCE(quota_charged_bytes, 0) > 0 THEN 1 ELSE 0 END), 0), \
+             COALESCE(SUM(COALESCE(quota_charged_bytes, 0)), 0), \
+             COALESCE(MAX(CASE WHEN COALESCE(quota_charged_bytes, 0) > 0 THEN server_creation_timestamp END), 0) \
+             FROM remote_media WHERE COALESCE(remote_media_key, '') <> '' AND server_creation_timestamp >= {yedi_gun_once};"
+        );
+        let mut kota = self.sqlite_calistir(&db_yolu, &kota_sorgu).await.ok().and_then(|c| kota_coz(&c));
+        if let Some(k) = kota.as_mut() {
+            let xml = self.ayar.gphotos_klasoru.parent().map(|p| p.join("shared_prefs/accounts.xml"));
+            if let Some(x) = xml.and_then(|x| std::fs::read_to_string(x).ok()) {
+                (k.fotograf_kullanim, k.hesap_kullanim, k.hesap_limit) = hesap_kotasi(&x);
+            }
+        }
         let _ = std::fs::remove_dir_all(&kopya);
-        Ok(sorgu_coz(&sonuc?))
+        let mut bilgi = sorgu_coz(&sonuc?);
+        bilgi.kota = kota;
+        Ok(bilgi)
     }
 
     async fn sqlite_calistir(&self, db: &Path, sorgu: &str) -> Result<String, String> {
@@ -1173,6 +1267,7 @@ impl Kopru {
         let arananlar: Vec<(String, u64)> = kaybolanlar.iter().map(|(_, a, b)| (a.clone(), *b)).collect();
         // 2. Google'ın veritabanı.
         let mut uzak = HashMap::new();
+        let mut kota: Option<KotaBilgisi> = None;
         let mut db_okundu = false;
         match self.yukleme_durumlari(&arananlar).await {
             Ok(bilgi) => {
@@ -1231,7 +1326,9 @@ impl Kopru {
                     }
                 }
                 uzak = bilgi.uzak;
+                kota = bilgi.kota.clone();
                 let mut d = kilit(&self.durum);
+                d.kota = bilgi.kota;
                 d.yuklenen = yuklenen.saturating_sub(silinen);
                 d.bekleyen = durumlar.len() as u64 - yuklenen;
                 d.silinen_toplam += silinen;
@@ -1271,6 +1368,14 @@ impl Kopru {
         }
         self.bildirimler(&s, su_an).await;
         self.gecmis_kaydet();
+        // Sınırsız yedekleme bekçisi: kotadan düşülen yeni bir yükleme görülünce bir kez uyar.
+        if let Some(k) = kota.filter(|k| !k.sinirsiz() && k.son_ucretli_ms > s.kota_uyari_ms) {
+            let metin = kota_mesaji(&k);
+            uyari!("{metin}");
+            let _ = self.telegram.sahibe_yaz(&metin).await;
+            kilit(&self.secenek).kota_uyari_ms = k.son_ucretli_ms;
+            self.secenek_kaydet();
+        }
         // Boş alan uyarısı (12 saatte en çok bir kez).
         if s.uyari_gb > 0 {
             if let Some(disk) = crate::web::disk_bilgisi(&self.ayar.hedef) {
@@ -1513,6 +1618,25 @@ mod testler {
         assert_eq!(b.uzak.get(&("CMYLMZ (2008).mp4".to_string(), 624415298)), Some(&1796323425));
         assert_eq!(b.uzak.len(), 1); // zamanı 0 olan sayılmaz
         assert_eq!(sql_metin("Ali'nin.jpg"), "'Ali''nin.jpg'");
+    }
+
+    #[test]
+    fn kota_bekcisi() {
+        let k = kota_coz("Q|12|0|0|0\r\n").unwrap();
+        assert!(k.sinirsiz());
+        assert_eq!(k.yuklenen_7g, 12);
+        let k = kota_coz("bir şey\r\nQ|5|2|300000000|1796323425452\r\n").unwrap();
+        assert!(!k.sinirsiz());
+        assert_eq!((k.ucretli_7g, k.ucretli_bayt_7g, k.son_ucretli_ms), (2, 300000000, 1796323425452));
+        assert!(kota_coz("Q|1|2\n").is_none());
+        assert!(kota_mesaji(&k).contains("2 dosya"));
+        let xml = r#"<map><string name="44.account_name">gizli</string>
+            <long name="44.com.google.android.apps.photos.cloudstorage.quota.photos_storage_quota_usage" value="0" />
+            <long name="44.com.google.android.apps.photos.cloudstorage.quota.storage_quota_usage" value="87773092" />
+            <long name="44.com.google.android.apps.photos.cloudstorage.quota.storage_quota_limit" value="16106127360" />
+            <long name="7.com.google.android.apps.photos.cloudstorage.quota.storage_quota_limit" value="1" /></map>"#;
+        assert_eq!(hesap_kotasi(xml), (Some(0), Some(87773092), Some(16106127360)));
+        assert_eq!(hesap_kotasi("<map/>"), (None, None, None));
     }
 
     #[test]

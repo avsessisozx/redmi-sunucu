@@ -1,3 +1,11 @@
+## v0.9.1 — Sınırsız yedekleme bekçisi
+
+- Yeni: Köprü kartında **Sınırsız yedekleme: çalışıyor / kapanmış olabilir** satırı. Google Fotoğraflar her yüklenen dosya için hesabın kotasından ne kadar düştüğünü kendi veritabanında tutuyor (`remote_media.quota_charged_bytes`); sınırsız yedeklemede bu 0. Bekçi son 7 günde yüklenenlere bakar.
+- Yeni: Kotadan düşülen yeni bir yükleme görülünce Telegram'dan **tek uyarı** ("Google Fotoğraflar artık yüklemeleri kotandan düşüyor"). Köprü durmaz; karar sende.
+- Yeni: Köprü kartında **Google hesabı** kullanımı ve sınırı (ör. 84 MB / 15 GB · Fotoğraflar 0 B), Fotoğraflar uygulamasının ayar dosyasından; o dosyadan yalnız bu üç sayı okunur.
+- Telefonda doğrulandı: 779 yüklenmiş dosya, 21 GB, kotadan düşülen 0 bayt.
+- Testler: kotadan düşülen yüklemeyi görme, hesap kotası, uyarının bir kez verilip kaydedilmesi (uçtan uca); satır ve ayar dosyası çözümü (birim).
+
 ## v0.9.0 — Torrent'te dosya seçme
 
 - Yeni: İndir sekmesinde torrent satırında **Dosyalar (seçili/toplam)** düğmesi. Açılan listede dosyaları işaretle, süz (ör. "S01E03", "mkv"), **Kaydet ve indir**. İndirme sürerken de değiştirilebilir; seçilmeyenler inmez, bitince yarım parçaları silinir.
