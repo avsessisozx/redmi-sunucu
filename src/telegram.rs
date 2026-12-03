@@ -25,6 +25,32 @@ use tokio::sync::{Notify, Semaphore};
 
 /// Yerel Bot API sunucusunda yüklenebilecek en büyük dosya.
 pub const EN_BUYUK: u64 = 2000 * 1024 * 1024;
+/// Bundan büyük dosyalar bu boyutta parçalara (ad.001, ad.002 …) bölünerek gönderilir.
+/// 7-Zip ".001" dosyasını açınca parçaları birleştirir.
+const PARCA: u64 = 1900 * 1024 * 1024;
+/// Parçalanarak gönderilebilecek en büyük dosya.
+pub const BOLME_SINIRI: u64 = 100 * 1024 * 1024 * 1024;
+
+/// Parça boyutu; testler RS_TG_PARCA ile küçültür (o zaman tek parça sınırı da odur).
+fn parca_boyutu() -> Option<u64> {
+    std::env::var("RS_TG_PARCA").ok().and_then(|s| s.parse::<u64>().ok()).filter(|b| *b > 0)
+}
+
+/// Tek parça gönderilebilecek en büyük dosya.
+pub fn tek_parca_siniri() -> u64 {
+    parca_boyutu().unwrap_or(EN_BUYUK)
+}
+
+/// (başlangıç, uzunluk) parçaları.
+pub fn parca_plani(boyut: u64, parca: u64) -> Vec<(u64, u64)> {
+    (0..boyut.div_ceil(parca.max(1))).map(|i| (i * parca, parca.min(boyut - i * parca))).collect()
+}
+
+/// "film.mkv" → "film.mkv.001" (1000'den çok parçada hane sayısı artar).
+pub fn parca_adi(ad: &str, sira: usize, adet: usize) -> String {
+    let hane = adet.to_string().len().max(3);
+    format!("{ad}.{:0hane$}", sira + 1)
+}
 const RESOLV: &str = "/dev/resolv.conf";
 const BULUT: &str = "https://api.telegram.org";
 
@@ -311,7 +337,7 @@ fn yardim_metni(grup_mesajlari: Option<bool>) -> String {
          Beni bir gruba ekle, gruba link at: telefon indirir, ben dosyayı o gruba yüklerim, telefondaki kopya silinir.\n\n\
          • YouTube, Instagram, X, TikTok… linkinde kalite seçtiririm.\n\
          • Doğrudan dosya linki, torrent ve magnet de olur.\n\
-         • En büyük dosya 2 GB.\n\n\
+         • 2 GB'tan büyük dosyalar parça parça (.001, .002…) gelir; hepsini indirip 7-Zip ile .001'i açınca birleşir.\n\n\
          /durum – telefonun durumu\n/isler – süren işler\n/yardim – bu mesaj",
     );
     if grup_mesajlari == Some(false) {
@@ -474,8 +500,8 @@ impl Telegram {
             None => return Err("Bu grup botun listesinde yok.".into()),
         };
         let boyut = std::fs::metadata(&yol).map_err(|e| format!("dosya okunamadı: {e}"))?.len();
-        if boyut > EN_BUYUK {
-            return Err(format!("Dosya {} ; Telegram'a en çok 2 GB yüklenebilir.", boyut_yaz(boyut)));
+        if boyut > BOLME_SINIRI {
+            return Err(format!("Dosya {}; en çok {} gönderilebilir.", boyut_yaz(boyut), boyut_yaz(BOLME_SINIRI)));
         }
         let ad = yol.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
         let id = yeni_id("t");
@@ -493,7 +519,7 @@ impl Telegram {
         let id2 = id.clone();
         tokio::spawn(async move {
             ben.is_guncelle(&id2, |x| x.asama = "Telegram'a yükleniyor".into());
-            let sonuc = ben.yukle(sohbet, None, &yol, &ad).await;
+            let sonuc = ben.gonder(&id2, sohbet, None, None, &yol, &ad).await;
             if sil {
                 let _ = tokio::fs::remove_file(&yol).await;
                 // Panelden gelen dosyanın geçici alt klasörü de gitsin.
@@ -1120,7 +1146,7 @@ impl Telegram {
             if let Some(b) = s["boyut"].as_u64() {
                 yazi.push_str(&format!(" · {}", boyut_yaz(b)));
                 if b > EN_BUYUK {
-                    yazi.push_str(" ⚠️");
+                    yazi.push_str(" ✂️");
                 }
             }
             let veri = format!("s|{kisa}|{id}");
@@ -1399,9 +1425,9 @@ impl Telegram {
                 _ => {}
             }
             let (inen, toplam, hiz) = g.as_ref().map(|g| (g.inen, g.toplam, g.hiz)).unwrap_or((0, 0, 0));
-            if toplam > EN_BUYUK && v["bittorrent"].is_null() {
+            if toplam > BOLME_SINIRI && v["bittorrent"].is_null() {
                 let _ = self.indirici.iptal(&gid).await;
-                let h = format!("Dosya {}; Telegram'a en çok 2 GB yüklenebilir.", boyut_yaz(toplam));
+                let h = format!("Dosya {}; en çok {} gönderilebilir.", boyut_yaz(toplam), boyut_yaz(BOLME_SINIRI));
                 self.duzenle(sohbet, dm, &format!("❌ <b>{}</b>\n{}", kacis(&ad), kacis(&h)), None).await;
                 self.is_bitir(is_id, "hata", "Hata", Some(h));
                 return;
@@ -1436,7 +1462,7 @@ impl Telegram {
 
     // ---------- Yükleme ----------
 
-    /// Dosyaları gruba yükler, sonra telefondan siler. 2 GB'tan büyük olanlar telefonda kalır.
+    /// Dosyaları gruba yükler, sonra telefondan siler. 2 GB'tan büyükler parça parça gider.
     async fn yukle_ve_sil(&self, is_id: &str, sohbet: i64, dm: i64, yanit: i64, dosyalar: Vec<PathBuf>, baslik: &str) {
         let toplam: u64 = dosyalar.iter().filter_map(|d| std::fs::metadata(d).ok()).map(|m| m.len()).sum();
         let adet = dosyalar.len();
@@ -1448,12 +1474,6 @@ impl Telegram {
             }
             let ad = d.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
             let boyut = std::fs::metadata(d).map(|m| m.len()).unwrap_or(0);
-            if boyut > EN_BUYUK {
-                let goreli = d.strip_prefix(&self.kok).map(|p| p.display().to_string()).unwrap_or(ad.clone());
-                kalan.push(goreli);
-                hatalar.push(format!("{ad}: {} (2 GB sınırı)", boyut_yaz(boyut)));
-                continue;
-            }
             let sira = if adet > 1 { format!(" ({}/{adet})", i + 1) } else { String::new() };
             self.is_guncelle(is_id, |x| {
                 x.durum = "yukleniyor".into();
@@ -1463,7 +1483,7 @@ impl Telegram {
             });
             self.duzenle(sohbet, dm, &format!("⬆️ <b>{}</b>\nTelegram'a yükleniyor{sira} · {}", kacis(&kisalt(&ad, 200)), boyut_yaz(boyut)), None).await;
             let aciklama = if adet == 1 { baslik.to_string() } else { ad.clone() };
-            if let Err(e) = self.yukle(sohbet, Some(yanit), d, &aciklama).await {
+            if let Err(e) = self.gonder(is_id, sohbet, Some(dm), Some(yanit), d, &aciklama).await {
                 uyari!("Telegram'a yüklenemedi ({ad}): {e}");
                 hatalar.push(format!("{ad}: {e}"));
                 let goreli = d.strip_prefix(&self.kok).map(|p| p.display().to_string()).unwrap_or(ad.clone());
@@ -1541,6 +1561,73 @@ impl Telegram {
             && std::fs::metadata(hedef).map(|m| m.len() > 0 && m.len() < 200 * 1024).unwrap_or(false)
     }
 
+    /// Dosyayı gönderir; tek parça sınırını aşıyorsa parça parça. `dm`: ilerlemenin yazılacağı mesaj.
+    async fn gonder(&self, is_id: &str, sohbet: i64, dm: Option<i64>, yanit: Option<i64>, dosya: &Path, aciklama: &str) -> Result<(), String> {
+        let boyut = std::fs::metadata(dosya).map_err(|e| format!("dosya okunamadı: {e}"))?.len();
+        if boyut <= tek_parca_siniri() {
+            return self.yukle(sohbet, yanit, dosya, aciklama).await;
+        }
+        if boyut > BOLME_SINIRI {
+            return Err(format!("{}; en çok {} gönderilebilir", boyut_yaz(boyut), boyut_yaz(BOLME_SINIRI)));
+        }
+        self.parcali_yukle(is_id, sohbet, dm, yanit, dosya, aciklama, boyut).await
+    }
+
+    /// Büyük dosyayı parça parça yükler; diskte aynı anda yalnız bir parça bulunur. Asıl dosyaya dokunmaz.
+    #[allow(clippy::too_many_arguments)]
+    async fn parcali_yukle(&self, is_id: &str, sohbet: i64, dm: Option<i64>, yanit: Option<i64>, dosya: &Path, aciklama: &str, boyut: u64) -> Result<(), String> {
+        let ad = dosya.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_else(|| "dosya".into());
+        let plan = parca_plani(boyut, parca_boyutu().unwrap_or(PARCA));
+        let adet = plan.len();
+        let klasor = self.klasor.join("parca");
+        tokio::fs::create_dir_all(&klasor).await.map_err(|e| format!("parça klasörü açılamadı: {e}"))?;
+        if let Some(d) = crate::web::disk_bilgisi(&klasor) {
+            if d.bos < plan[0].1 + 64 * 1024 * 1024 {
+                return Err(format!("parça için telefonda yer yok ({} gerekiyor, {} boş)", boyut_yaz(plan[0].1), boyut_yaz(d.bos)));
+            }
+        }
+        bilgi!("Telegram: {ad} ({}) {adet} parçada gönderiliyor.", boyut_yaz(boyut));
+        for (i, (bas, uz)) in plan.into_iter().enumerate() {
+            if self.iptal_mi(is_id) {
+                return Err("iptal edildi".into());
+            }
+            let parca = klasor.join(parca_adi(&ad, i, adet));
+            let (kaynak, hedef) = (dosya.to_path_buf(), parca.clone());
+            let yazildi = tokio::task::spawn_blocking(move || -> std::io::Result<()> {
+                use std::io::{Read, Seek, SeekFrom};
+                let mut f = std::fs::File::open(&kaynak)?;
+                f.seek(SeekFrom::Start(bas))?;
+                let mut h = std::fs::File::create(&hedef)?;
+                if std::io::copy(&mut f.take(uz), &mut h)? != uz {
+                    return Err(std::io::Error::other("dosya beklenenden kısa"));
+                }
+                h.sync_all()
+            })
+            .await
+            .map_err(|e| e.to_string())
+            .and_then(|r| r.map_err(|e| e.to_string()));
+            if let Err(e) = yazildi {
+                let _ = tokio::fs::remove_file(&parca).await;
+                return Err(format!("parça {}/{adet} yazılamadı: {e}", i + 1));
+            }
+            let asama = format!("Telegram'a yükleniyor · parça {}/{adet}", i + 1);
+            self.is_guncelle(is_id, |x| {
+                x.durum = "yukleniyor".into();
+                x.asama = asama.clone();
+                x.inen = bas;
+                x.toplam = boyut;
+            });
+            if let Some(m) = dm {
+                self.duzenle(sohbet, m, &format!("⬆️ <b>{}</b>\n{asama} · {}", kacis(&kisalt(&ad, 200)), boyut_yaz(boyut)), None).await;
+            }
+            let acik = format!("{}\n📦 Parça {}/{adet} · hepsini indirip 7-Zip ile .001'i aç", kisalt(aciklama, 800), i + 1);
+            let sonuc = self.yukle(sohbet, yanit, &parca, &acik).await;
+            let _ = tokio::fs::remove_file(&parca).await;
+            sonuc.map_err(|e| format!("parça {}/{adet}: {e}", i + 1))?;
+        }
+        Ok(())
+    }
+
     /// Tek dosyayı yükler: mp4 → video (oynatılabilir), ses → müzik, diğerleri → belge.
     async fn yukle(&self, sohbet: i64, yanit: Option<i64>, dosya: &Path, aciklama: &str) -> Result<(), String> {
         let _izin = self.yukleme_sira.acquire().await.map_err(|e| e.to_string())?;
@@ -1614,6 +1701,19 @@ enum Calisma {
 #[cfg(test)]
 mod testler {
     use super::*;
+
+    #[test]
+    fn parcalar() {
+        assert_eq!(parca_plani(10, 4), vec![(0, 4), (4, 4), (8, 2)]);
+        assert_eq!(parca_plani(8, 4), vec![(0, 4), (4, 4)]);
+        assert!(parca_plani(0, 4).is_empty());
+        let p = parca_plani(5 * 1024 * 1024 * 1024 + 7, PARCA);
+        assert_eq!(p.len(), 3);
+        assert_eq!(p.iter().map(|x| x.1).sum::<u64>(), 5 * 1024 * 1024 * 1024 + 7);
+        assert!(p.iter().all(|x| x.1 <= EN_BUYUK));
+        assert_eq!(parca_adi("film.mkv", 0, 3), "film.mkv.001");
+        assert_eq!(parca_adi("a", 1233, 1500), "a.1234");
+    }
 
     #[test]
     fn link_bulma() {

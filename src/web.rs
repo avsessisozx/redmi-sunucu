@@ -835,8 +835,8 @@ async fn api_telegram_yukle(
             match alan.chunk().await {
                 Ok(Some(parca)) => {
                     boyut += parca.len() as u64;
-                    if boyut > crate::telegram::EN_BUYUK {
-                        hata = Some(kotu("Dosya 2 GB'tan büyük; Telegram'a yüklenemez."));
+                    if boyut > crate::telegram::BOLME_SINIRI {
+                        hata = Some(kotu("Dosya 100 GB'tan büyük; gönderilemez."));
                         break;
                     }
                     if let Err(e) = f.write_all(&parca).await {

@@ -1,3 +1,10 @@
+## v0.9.3 — 2 GB'tan büyük dosyalar parça parça
+
+- Yeni: Telegram'a 2 GB'tan büyük dosya artık parça parça gider: `film.mkv.001`, `.002`… (her biri en çok 1,9 GB). Hepsini indirip 7-Zip ile `.001`'i açınca tek dosya olur (ya da Windows'ta `copy /b film.mkv.001+film.mkv.002 film.mkv`). Her parçanın açıklamasında "Parça 1/3" yazar.
+- Telefonda aynı anda yalnız bir parça kadar ek yer kullanılır; parça gidince silinir, asıl dosya hepsi gidince silinir. Yer yetmezse dosya telefonda kalır ve neden yazılır.
+- Düzelen: 2 GB'tan büyük doğrudan link indirmesi artık iptal edilmiyor; panelden 2 GB üstü dosya gönderilebiliyor (sınır 100 GB). Video kalite seçiminde 2 GB üstü seçenekler ✂️ ile işaretli.
+- Testler: 7 MB dosya 3 MB parça boyutuyla 3 parça; adlar, boyutlar ve birleşince asılla birebir aynı içerik; parça ve asıl dosya temizleniyor.
+
 ## v0.9.2 — İkinci kopya
 
 - Yeni: Köprü ayarlarında **İkinci kopya** seçimi. Seçilen cihaz (genelde bilgisayar) köprüye gelen fotoğrafları da alır; o cihaz bir dosyayı almadan o dosya telefondan silinmez (Google'a yüklenmiş olsa da). Böylece diğer telefondan gelen fotoğrafların Google dışında bir kopyası da olur.

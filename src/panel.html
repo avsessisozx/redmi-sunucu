@@ -426,7 +426,7 @@
           <select class="secim" id="tgGrup"></select>
           <div class="araclar">
             <label class="dugme birincil" id="tgDosyaEtiket"><svg class="ik"><use href="#i-yukle"/></svg>Bilgisayardan seç<input type="file" id="tgDosya" multiple hidden></label>
-            <span class="etiket">ya da buraya sürükle · en çok 2 GB</span>
+            <span class="etiket">ya da buraya sürükle · 2 GB'tan büyükler parça parça gider</span>
           </div>
           <div class="cubuk gizli akar" id="tgCubuk"><div style="width:0"></div></div>
           <div class="etiket" id="tgIlerleme">Telefondaki bir dosyayı göndermek için Dosyalar sekmesinde dosyanın yanındaki <svg class="ik" style="width:14px;height:14px;vertical-align:-2px"><use href="#i-gonder"/></svg> düğmesine bas.</div>
@@ -1030,7 +1030,7 @@ function tgDosyaGonder(dosyalar) {
   if (!dosyalar || !dosyalar.length) return;
   if (!tgHazir()) { mesaj('Önce botu kur ve bir gruba ekle.'); return; }
   const sohbet = $('#tgGrup').value; if (!sohbet) { mesaj('Grup seç.'); return; }
-  for (const d of dosyalar) if (d.size > 2000 * 1024 * 1024) { mesaj(d.name + ': 2 GB\'tan büyük, Telegram kabul etmez.'); return; }
+  for (const d of dosyalar) if (d.size > 100 * 1024 * 1024 * 1024) { mesaj(d.name + ': 100 GB\'tan büyük, gönderilemez.'); return; }
   const f = new FormData(); for (const d of dosyalar) f.append('dosya', d, d.name);
   const x = new XMLHttpRequest(), cubuk = $('#tgCubuk'), bilgi = $('#tgIlerleme'), eski = bilgi.innerHTML;
   x.open('POST', '/api/telegram/yukle?sohbet=' + encodeURIComponent(sohbet));

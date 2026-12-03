@@ -9,6 +9,7 @@ Test uçları:
   POST /_ekle    gövde: güncelleme (JSON)       -> getUpdates kuyruğuna eklenir
   GET  /_kayit                                    -> yapılan bütün çağrılar
 """
+import hashlib
 import json
 import os
 import sys
@@ -97,6 +98,10 @@ class Isleyici(BaseHTTPRequestHandler):
                 if y is not None:
                     kayit_g[alan + "_var"] = os.path.isfile(y)
                     kayit_g[alan + "_boyut"] = os.path.getsize(y) if os.path.isfile(y) else -1
+                    if os.path.isfile(y) and os.path.getsize(y) < 64 * 1024 * 1024:
+                        with open(y, "rb") as f:
+                            kayit_g[alan + "_icerik"] = f.read().hex() if alan == "document" and y.split(".")[-1].isdigit() else None
+                            kayit_g[alan + "_md5"] = hashlib.md5(bytes.fromhex(kayit_g[alan + "_icerik"])).hexdigest() if kayit_g[alan + "_icerik"] else None
             if yontem != "sendMessage" and g.get("video") and not kayit_g.get("video_var"):
                 with kilit:
                     kayit.append(kayit_g)

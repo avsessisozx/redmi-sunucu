@@ -46,9 +46,12 @@ bekle() {
 # Bulut çıkışı (logOut) için ikinci sahte sunucu
 python3 "$KOK/tests/sahte_telegram.py" --http-port=18081 &
 export RS_TELEGRAM_BULUT=http://127.0.0.1:18081
+# Parça boyutu 3 MB: 2 MB'lık zip tek parça, 7 MB'lık dosya 3 parça gider.
+export RS_TG_PARCA=3000000
 
 # Test dosyaları: zip, mp4 ve içinde video olan bir sayfa
 head -c 2097152 /dev/urandom > "$T/www/deneme.zip"
+head -c 7340032 /dev/urandom > "$T/www/buyuk.bin"
 "$EK/video/ffmpeg" -loglevel error -f lavfi -i testsrc=duration=3:size=320x240:rate=25 -f lavfi -i sine=duration=3 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$T/www/klip.mp4"
 echo '<html><head><title>Deneme sayfasi</title></head><body><video src="klip.mp4" controls></video></body></html>' > "$T/www/sayfa.html"
 (cd "$T/www" && exec python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1) &
@@ -83,6 +86,23 @@ bekle 60 "any(c['yontem']=='sendDocument' and c['govde'].get('chat_id')==-100 an
 sleep 2
 [ ! -e "$T/Sunucu/İndirilenler/deneme.zip" ] && echo "  GEÇTİ: telefondaki kopya silindi" || kaldi "zip silinmedi"
 curl $A $API/api/telegram | grep -q '"durum":"bitti"' && echo "  GEÇTİ: iş bitti olarak görünüyor" || kaldi "iş durumu"
+
+echo "-- Büyük dosya → parça parça"
+ekle '{"message":{"message_id":12,"from":{"id":111},"chat":{"id":-100,"type":"supergroup","title":"Deneme Grubu"},"text":"http://127.0.0.1:8765/buyuk.bin"}}'
+bekle 60 "sum(1 for c in k if c['yontem']=='sendDocument' and '/buyuk.bin.0' in c['govde'].get('document','')) >= 3" && echo "  GEÇTİ: 3 parça gönderildi" || { kayit; kaldi "parçalar gönderilmedi"; }
+PARCA_OK="$(kayit | python3 -c "
+import json,sys,hashlib
+k=[c for c in json.load(sys.stdin) if c['yontem']=='sendDocument' and '/buyuk.bin.0' in c['govde'].get('document','')]
+adlar=[c['govde']['document'].rsplit('/',1)[1] for c in k]
+boy=[c['document_boyut'] for c in k]
+veri=b''.join(bytes.fromhex(c['document_icerik']) for c in k)
+asil=open(sys.argv[1],'rb').read()
+print(adlar==['buyuk.bin.001','buyuk.bin.002','buyuk.bin.003'] and boy==[3000000,3000000,1340032] and veri==asil and all('Parça' in c['govde'].get('caption','') for c in k))
+" "$T/www/buyuk.bin")"
+[ "$PARCA_OK" = True ] && echo "  GEÇTİ: parça adları, boyutları ve birleşik içerik doğru" || { kayit | python3 -c "import json,sys; [print(c['govde'].get('document'), c.get('document_boyut')) for c in json.load(sys.stdin) if c['yontem']=='sendDocument']"; kaldi "parçalar hatalı"; }
+sleep 2
+[ ! -e "$T/Sunucu/İndirilenler/buyuk.bin" ] && echo "  GEÇTİ: asıl dosya yüklendikten sonra silindi" || kaldi "büyük dosya kaldı"
+[ -z "$(find "$T/veri/telegram/parca" -type f 2>/dev/null)" ] && echo "  GEÇTİ: parça kalmadı" || kaldi "parça dosyası kaldı"
 
 echo "-- Video sayfası → kalite düğmeleri → gruba video"
 ekle '{"message":{"message_id":11,"from":{"id":111},"chat":{"id":-100,"type":"supergroup","title":"Deneme Grubu"},"text":"http://127.0.0.1:8765/sayfa.html"}}'
