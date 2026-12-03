@@ -812,6 +812,11 @@ impl Kopru {
                 .env("STMONITORED", "yes")
                 .stdin(std::process::Stdio::null())
                 .kill_on_drop(true);
+            // Android'de Go, kök sertifikaları /etc/ssl altında bulamaz; relay ve
+            // global keşif "x509: unknown authority" ile düşer. Sistem deposunu göster.
+            if let Some(d) = sertifika_klasoru() {
+                komut.env("SSL_CERT_DIR", d);
+            }
             match gunluk.and_then(|g| Ok((g.try_clone()?, g))) {
                 Ok((a, b)) => {
                     komut.stdout(a).stderr(b);
@@ -1357,6 +1362,13 @@ impl Kopru {
 }
 
 /// Yüklenmeyi bekleyen dosya varken kontrol aralığı (testler RS_KOPRU_ARALIK ile kısaltır).
+/// Android'in kök sertifika klasörü (Android 14+ APEX, öncesi /system). Yoksa None.
+fn sertifika_klasoru() -> Option<&'static str> {
+    ["/apex/com.android.conscrypt/cacerts", "/system/etc/security/cacerts"]
+        .into_iter()
+        .find(|d| std::fs::read_dir(d).map(|mut r| r.next().is_some()).unwrap_or(false))
+}
+
 fn kisa_aralik() -> Duration {
     Duration::from_secs(std::env::var("RS_KOPRU_ARALIK").ok().and_then(|s| s.parse::<u64>().ok()).unwrap_or(60))
 }

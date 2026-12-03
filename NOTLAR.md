@@ -1,3 +1,7 @@
+## v0.8.3 — Köprü internetten de çalışır
+
+- Düzeltme: telefondaki Syncthing relay ve global keşif sunucularına bağlanamıyordu ("x509: certificate signed by unknown authority"); köprü yalnız aynı Wi-Fi'de çalışıyordu. Syncthing artık Android'in kök sertifika klasörüyle (`/apex/com.android.conscrypt/cacerts` ya da `/system/etc/security/cacerts`) başlatılıyor; ev dışındaki cihazlar da telefona relay üzerinden ulaşabilir.
+
 ## v0.8.2 — Köprüde her dosyanın izi
 
 - Yeni: **Dosya geçmişi** (Panel → Köprü). Her dosya için: telefona geldiği saat → Google Fotoğraflar'ın gördüğü an → buluta yüklendiği an (Google'ın kendi kaydından) → telefondan ne zaman silineceği ya da silindiyse **nedeni**:
