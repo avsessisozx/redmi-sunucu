@@ -534,6 +534,9 @@
           <label class="alan-ad">Boş yer bu kadar GB'ın altına inerse Telegram'dan uyar (0: uyarma)<input type="number" id="kpUyari" min="0" max="1000" inputmode="numeric"></label>
           <label class="anahtar"><input type="checkbox" id="kpBildir"><span class="kol"></span><span>Dosyalar Google'a yüklenince Telegram'dan haber ver</span></label>
           <label class="alan-ad">Gelen dosya bu kadar dakikada Google'a yüklenmezse Telegram'dan uyar (0: uyarma)<input type="number" id="kpTakilma" min="0" max="10080" inputmode="numeric"></label>
+          <label class="alan-ad">İkinci kopya: dosya bu cihaza da gitmeden telefondan silinmesin
+            <select class="secim" id="kpKopya"><option value="">Kapalı</option></select></label>
+          <p class="etiket" style="margin:0">Seçilen cihaz (genelde bilgisayar) köprü klasörlerini önerilen klasör olarak görür. Orada <b>Yalnızca Al</b> olarak kabul et ve Gelişmiş'te <b>Silmeleri yok say</b>'ı aç. O cihaz kapalıyken dosyalar telefonda bekler; Google Fotoğraflar'ın "Alanı boşalt"ı bu korumanın dışındadır.</p>
           <div class="araclar"><button id="kpKaydet" class="birincil"><svg class="ik"><use href="#i-yenile"/></svg>Kaydet</button></div>
         </div>
       </details>
@@ -1122,6 +1125,7 @@ async function kopruYukle() {
     <div><span>Boş yer</span><span>${kp.disk ? boyut(kp.disk.bos) : '-'}</span></div>
     ${d.kota ? `<div><span>Sınırsız yedekleme</span><span class="${d.kota.ucretli_7g ? 'kirmizi' : 'yesil'}">${d.kota.ucretli_7g ? 'kapanmış olabilir: son 7 günde ' + d.kota.ucretli_7g + ' dosya kotadan düşüldü (' + boyut(d.kota.ucretli_bayt_7g) + ')' : 'çalışıyor' + (d.kota.yuklenen_7g ? ' · son 7 günde ' + d.kota.yuklenen_7g + ' dosya, kotaya 0 B' : '')}</span></div>` : ''}
     ${d.kota && d.kota.hesap_limit ? `<div><span>Google hesabı</span><span>${boyut(d.kota.hesap_kullanim || 0)} / ${boyut(d.kota.hesap_limit)}${d.kota.fotograf_kullanim != null ? ' · Fotoğraflar ' + boyut(d.kota.fotograf_kullanim) : ''}</span></div>` : ''}
+    ${d.kopya ? `<div><span>İkinci kopya</span><span class="${d.kopya.hata ? 'kirmizi' : d.kopya.bekleyen ? 'sari' : 'yesil'}">${kacis(((kp.cihazlar || []).find(c => c.id === s.kopya_cihaz) || {}).ad || d.kopya.cihaz)} · ${d.kopya.hata ? 'durum okunamadı, hiçbir şey silinmiyor: ' + kacis(d.kopya.hata) : d.kopya.bekleyen ? d.kopya.bekleyen + ' dosya (' + boyut(d.kopya.bekleyen_bayt) + ') kopyalanmayı bekliyor' : 'hepsi kopyalandı'}</span></div>` : ''}
     ${d.surum ? `<div><span>Syncthing</span><span>${kacis(d.surum)}</span></div>` : ''}
   </div>`;
   if (d.kontrol_hatasi) h += `<div class="sari" style="margin-top:6px">Yükleme durumu okunamadı, hiçbir şey silinmiyor: ${kacis(d.kontrol_hatasi)}</div>`;
@@ -1184,15 +1188,19 @@ async function kopruYukle() {
   if (!odak && !$('#kpAyarKatla')._degisti) {
     $('#kpAktif').checked = !!s.aktif; $('#kpSil').value = String(s.sil_saat ?? 24); $('#kpUyari').value = s.uyari_gb ?? 5;
     $('#kpBildir').checked = s.bildir_yuklendi !== false; $('#kpTakilma').value = s.takilma_dk ?? 30;
+    const sec = [['', 'Kapalı'], ...cl.map(c => [c.id, c.ad || c.id.slice(0, 7)])];
+    if (s.kopya_cihaz && !cl.some(c => c.id === s.kopya_cihaz)) sec.push([s.kopya_cihaz, s.kopya_cihaz.slice(0, 7) + '… (listede yok)']);
+    $('#kpKopya').innerHTML = sec.map(([v, a]) => `<option value="${kacis(v)}">${kacis(a)}</option>`).join('');
+    $('#kpKopya').value = s.kopya_cihaz || '';
   }
   if (!s.aktif && !$('#kpAyarKatla')._acildi) { $('#kpAyarKatla').open = true; $('#kpAyarKatla')._acildi = true; }
   $('#kpSay').textContent = bek.length; $('#kpSay').classList.toggle('gizli', !bek.length);
 }
-['kpAktif','kpSil','kpUyari','kpBildir','kpTakilma'].forEach(i => $('#' + i).addEventListener('input', () => { $('#kpAyarKatla')._degisti = true; }));
+['kpAktif','kpSil','kpUyari','kpBildir','kpTakilma','kpKopya'].forEach(i => $('#' + i).addEventListener('input', () => { $('#kpAyarKatla')._degisti = true; }));
 $('#kpGecmisDaha').onclick = () => { kpTumu = !kpTumu; kopruYukle().catch(() => {}); };
 $('#kpKaydet').onclick = async () => {
   try {
-    await postJson('/api/kopru/ayar', { aktif: $('#kpAktif').checked, sil_saat: +$('#kpSil').value, uyari_gb: Math.max(0, +$('#kpUyari').value || 0), bildir_yuklendi: $('#kpBildir').checked, takilma_dk: Math.max(0, +$('#kpTakilma').value || 0) });
+    await postJson('/api/kopru/ayar', { aktif: $('#kpAktif').checked, sil_saat: +$('#kpSil').value, uyari_gb: Math.max(0, +$('#kpUyari').value || 0), bildir_yuklendi: $('#kpBildir').checked, takilma_dk: Math.max(0, +$('#kpTakilma').value || 0), kopya_cihaz: $('#kpKopya').value });
     $('#kpAyarKatla')._degisti = false; mesaj('Kaydedildi'); kopruYukle();
   } catch (h) { mesaj('Hata: ' + h.message); }
 };

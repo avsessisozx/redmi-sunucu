@@ -153,6 +153,43 @@ panel | jal "(d['secenek']['bildir_yuklendi'], d['secenek']['takilma_dk'])" | gr
 post /api/kopru/ayar '{"aktif":true,"sil_saat":1,"uyari_gb":0}' >/dev/null
 panel | jal "d['secenek']['takilma_dk']" | grep -qx 45 && echo "  GEÇTİ: eski istemci ayarı bozmadı" || kaldi "eksik alan ayarı sıfırladı"
 
+echo "-- İkinci kopya: ikinci telefonun fotoğrafı PC'ye de gitmeden silinmez"
+mkdir -p "$T/t2ev" "$T/t2foto" "$T/pckopya"
+"$EK/syncthing" generate --home="$T/t2ev" >/dev/null
+sed -i 's#<listenAddress>default</listenAddress>#<listenAddress>tcp://127.0.0.1:22002</listenAddress>#' "$T/t2ev/config.xml"
+STGUIAPIKEY=t2-test-anahtari STNODEFAULTFOLDER=1 STNOUPGRADE=1 HOME="$T/t2ev" \
+  "$EK/syncthing" serve --home="$T/t2ev" --gui-address=127.0.0.1:18386 --no-browser --no-upgrade > "$T/t2.log" 2>&1 &
+t2() { local y="$1" g="$2" v="${3:-}"; if [ -n "$v" ]; then curl -s -H "X-API-Key: t2-test-anahtari" -X "$y" -H 'Content-Type: application/json' -d "$v" "http://127.0.0.1:18386$g"; else curl -s -H "X-API-Key: t2-test-anahtari" -X "$y" "http://127.0.0.1:18386$g"; fi; }
+bekle 60 "t2 GET /rest/system/status | grep -q myID" || { tail "$T/t2.log"; kaldi "Telefon2 Syncthing açılmadı"; }
+T2ID="$(t2 GET /rest/system/status | jal "d['myID']")"
+t2 PATCH /rest/config/options '{"globalAnnounceEnabled":false,"localAnnounceEnabled":false,"relaysEnabled":false,"natEnabled":false,"urAccepted":-1}' >/dev/null
+t2 POST /rest/config/devices "{\"deviceID\":\"$REDMI\",\"name\":\"Redmi\",\"addresses\":[\"tcp://127.0.0.1:22000\"]}" >/dev/null
+bekle 60 "panel | grep -q '$T2ID'" || kaldi "Telefon2 isteği gelmedi"
+post /api/kopru/cihaz "{\"id\":\"$T2ID\",\"ad\":\"Telefon2\"}" | grep -q tamam || kaldi "Telefon2 onayı"
+head -c 4000 /dev/urandom > "$T/t2foto/kopyalik.jpg"
+t2 POST /rest/config/folders "{\"id\":\"t2-kamera\",\"label\":\"Kamera\",\"path\":\"$T/t2foto\",\"type\":\"sendonly\",\"devices\":[{\"deviceID\":\"$REDMI\"}]}" >/dev/null
+H2="$T/Kopru/Telefon2 - Kamera"
+bekle 90 "test -f '$H2/kopyalik.jpg'" && echo "  GEÇTİ: Telefon2'nin fotoğrafı geldi" || { ls -R "$T/Kopru"; kaldi "Telefon2 dosyası gelmedi"; }
+YT2=$(( $(date +%s) * 1000 ))
+sqlite3 "$T/gp/gphotos3.db" "INSERT INTO local_media VALUES('$H2/kopyalik.jpg','k9'); INSERT INTO remote_media VALUES('k9','AF9',$YT2,'kopyalik.jpg',4000,0);"
+post /api/kopru/ayar "{\"aktif\":true,\"sil_saat\":1,\"uyari_gb\":0,\"kopya_cihaz\":\"$PCID\"}" | grep -q tamam || kaldi "kopya ayarı"
+post /api/kopru/ayar '{"aktif":true,"sil_saat":1,"uyari_gb":0,"kopya_cihaz":"YANLIS"}' | grep -q hata && echo "  GEÇTİ: hatalı kopya cihazı reddedildi" || kaldi "hatalı kopya cihazı kabul edildi"
+panel | jal "d['secenek']['kopya_cihaz']" | grep -qx "$PCID" && echo "  GEÇTİ: kopya cihazı kaydedildi" || kaldi "kopya cihazı kaydı"
+bekle 60 "pc GET /rest/cluster/pending/folders | grep -q t2-kamera" && echo "  GEÇTİ: klasör PC'ye önerildi" || { pc GET /rest/cluster/pending/folders; kaldi "klasör PC'ye önerilmedi"; }
+sleep 3; post /api/kopru/kontrol '{}' >/dev/null
+bekle 20 "panel | jal \"d['durum']['kopya']['bekleyen']\" | grep -qx 1" && echo "  GEÇTİ: 1 dosya kopyayı bekliyor" || { panel | jal "d['durum'].get('kopya')"; kaldi "kopya bekleyen sayısı"; }
+test -f "$H2/kopyalik.jpg" && echo "  GEÇTİ: PC almadan silinmedi (Google'a yüklü olsa da)" || kaldi "kopya olmadan silindi!"
+pc POST /rest/config/folders "{\"id\":\"t2-kamera\",\"label\":\"Kamera\",\"path\":\"$T/pckopya\",\"type\":\"receiveonly\",\"ignoreDelete\":true,\"devices\":[{\"deviceID\":\"$REDMI\"}]}" >/dev/null
+bekle 90 "test -f '$T/pckopya/kopyalik.jpg'" && echo "  GEÇTİ: ikinci kopya PC'ye geldi" || { pc GET "/rest/db/status?folder=t2-kamera"; kaldi "PC'ye kopya gelmedi"; }
+cmp -s "$T/t2foto/kopyalik.jpg" "$T/pckopya/kopyalik.jpg" || kaldi "kopya içeriği farklı"
+for _ in $(seq 1 15); do post /api/kopru/kontrol '{}' >/dev/null; sleep 2; test -e "$H2/kopyalik.jpg" || break; done
+test ! -e "$H2/kopyalik.jpg" && echo "  GEÇTİ: kopya alındıktan sonra telefondan silindi" || { panel | jal "d['durum'].get('kopya')"; kaldi "kopyadan sonra silinmedi"; }
+sleep 5
+test -f "$T/pckopya/kopyalik.jpg" -a -f "$T/t2foto/kopyalik.jpg" && echo "  GEÇTİ: PC kopyası ve Telefon2'deki asıl duruyor" || kaldi "silme kopyaya/asla yayıldı!"
+post /api/kopru/ayar '{"aktif":true,"sil_saat":1,"uyari_gb":0,"kopya_cihaz":""}' >/dev/null
+panel | jal "d['secenek']['kopya_cihaz']" | grep -qx "" && echo "  GEÇTİ: ikinci kopya kapatıldı" || kaldi "kopya kapatma"
+post /api/kopru/cihaz-sil "{\"id\":\"$T2ID\"}" | grep -q tamam || kaldi "Telefon2 silme"
+
 echo "-- Bozuk veritabanı: hiçbir şey silinmez"
 rm -f "$T/gp/gphotos3.db"; echo bozuk > "$T/gp/gphotos9.db"
 post /api/kopru/kontrol '{}' >/dev/null

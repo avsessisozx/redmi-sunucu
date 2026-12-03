@@ -37,6 +37,8 @@ pub struct KopruSecenek {
     pub takilma_dk: u32,
     /// Kotadan düşülen en son yüklemenin anı (ms); bundan yenisi görülünce bir kez uyarılır.
     pub kota_uyari_ms: u64,
+    /// İkinci kopya: bu cihaz (genelde bilgisayar) bir dosyayı almadan o dosya telefondan silinmez. Boş = kapalı.
+    pub kopya_cihaz: String,
 }
 
 impl Default for KopruSecenek {
@@ -49,6 +51,7 @@ impl Default for KopruSecenek {
             bildir_yuklendi: true,
             takilma_dk: 30,
             kota_uyari_ms: 0,
+            kopya_cihaz: String::new(),
         }
     }
 }
@@ -307,6 +310,29 @@ pub struct KopruDurum {
     pub aktarim: Vec<Aktarim>,
     /// Sınırsız yedekleme bekçisi.
     pub kota: Option<KotaBilgisi>,
+    /// İkinci kopya durumu (açıksa).
+    pub kopya: Option<KopyaDurum>,
+}
+
+/// İkinci kopya cihazının durumu.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct KopyaDurum {
+    pub cihaz: String,
+    /// Telefonda olup kopya cihazının henüz almadığı dosyalar (bunlar silinmez).
+    pub bekleyen: u64,
+    pub bekleyen_bayt: u64,
+    /// Kopya durumu öğrenilemedi: hiçbir şey silinmiyor.
+    pub hata: Option<String>,
+}
+
+/// /rest/db/remoteneed yanıtındaki dosya adları ve boyutları (silinmiş kayıtlar hariç).
+pub fn remoteneed_coz(v: &Value) -> Vec<(String, u64)> {
+    ["files", "progress", "queued", "rest"]
+        .iter()
+        .flat_map(|a| v[*a].as_array().into_iter().flatten())
+        .filter(|f| f["deleted"].as_bool() != Some(true))
+        .filter_map(|f| Some((f["name"].as_str()?.to_string(), f["size"].as_u64().unwrap_or(0))))
+        .collect()
 }
 
 #[derive(Clone)]
@@ -646,7 +672,7 @@ impl Kopru {
                 .collect()
         };
         let mut v = json!({
-            "secenek": { "aktif": s.aktif, "sil_saat": s.sil_saat, "uyari_gb": s.uyari_gb, "bildir_yuklendi": s.bildir_yuklendi, "takilma_dk": s.takilma_dk },
+            "secenek": { "aktif": s.aktif, "sil_saat": s.sil_saat, "uyari_gb": s.uyari_gb, "bildir_yuklendi": s.bildir_yuklendi, "takilma_dk": s.takilma_dk, "kopya_cihaz": s.kopya_cihaz },
             "gecmis": gecmis,
             "durum": kilit(&self.durum).clone(),
             "program_var": self.prog.is_file(),
@@ -713,10 +739,23 @@ impl Kopru {
     }
 
     /// `bildir_yuklendi` ve `takilma_dk` verilmezse eski değerler kalır.
-    pub fn secenek_degistir(&self, aktif: bool, sil_saat: u32, uyari_gb: u32, bildir_yuklendi: Option<bool>, takilma_dk: Option<u32>) -> Result<(), String> {
+    pub fn secenek_degistir(
+        &self,
+        aktif: bool,
+        sil_saat: u32,
+        uyari_gb: u32,
+        bildir_yuklendi: Option<bool>,
+        takilma_dk: Option<u32>,
+        kopya_cihaz: Option<&str>,
+    ) -> Result<(), String> {
         if sil_saat > 24 * 365 || uyari_gb > 1000 || takilma_dk.unwrap_or(0) > 7 * 24 * 60 {
             return Err("Değer çok büyük.".into());
         }
+        let kopya = match kopya_cihaz.map(str::trim) {
+            None => None,
+            Some("") => Some(String::new()),
+            Some(k) => Some(cihaz_id_duzelt(k).ok_or("İkinci kopya cihazı hatalı.")?),
+        };
         let mut s = kilit(&self.secenek);
         let degisti = s.aktif != aktif;
         s.aktif = aktif;
@@ -728,10 +767,19 @@ impl Kopru {
         if let Some(t) = takilma_dk {
             s.takilma_dk = t;
         }
+        let kopya_degisti = kopya.as_ref().is_some_and(|k| *k != s.kopya_cihaz);
+        if let Some(k) = kopya {
+            s.kopya_cihaz = k;
+        }
         let (b, t) = (s.bildir_yuklendi, s.takilma_dk);
+        let kopya_kisa: String = if s.kopya_cihaz.is_empty() { "kapalı".into() } else { s.kopya_cihaz.chars().take(7).collect() };
         drop(s);
         self.secenek_kaydet();
-        bilgi!("Köprü ayarları değişti (açık: {aktif}, silme: {sil_saat} saat, uyarı: {uyari_gb} GB, yüklendi bildirimi: {b}, takılma: {t} dk).");
+        bilgi!("Köprü ayarları değişti (açık: {aktif}, silme: {sil_saat} saat, uyarı: {uyari_gb} GB, yüklendi bildirimi: {b}, takılma: {t} dk, ikinci kopya: {kopya_kisa}).");
+        if kopya_degisti {
+            kilit(&self.durum).kopya = None;
+            self.kontrol_et.notify_one();
+        }
         if degisti {
             self.yeniden.notify_one();
         }
@@ -778,6 +826,39 @@ impl Kopru {
     pub async fn istek_reddet(&self, id: &str) -> Result<(), String> {
         let id = cihaz_id_duzelt(id).ok_or("Cihaz kimliği hatalı.")?;
         self.st("DELETE", &format!("/rest/cluster/pending/devices?device={id}"), None).await.map(|_| ())
+    }
+
+    /// İkinci kopya cihazını köprü klasörlerine ortak yapar ve o cihazın henüz almadığı dosyaları
+    /// (telefondaki tam yol → boyut) döndürür. Hata olursa çağıran hiçbir şey silmemeli.
+    async fn kopya_eksikleri(&self, cihaz: &str) -> Result<HashMap<String, u64>, String> {
+        let klasorler = self.st("GET", "/rest/config/folders", None).await?;
+        let mut eksik = HashMap::new();
+        for k in klasorler.as_array().into_iter().flatten() {
+            let (Some(id), Some(yol)) = (k["id"].as_str(), k["path"].as_str()) else { continue };
+            if !Path::new(yol).starts_with(&self.ayar.hedef) {
+                continue;
+            }
+            let mut cihazlar: Vec<Value> = k["devices"].as_array().cloned().unwrap_or_default();
+            if !cihazlar.iter().any(|d| d["deviceID"].as_str() == Some(cihaz)) {
+                cihazlar.push(json!({ "deviceID": cihaz }));
+                self.st("PATCH", &format!("/rest/config/folders/{}", url_kodla(id)), Some(json!({ "devices": cihazlar }))).await?;
+                bilgi!("Köprü: '{}' klasörü ikinci kopya için {} ile paylaşıldı.", k["label"].as_str().unwrap_or(id), &cihaz[..7]);
+            }
+            for sayfa in 1..=200 {
+                let v = self
+                    .st("GET", &format!("/rest/db/remoteneed?folder={}&device={cihaz}&page={sayfa}&perpage=1000", url_kodla(id)), None)
+                    .await?;
+                let l = remoteneed_coz(&v);
+                let n = l.len();
+                for (ad, boyut) in l {
+                    eksik.insert(Path::new(yol).join(ad).to_string_lossy().into_owned(), boyut);
+                }
+                if n < 1000 {
+                    break;
+                }
+            }
+        }
+        Ok(eksik)
     }
 
     /// Kontrolü (ve süresi dolanları silmeyi) hemen yapar.
@@ -1265,6 +1346,20 @@ impl Kopru {
                 .collect()
         };
         let arananlar: Vec<(String, u64)> = kaybolanlar.iter().map(|(_, a, b)| (a.clone(), *b)).collect();
+        // İkinci kopya açıksa: kopya cihazının henüz almadığı dosyalar silinmez; durum öğrenilemezse hiçbiri.
+        let kopya: Option<Result<HashMap<String, u64>, String>> = if s.kopya_cihaz.is_empty() {
+            None
+        } else if !self.calisiyor() {
+            Some(Err("Syncthing çalışmıyor".into()))
+        } else {
+            Some(self.kopya_eksikleri(&s.kopya_cihaz).await)
+        };
+        let kopya_bekliyor = |p: &Path| match &kopya {
+            None => false,
+            Some(Ok(e)) => e.contains_key(p.to_string_lossy().as_ref()),
+            Some(Err(_)) => true,
+        };
+        let mut kopya_bekleyen = 0u64;
         // 2. Google'ın veritabanı.
         let mut uzak = HashMap::new();
         let mut kota: Option<KotaBilgisi> = None;
@@ -1279,6 +1374,10 @@ impl Kopru {
                 let mut silinen_yollar = Vec::new();
                 if s.sil_saat > 0 {
                     for p in silinecekler(&self.ayar.hedef, &durumlar, silme_esigi(s.sil_saat), SystemTime::now()) {
+                        if kopya_bekliyor(&p) {
+                            kopya_bekleyen += 1;
+                            continue;
+                        }
                         let boyut = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
                         if std::fs::remove_file(&p).is_ok() {
                             silinen += 1;
@@ -1327,6 +1426,9 @@ impl Kopru {
                 }
                 uzak = bilgi.uzak;
                 kota = bilgi.kota.clone();
+                if kopya_bekleyen > 0 {
+                    bilgi!("Köprü: {kopya_bekleyen} dosya ikinci kopyaya gitmeyi bekliyor; o zamana kadar silinmeyecek.");
+                }
                 let mut d = kilit(&self.durum);
                 d.kota = bilgi.kota;
                 d.yuklenen = yuklenen.saturating_sub(silinen);
@@ -1345,6 +1447,16 @@ impl Kopru {
                 d.kontrol_hatasi = Some(e);
             }
         }
+        kilit(&self.durum).kopya = kopya.as_ref().map(|k| {
+            let ad = s.kopya_cihaz.chars().take(7).collect();
+            match k {
+                Ok(e) => {
+                    let diskte_var: Vec<u64> = e.iter().filter(|(y, _)| Path::new(y.as_str()).is_file() && medya_mi(Path::new(y.as_str()))).map(|(_, b)| *b).collect();
+                    KopyaDurum { cihaz: ad, bekleyen: diskte_var.len() as u64, bekleyen_bayt: diskte_var.iter().sum(), hata: None }
+                }
+                Err(h) => KopyaDurum { cihaz: ad, hata: Some(h.clone()), ..Default::default() },
+            }
+        });
         // 3. Telefondan kaybolanlar: köprü silmediyse ya Google'da yedeği vardır (Alanı boşalt) ya da elle silinmiştir.
         //    Gönderen cihazda silinenleri olay döngüsü zaten "kaynak" diye işaretler.
         {
@@ -1637,6 +1749,19 @@ mod testler {
             <long name="7.com.google.android.apps.photos.cloudstorage.quota.storage_quota_limit" value="1" /></map>"#;
         assert_eq!(hesap_kotasi(xml), (Some(0), Some(87773092), Some(16106127360)));
         assert_eq!(hesap_kotasi("<map/>"), (None, None, None));
+    }
+
+    #[test]
+    fn kopya_eksikleri_cozumu() {
+        let v = json!({ "files": [
+            { "name": "alt/a.jpg", "size": 10, "type": "FILE_INFO_TYPE_FILE" },
+            { "name": "silinen.jpg", "size": 5, "deleted": true },
+            { "name": "b.mp4", "size": 7 }
+        ], "page": 1, "perpage": 1000 });
+        assert_eq!(remoteneed_coz(&v), vec![("alt/a.jpg".to_string(), 10), ("b.mp4".to_string(), 7)]);
+        let v = json!({ "progress": [{ "name": "p.jpg", "size": 1 }], "queued": [], "rest": [{ "name": "r.jpg", "size": 2 }] });
+        assert_eq!(remoteneed_coz(&v).len(), 2);
+        assert!(remoteneed_coz(&Value::Null).is_empty());
     }
 
     #[test]

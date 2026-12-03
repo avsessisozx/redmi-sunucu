@@ -1,3 +1,10 @@
+## v0.9.2 — İkinci kopya
+
+- Yeni: Köprü ayarlarında **İkinci kopya** seçimi. Seçilen cihaz (genelde bilgisayar) köprüye gelen fotoğrafları da alır; o cihaz bir dosyayı almadan o dosya telefondan silinmez (Google'a yüklenmiş olsa da). Böylece diğer telefondan gelen fotoğrafların Google dışında bir kopyası da olur.
+- Telefon, köprü klasörlerini seçilen cihaza kendiliğinden önerir; orada "Yalnızca Al" ve "Silmeleri yok say" ile kabul edilir. Kopya durumu öğrenilemezse hiçbir şey silinmez.
+- Köprü kartında **İkinci kopya** satırı: kaç dosyanın kopyalanmayı beklediği.
+- Testler: üçüncü bir Syncthing ("Telefon2") ile uçtan uca: PC almadan silinmiyor, PC alınca siliniyor, PC kopyası ve asıl yerinde kalıyor; hatalı cihaz kimliği reddediliyor.
+
 ## v0.9.1 — Sınırsız yedekleme bekçisi
 
 - Yeni: Köprü kartında **Sınırsız yedekleme: çalışıyor / kapanmış olabilir** satırı. Google Fotoğraflar her yüklenen dosya için hesabın kotasından ne kadar düştüğünü kendi veritabanında tutuyor (`remote_media.quota_charged_bytes`); sınırsız yedeklemede bu 0. Bekçi son 7 günde yüklenenlere bakar.

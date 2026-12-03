@@ -742,10 +742,13 @@ struct KopruAyarIstek {
     bildir_yuklendi: Option<bool>,
     #[serde(default)]
     takilma_dk: Option<u32>,
+    /// İkinci kopya cihazının kimliği ("" = kapalı, verilmezse değişmez).
+    #[serde(default)]
+    kopya_cihaz: Option<String>,
 }
 
 async fn api_kopru_ayar(State(d): State<Durum>, Json(i): Json<KopruAyarIstek>) -> Result<impl IntoResponse, Hata> {
-    d.kopru.secenek_degistir(i.aktif, i.sil_saat, i.uyari_gb, i.bildir_yuklendi, i.takilma_dk).map_err(kotu)?;
+    d.kopru.secenek_degistir(i.aktif, i.sil_saat, i.uyari_gb, i.bildir_yuklendi, i.takilma_dk, i.kopya_cihaz.as_deref()).map_err(kotu)?;
     Ok(Json(serde_json::json!({ "tamam": true })))
 }
 
