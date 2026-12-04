@@ -1,6 +1,6 @@
 # DURUM — Redmi Sunucu (devam notu)
 
-Son güncelleme: 2026-11-29. Bu dosya, işi devralan oturumun nereden devam edeceğini anlatır. Sadece `durum` dalında durur (main'de yok).
+Son güncelleme: 2026-12-04. Bu dosya, işi devralan oturumun nereden devam edeceğini anlatır. Sadece `durum` dalında durur (main'de yok).
 
 **Uyarı:** Repo herkese açık; bu dal da okunabilir. Buraya ev IP'si, internet sağlayıcısı, şifre, anahtar, hesap bilgisi gibi kişisel/güvenlik bilgisi YAZMA.
 
@@ -76,6 +76,17 @@ adb shell su -c "svc power reboot"
   - Doğrulanmadı: telefonda, gerçek videolarla, Tailscale üzerinden.
 - Modül zip'i v0.5.0'da ~25 MB (tailscale ~50 MB + aria2 ~14 MB açılmış hâli).
 
+## Beyin modülü (2026-12-04, plan aşaması)
+
+- Sürüm: main v0.9.7 (CI geçti). Beyin modülü için kod yazılmadı; plan kullanıcı onayı bekliyor.
+- Görev: redmi-sunucu'ya "Beyin" modülü: PC ile telefon arasında beyin klasörünün iki yönlü senkronu + telefonda MCP sunucusu (claude.ai custom connector). Ayrı sunucu yok, ayarlardan aç/kapa.
+- Dokümandan doğrulanan: claude.ai connector Pro'da var; HTTPS + 443 + internetten erişim şart; Bearer anahtar başlığı Pro'da var; OAuth (DCR/CIMD) opsiyonel; Anthropic dışa çıkışı yalnız IPv4.
+- Ölçülen: evde global IPv6 yok (yalnız yerel fd00::) → IPv6 doğrudan erişim elendi. Telefonda Tailscale kurulu ve bağlı; Funnel için tailnet'te HTTPS + funnel izni henüz kapalı. Syncthing PC ve telefonda çalışıyor.
+- Önerilen (karar kullanıcıda): senkron = Syncthing, dış erişim = Tailscale Funnel, MCP = rmcp 3.x, giriş = Bearer anahtar.
+- Bozulma riskleri: kopru.rs bekleyen klasörü receiveonly kabul ediyor ve cihaz silinince klasör siliyor → beyin klasörü istisna olmalı; köprünün 24 saat silme mantığı beyin klasörüne dokunmamalı; ayar.toml geriye uyumlu olmalı; tailscale up sonrası Funnel korunmalı.
+- Doğrulanmadı: Claude Code bulut oturumunun connector'u görmesi (doküman evet diyor, Nisan 2026 hata kaydı hayır).
+- Planın tamamı PC'de, repo dışında duruyor (BEYIN-PLAN.md, git'e girmez).
+
 ## Devam noktası
 
-- 1-4. maddeler bitti, v0.5.0 yayınlandı. Sıradaki: kullanıcının evde denemeleri (yukarıdaki liste), sonra madde 5 (yt-dlp / ffmpeg denemesi).
+Beyin modülü planı hazır; kullanıcının 4 seçimi (senkron, dış erişim, MCP, giriş) ve "başla" onayı bekleniyor. Onay gelince: rmcp + axum 0.8 uyum denemesi → MCP araçları (ara/oku/yaz/düzenle/listele/sil→.cop/senkron_durumu) → kopru.rs'de beyin klasörü istisnası → Syncthing beyin klasörü (sendreceive, sürüm geçmişi) → PC ajanı (ayrı klasörde, C: değil) → panel kartı → CI testleri → telefona kurulum → kullanıcıdan Tailscale HTTPS/Funnel açma ve claude.ai connector ekleme. Bekleyen eski işler: v0.9.7'yi telefona kurmak, madde 9-11, albüm isteği, 200 GB arşiv kuralı (sıra kullanıcıda).
