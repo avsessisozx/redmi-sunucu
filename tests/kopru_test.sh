@@ -55,7 +55,7 @@ bekle 30 "curl -s $API/saglik | grep -q tamam" || { cat "$T/cikti.txt"; kaldi "s
 echo "-- Açılış"
 panel | grep -q '"durum":"kapali"' && echo "  GEÇTİ: başta kapalı" || kaldi "başlangıç durumu"
 panel | grep -q '"program_var":true' && echo "  GEÇTİ: syncthing bulundu" || kaldi "program yok"
-post /api/kopru/ayar '{"aktif":true,"sil_saat":2,"uyari_gb":0}' | grep -q tamam || kaldi "ayar kaydı"
+post /api/kopru/ayar '{"aktif":true,"sil_saat":2,"uyari_gb":0,"yedek_gb":1}' | grep -q tamam || kaldi "ayar kaydı"
 bekle 90 "panel | grep -q '\"durum\":\"calisiyor\"'" && echo "  GEÇTİ: Syncthing çalışıyor" || { panel; kaldi "çalışmadı"; }
 REDMI="$(panel | jal "d['durum']['cihaz_id']")"
 [ ${#REDMI} -eq 63 ] && echo "  GEÇTİ: cihaz kimliği $REDMI" || kaldi "kimlik yok"
@@ -92,6 +92,7 @@ pc POST /rest/config/folders "{\"id\":\"kopru-pc\",\"label\":\"Fotolar\",\"path\
 H="$T/Kopru/Bilgisayar - Fotolar"
 bekle 90 "test -f '$H/tatil.jpg' -a -f '$H/yuklenmemis.jpg' -a -f '$H/alt/klip.mp4'" && echo "  GEÇTİ: dosyalar telefona geldi" || { ls -R "$T/Kopru" || true; panel; kaldi "dosyalar gelmedi"; }
 panel | jal "d['klasorler'][0]['tur']" | grep -qx receiveonly && echo "  GEÇTİ: klasör yalnızca-al olarak eklendi" || kaldi "klasör türü"
+panel | jal "(d['klasorler'][0]['yer_siniri']['value'], d['klasorler'][0]['yer_siniri']['unit'], d['klasorler'][0]['sira'])" | grep -qxF "(1, 'GB', 'alphabetic')" && echo "  GEÇTİ: boş yer sınırı (1 GB) ve sıralı alma" || { panel | jal "d['klasorler'][0]"; kaldi "klasör yer/sıra ayarı"; }
 cmp -s "$T/pcfoto/tatil.jpg" "$H/tatil.jpg" && echo "  GEÇTİ: içerik aynı" || kaldi "içerik farklı"
 [ "$(stat -c %Y "$H/tatil.jpg")" = "$(stat -c %Y "$T/pcfoto/tatil.jpg")" ] && echo "  GEÇTİ: çekim tarihi korundu" || kaldi "tarih korunmadı"
 bekle 30 "test -f '$T/tarandi'" && echo "  GEÇTİ: medya taraması çalıştı" || kaldi "tarama yok"
@@ -189,6 +190,32 @@ test -f "$T/pckopya/kopyalik.jpg" -a -f "$T/t2foto/kopyalik.jpg" && echo "  GEÇ
 post /api/kopru/ayar '{"aktif":true,"sil_saat":1,"uyari_gb":0,"kopya_cihaz":""}' >/dev/null
 panel | jal "d['secenek']['kopya_cihaz']" | grep -qx "" && echo "  GEÇTİ: ikinci kopya kapatıldı" || kaldi "kopya kapatma"
 post /api/kopru/cihaz-sil "{\"id\":\"$T2ID\"}" | grep -q tamam || kaldi "Telefon2 silme"
+
+echo "-- Büyük arşiv, küçük telefon: dolunca dur, yüklenmişi beklemeden sil, kaldığı yerden devam"
+post /api/kopru/ayar '{"aktif":true,"sil_saat":3600,"uyari_gb":0,"yedek_gb":1}' >/dev/null
+mkdir -p "$T/pcfoto/arsiv"; head -c 50000 /dev/urandom > "$T/pcfoto/arsiv/a1.jpg"
+pc POST "/rest/db/scan?folder=kopru-pc" >/dev/null
+bekle 90 "test -f '$H/arsiv/a1.jpg'" && echo "  GEÇTİ: arşivin ilk dosyası geldi" || kaldi "a1 gelmedi"
+sqlite3 "$T/gp/gphotos3.db" "INSERT INTO local_media VALUES('$H/arsiv/a1.jpg','k9'); INSERT INTO remote_media VALUES('k9','AF9',$(( $(date +%s) * 1000 )),'a1.jpg',50000,0);"
+post /api/kopru/kontrol '{}' >/dev/null; sleep 6
+test -f "$H/arsiv/a1.jpg" && echo "  GEÇTİ: yer yeterken süre dolmadan silinmedi" || kaldi "yer varken erken silindi"
+# Telefonda bırakılacak yeri diskteki boş yerden büyük yap: telefon "dolu" sayılır (Syncthing GB = 10^9 bayt).
+DOLU=$(( $(df -B1000000000 --output=avail "$H" | tail -1 | tr -d ' ') + 20 ))
+post /api/kopru/ayar "{\"aktif\":true,\"sil_saat\":3600,\"uyari_gb\":0,\"yedek_gb\":$DOLU}" >/dev/null
+bekle 20 "panel | jal \"d['klasorler'][0]['yer_siniri']['value']\" | grep -qx $DOLU" && echo "  GEÇTİ: yeni sınır var olan klasöre uygulandı" || kaldi "sınır uygulanmadı"
+post /api/kopru/kontrol '{}' >/dev/null
+bekle 20 "test ! -e '$H/arsiv/a1.jpg'" && echo "  GEÇTİ: yer azken yüklenmiş dosya beklemeden silindi" || kaldi "yer azken silinmedi"
+grep -q "yer az, Google'a yüklenmiş" "$T/veri/gunluk.txt" && echo "  GEÇTİ: günlükte nedeni yazıyor" || kaldi "günlük"
+head -c 50000 /dev/urandom > "$T/pcfoto/arsiv/a2.jpg"
+pc POST "/rest/db/scan?folder=kopru-pc" >/dev/null
+sleep 25
+test ! -e "$H/arsiv/a2.jpg" && echo "  GEÇTİ: telefon dolu sayılınca yeni dosya alınmadı" || kaldi "sınıra rağmen dosya geldi"
+bekle 30 "panel | jal \"d['klasorler'][0]['yer_bekliyor']\" | grep -qx True" && echo "  GEÇTİ: panelde 'yer bekleniyor' görünüyor" || { panel | jal "d['klasorler']"; kaldi "yer bekleniyor görünmedi"; }
+post /api/kopru/ayar '{"aktif":true,"sil_saat":1,"uyari_gb":0,"yedek_gb":1}' >/dev/null
+bekle 90 "test -f '$H/arsiv/a2.jpg'" && echo "  GEÇTİ: yer açılınca kaldığı yerden devam etti" || { panel | jal "d['klasorler']"; kaldi "devam etmedi"; }
+sleep 5
+test ! -e "$H/arsiv/a1.jpg" && echo "  GEÇTİ: silinen dosya yeniden indirilmedi" || kaldi "silinen geri geldi"
+panel | jal "d['klasorler'][0]['toplam_bayt'] > 0" | grep -qx True && echo "  GEÇTİ: panelde toplam boyut (ilerleme için)" || kaldi "toplam_bayt"
 
 echo "-- Bozuk veritabanı: hiçbir şey silinmez"
 rm -f "$T/gp/gphotos3.db"; echo bozuk > "$T/gp/gphotos9.db"

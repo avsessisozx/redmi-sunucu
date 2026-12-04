@@ -39,6 +39,9 @@ pub struct KopruSecenek {
     pub kota_uyari_ms: u64,
     /// İkinci kopya: bu cihaz (genelde bilgisayar) bir dosyayı almadan o dosya telefondan silinmez. Boş = kapalı.
     pub kopya_cihaz: String,
+    /// Telefonda her zaman boş kalacak yer (GB). Syncthing bu sınırda almayı durdurur (minDiskFree);
+    /// yer bunun iki katının altına inince Google'a yüklenmiş dosyalar beklemeden silinir. 0 = Syncthing varsayılanı (%1).
+    pub yedek_gb: u32,
 }
 
 impl Default for KopruSecenek {
@@ -52,8 +55,27 @@ impl Default for KopruSecenek {
             takilma_dk: 30,
             kota_uyari_ms: 0,
             kopya_cihaz: String::new(),
+            yedek_gb: 10,
         }
     }
+}
+
+/// Panelden gelen köprü ayarı. Verilmeyen isteğe bağlı alanlar değişmez (eski panel sürümleri bozmasın).
+#[derive(Debug, Deserialize)]
+pub struct SecenekIstek {
+    pub aktif: bool,
+    pub sil_saat: u32,
+    pub uyari_gb: u32,
+    #[serde(default)]
+    pub bildir_yuklendi: Option<bool>,
+    #[serde(default)]
+    pub takilma_dk: Option<u32>,
+    /// İkinci kopya cihazının kimliği ("" = kapalı).
+    #[serde(default)]
+    pub kopya_cihaz: Option<String>,
+    /// Telefonda boş bırakılacak yer (GB).
+    #[serde(default)]
+    pub yedek_gb: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -477,6 +499,20 @@ fn silme_esigi(sil_saat: u32) -> Duration {
     Duration::from_secs(u64::from(sil_saat) * saat)
 }
 
+/// Köprü klasörlerinin Syncthing ayarı: boş yer sınırı ve sıralı (alfabetik) çekme.
+/// Sıralı çekmede klasörler ve alt klasörler sırayla tamamlanır; büyük arşiv karışık sırada gelmez.
+pub fn klasor_ayari(yedek_gb: u32) -> Value {
+    let yer = if yedek_gb == 0 { json!({ "value": 1, "unit": "%" }) } else { json!({ "value": yedek_gb, "unit": "GB" }) };
+    json!({ "minDiskFree": yer, "order": "alphabetic" })
+}
+
+/// Yer dar mı: boş yer, ayrılan yedeğin iki katından azsa (yedek 0 ise 4 GB) yüklenmiş dosyalar beklemeden silinir.
+/// GB, Syncthing'deki gibi 10^9 bayttır.
+pub fn yer_dar(bos: u64, yedek_gb: u32) -> bool {
+    let yedek = if yedek_gb == 0 { 2 } else { u64::from(yedek_gb) };
+    bos < yedek * 2 * 1_000_000_000
+}
+
 pub fn silinecekler(hedef: &Path, durumlar: &HashMap<String, bool>, esik: Duration, simdi: SystemTime) -> Vec<PathBuf> {
     let mut liste = Vec::new();
     for (yol, yuklendi) in durumlar {
@@ -672,7 +708,7 @@ impl Kopru {
                 .collect()
         };
         let mut v = json!({
-            "secenek": { "aktif": s.aktif, "sil_saat": s.sil_saat, "uyari_gb": s.uyari_gb, "bildir_yuklendi": s.bildir_yuklendi, "takilma_dk": s.takilma_dk, "kopya_cihaz": s.kopya_cihaz },
+            "secenek": { "aktif": s.aktif, "sil_saat": s.sil_saat, "uyari_gb": s.uyari_gb, "bildir_yuklendi": s.bildir_yuklendi, "takilma_dk": s.takilma_dk, "kopya_cihaz": s.kopya_cihaz, "yedek_gb": s.yedek_gb },
             "gecmis": gecmis,
             "durum": kilit(&self.durum).clone(),
             "program_var": self.prog.is_file(),
@@ -719,10 +755,20 @@ impl Kopru {
                 .filter(|x| *x != benim)
                 .map(|x| adlar.get(x).cloned().unwrap_or_else(|| x.chars().take(7).collect()))
                 .collect();
+            // Boş yer sınırına takılan dosyalar Syncthing'in klasör hatalarında "insufficient space" olarak görünür.
+            let yer_bekliyor = d["needFiles"].as_u64().unwrap_or(0) > 0
+                && self
+                    .st("GET", &format!("/rest/folder/errors?folder={}", url_kodla(id)), None)
+                    .await
+                    .ok()
+                    .and_then(|h| h["errors"].as_array().map(|l| l.iter().any(|e| e["error"].as_str().is_some_and(|m| m.contains("insufficient space")))))
+                    .unwrap_or(false);
             kl.push(json!({
+                "yer_bekliyor": yer_bekliyor,
                 "id": id, "etiket": k["label"], "yol": k["path"], "tur": k["type"], "kimden": kimden,
                 "dosya": d["localFiles"], "bayt": d["localBytes"], "durum": d["state"],
-                "eksik": d["needFiles"], "eksik_bayt": d["needBytes"],
+                "eksik": d["needFiles"], "eksik_bayt": d["needBytes"], "toplam_bayt": d["globalBytes"],
+                "yer_siniri": k["minDiskFree"], "sira": k["order"],
                 "yerel_degisen": d["receiveOnlyChangedFiles"], "hata": d["error"],
             }));
         }
@@ -739,16 +785,10 @@ impl Kopru {
     }
 
     /// `bildir_yuklendi` ve `takilma_dk` verilmezse eski değerler kalır.
-    pub fn secenek_degistir(
-        &self,
-        aktif: bool,
-        sil_saat: u32,
-        uyari_gb: u32,
-        bildir_yuklendi: Option<bool>,
-        takilma_dk: Option<u32>,
-        kopya_cihaz: Option<&str>,
-    ) -> Result<(), String> {
-        if sil_saat > 24 * 365 || uyari_gb > 1000 || takilma_dk.unwrap_or(0) > 7 * 24 * 60 {
+    pub fn secenek_degistir(&self, i: SecenekIstek) -> Result<(), String> {
+        let SecenekIstek { aktif, sil_saat, uyari_gb, bildir_yuklendi, takilma_dk, kopya_cihaz, yedek_gb } = i;
+        let kopya_cihaz = kopya_cihaz.as_deref();
+        if sil_saat > 24 * 365 || uyari_gb > 1000 || takilma_dk.unwrap_or(0) > 7 * 24 * 60 || yedek_gb.unwrap_or(0) > 100_000 {
             return Err("Değer çok büyük.".into());
         }
         let kopya = match kopya_cihaz.map(str::trim) {
@@ -771,11 +811,21 @@ impl Kopru {
         if let Some(k) = kopya {
             s.kopya_cihaz = k;
         }
-        let (b, t) = (s.bildir_yuklendi, s.takilma_dk);
+        let yedek_degisti = yedek_gb.is_some_and(|y| y != s.yedek_gb);
+        if let Some(y) = yedek_gb {
+            s.yedek_gb = y;
+        }
+        let (b, t, y) = (s.bildir_yuklendi, s.takilma_dk, s.yedek_gb);
         let kopya_kisa: String = if s.kopya_cihaz.is_empty() { "kapalı".into() } else { s.kopya_cihaz.chars().take(7).collect() };
         drop(s);
         self.secenek_kaydet();
-        bilgi!("Köprü ayarları değişti (açık: {aktif}, silme: {sil_saat} saat, uyarı: {uyari_gb} GB, yüklendi bildirimi: {b}, takılma: {t} dk, ikinci kopya: {kopya_kisa}).");
+        bilgi!("Köprü ayarları değişti (açık: {aktif}, silme: {sil_saat} saat, uyarı: {uyari_gb} GB, yüklendi bildirimi: {b}, takılma: {t} dk, ikinci kopya: {kopya_kisa}, boş bırakılacak yer: {y} GB).");
+        if yedek_degisti && self.calisiyor() {
+            let k = self.clone();
+            tokio::spawn(async move {
+                let _ = k.klasorleri_ayarla().await;
+            });
+        }
         if kopya_degisti {
             kilit(&self.durum).kopya = None;
             self.kontrol_et.notify_one();
@@ -896,16 +946,44 @@ impl Kopru {
                 let etiket = teklif["label"].as_str().unwrap_or(fid);
                 let yol = klasor_yolu(&self.ayar.hedef, ad, etiket, &kullanilan);
                 kullanilan.insert(yol.clone());
-                let klasor = json!({
+                let mut klasor = json!({
                     "id": fid, "label": format!("{ad} - {etiket}"), "path": yol, "type": "receiveonly",
                     "devices": [{ "deviceID": cihaz }], "fsWatcherEnabled": false, "rescanIntervalS": 3600,
                     "ignorePerms": true, "maxConflicts": 0,
                 });
+                if let (Some(k), Some(a)) = (klasor.as_object_mut(), klasor_ayari(kilit(&self.secenek).yedek_gb).as_object()) {
+                    k.extend(a.clone());
+                }
                 match self.st("POST", "/rest/config/folders", Some(klasor)).await {
                     Ok(_) => bilgi!("Köprü: '{etiket}' klasörü {ad} cihazından kabul edildi → {}", yol.display()),
                     Err(e) => uyari!("Köprü: '{etiket}' klasörü kabul edilemedi: {e}"),
                 }
                 break; // aynı klasörü bir cihazdan almak yeter
+            }
+        }
+        Ok(())
+    }
+
+    /// Var olan köprü klasörlerine (hedefin altındaki "yalnızca al" klasörler) boş yer sınırını ve sıralı çekmeyi uygular.
+    async fn klasorleri_ayarla(&self) -> Result<(), String> {
+        let istenen = klasor_ayari(kilit(&self.secenek).yedek_gb);
+        let klasorler = self.st("GET", "/rest/config/folders", None).await?;
+        for k in klasorler.as_array().into_iter().flatten() {
+            let (Some(id), Some(yol)) = (k["id"].as_str(), k["path"].as_str()) else { continue };
+            if k["type"] != "receiveonly" || !Path::new(yol).starts_with(&self.ayar.hedef) {
+                continue;
+            }
+            if k["minDiskFree"] == istenen["minDiskFree"] && k["order"] == istenen["order"] {
+                continue;
+            }
+            match self.st("PATCH", &format!("/rest/config/folders/{}", url_kodla(id)), Some(istenen.clone())).await {
+                Ok(_) => bilgi!(
+                    "Köprü: '{}' klasörüne boş yer sınırı ({} {}) ve sıralı alma uygulandı.",
+                    k["label"].as_str().unwrap_or(id),
+                    istenen["minDiskFree"]["value"],
+                    istenen["minDiskFree"]["unit"].as_str().unwrap_or("")
+                ),
+                Err(e) => uyari!("Köprü: '{id}' klasör ayarı yapılamadı: {e}"),
             }
         }
         Ok(())
@@ -1057,6 +1135,7 @@ impl Kopru {
         self.durum_ayarla("calisiyor", "");
         bilgi!("Köprü hazır: Syncthing {surum}, kimlik {}…", &id[..7.min(id.len())]);
         let _ = self.klasorleri_kabul_et().await;
+        let _ = self.klasorleri_ayarla().await;
         self.tara.notify_one();
         Ok(())
     }
@@ -1372,8 +1451,11 @@ impl Kopru {
                 let mut silinen = 0u64;
                 let mut bayt = 0u64;
                 let mut silinen_yollar = Vec::new();
-                if s.sil_saat > 0 {
-                    for p in silinecekler(&self.ayar.hedef, &durumlar, silme_esigi(s.sil_saat), SystemTime::now()) {
+                let dar = crate::web::disk_bilgisi(&self.ayar.hedef).is_some_and(|d| yer_dar(d.bos, s.yedek_gb));
+                if s.sil_saat > 0 || dar {
+                    // Yer darsa Google'a yüklendiği kesin olanlar süre beklenmeden silinir (büyük arşiv sıkışmasın).
+                    let esik = if dar { Duration::ZERO } else { silme_esigi(s.sil_saat) };
+                    for p in silinecekler(&self.ayar.hedef, &durumlar, esik, SystemTime::now()) {
                         if kopya_bekliyor(&p) {
                             kopya_bekleyen += 1;
                             continue;
@@ -1386,7 +1468,11 @@ impl Kopru {
                         }
                     }
                     if silinen > 0 {
-                        bilgi!("Köprü: Google'a yüklenmiş {silinen} dosya telefondan silindi ({}).", crate::telegram::boyut_yaz(bayt));
+                        if dar {
+                            bilgi!("Köprü: yer az, Google'a yüklenmiş {silinen} dosya beklemeden silindi ({}).", crate::telegram::boyut_yaz(bayt));
+                        } else {
+                            bilgi!("Köprü: Google'a yüklenmiş {silinen} dosya telefondan silindi ({}).", crate::telegram::boyut_yaz(bayt));
+                        }
                         self.medya_tara().await;
                     }
                 }
@@ -1685,6 +1771,17 @@ mod testler {
         assert_eq!(gphotos_db(d.path()).unwrap().file_name().unwrap(), "gphotos44.db");
         let bos = tempfile::tempdir().unwrap();
         assert!(gphotos_db(bos.path()).is_none());
+    }
+
+    #[test]
+    fn yer_siniri_ve_darlik() {
+        assert_eq!(klasor_ayari(10), json!({ "minDiskFree": { "value": 10, "unit": "GB" }, "order": "alphabetic" }));
+        assert_eq!(klasor_ayari(0)["minDiskFree"], json!({ "value": 1, "unit": "%" }));
+        let gb = 1_000_000_000u64;
+        assert!(yer_dar(19 * gb, 10));
+        assert!(!yer_dar(21 * gb, 10));
+        assert!(yer_dar(3 * gb, 0));
+        assert!(!yer_dar(5 * gb, 0));
     }
 
     #[test]

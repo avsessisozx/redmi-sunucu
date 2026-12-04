@@ -1032,19 +1032,6 @@ async fn api_kopru(State(d): State<Durum>) -> impl IntoResponse {
     Json(d.kopru.panel_bilgisi().await)
 }
 
-#[derive(Deserialize)]
-struct KopruAyarIstek {
-    aktif: bool,
-    sil_saat: u32,
-    uyari_gb: u32,
-    #[serde(default)]
-    bildir_yuklendi: Option<bool>,
-    #[serde(default)]
-    takilma_dk: Option<u32>,
-    /// İkinci kopya cihazının kimliği ("" = kapalı, verilmezse değişmez).
-    #[serde(default)]
-    kopya_cihaz: Option<String>,
-}
 
 // ---------- RSS ----------
 
@@ -1133,8 +1120,8 @@ async fn api_rss_onizle(Json(i): Json<RssOnizleIstek>) -> Result<impl IntoRespon
     Ok(Json(serde_json::json!({ "ogeler": l, "toplam": ogeler.len() })))
 }
 
-async fn api_kopru_ayar(State(d): State<Durum>, Json(i): Json<KopruAyarIstek>) -> Result<impl IntoResponse, Hata> {
-    d.kopru.secenek_degistir(i.aktif, i.sil_saat, i.uyari_gb, i.bildir_yuklendi, i.takilma_dk, i.kopya_cihaz.as_deref()).map_err(kotu)?;
+async fn api_kopru_ayar(State(d): State<Durum>, Json(i): Json<crate::kopru::SecenekIstek>) -> Result<impl IntoResponse, Hata> {
+    d.kopru.secenek_degistir(i).map_err(kotu)?;
     Ok(Json(serde_json::json!({ "tamam": true })))
 }
 

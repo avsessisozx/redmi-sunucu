@@ -1,3 +1,18 @@
+## v0.9.10 — Büyük arşiv, küçük telefon (fotoğraf köprüsü)
+
+- Yeni: Köprü ayarlarında **"Telefonda hep boş kalacak yer (GB)"**, varsayılan 10 GB. Örnek: bilgisayardan 200 GB atılır, telefonda 40 GB yer var:
+  - Syncthing telefonu bu sınırın altına doldurmaz, alma durur (Syncthing'in klasör başına "minDiskFree" ayarı).
+  - Boş yer sınırın iki katının altına inince Google'a yüklendiği kesin olan dosyalar 24 saat beklenmeden silinir; yer açılınca alma kaldığı yerden sürer.
+  - Silinen dosya yeniden inmez ("yalnızca al" klasör), bitmiş dosya tekrar gelmez.
+  - Klasörler ve alt klasörler sırayla (alfabetik) gelir; arşiv karışık sırada inmez.
+  - Ayar var olan köprü klasörlerine de kendiliğinden uygulanır.
+- Panel: köprü klasöründe ilerleme çubuğu ve "200 GB'ın 63 GB'ı geldi, kalan 137 GB"; sınıra gelince "telefonda ayrılan boş yere gelindi; Google'a yüklenenler silindikçe sürecek" uyarısı.
+- Panel düzeltmesi: Köprü ve Durum kartlarındaki uzun değerler (ör. "son 7 günde 1175 dosya, kota…") yan karta taşıyordu; artık alt satıra iner. Telefon sekmesinde listeler yüklenirken "Yükleniyor…" yazar.
+- Testler (iki Syncthing ile uçtan uca): yer varken süre dolmadan silinmez; telefon "dolu" sayılınca yüklenmiş dosya beklemeden silinir ve günlüğe nedeni yazılır; yeni dosya alınmaz ve panelde "yer bekleniyor" görünür; sınır düşünce kaldığı yerden devam eder; silinen dosya yeniden inmez; klasöre 1 GB sınır ve sıralı alma uygulanır.
+- Telefonda: dört köprü klasörüne 10 GB sınır ve sıralı alma uygulandı.
+- Denenmedi: telefonda gerçekten 200 GB'lık arşivle doldurma (uçtan uca test bilgisayarda, iki Syncthing ile yapıldı).
+- Not: Syncthing'de GB = 10^9 bayt; ayar da böyle hesaplanır.
+
 ## v0.9.9 — Telefon sekmesi: ekran, bildirimler, SMS; şarj akımı sınırı
 
 - Yeni panel sekmesi **Telefon** (ekranı kırık telefona dokunmadan):
