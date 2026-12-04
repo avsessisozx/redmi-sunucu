@@ -1,3 +1,11 @@
+## v0.9.8 — Kurulum izni düzeltmesi
+
+- Düzeltme: Magisk ile kurulumda (panelden "Güncelle" dahil) Syncthing, rclone ve 7-Zip programları çalıştırma izni almıyordu. Bu yüzden güncellemeden sonra fotoğraf köprüsü, buluta yükleme ve arşiv işlemleri çalışmayabilirdi. Artık üçü de izinle kurulur.
+- Güvence: CI, pakete giren her programın kurulum izin listesinde olduğunu denetler; eksik varsa yayın çıkmaz.
+- Yayın notu artık yalnız o sürümü içerir.
+- Telefonda: v0.9.7 bu düzeltme elle uygulanarak kuruldu ve denendi (köprü, Tailscale, arama, küçük resim, paylaşım linki).
+- Denenmedi: v0.9.8'in panelden güncellemeyle telefona kurulması.
+
 ## v0.9.7 — Dosya arama, küçük resimler, paylaşım linki
 
 - Yeni: Dosyalar'da **arama kutusu**: bulunduğun klasör ve altındaki dosya/klasör adlarında arar. Türkçe harf ve büyük/küçük farkı önemsiz ("fotograf" → "Fotoğraflar"); boşlukla yazılan kelimelerin hepsi geçmeli. Sonuçta dosyanın klasörüne tek tıkla gidilir.

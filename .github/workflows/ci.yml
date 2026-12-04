@@ -96,6 +96,10 @@ jobs:
           SURUM=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
           bash scripts/paketle.sh "$SURUM" target/aarch64-linux-android/release/redmi-sunucu "redmi-sunucu-v$SURUM.zip" ek-arm64
           unzip -l "redmi-sunucu-v$SURUM.zip"
+          # Pakete giren her program Magisk kurulumunda çalıştırma izni almalı (customize.sh listesi)
+          for f in $(sed -n 's/^for f in \(.*\); do \[.*/\1/p' scripts/paketle.sh); do
+            grep -qE "^for f in (.* )?$f[ ;]" magisk/customize.sh || { echo "customize.sh izin listesinde eksik: $f"; exit 1; }
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: android
@@ -151,6 +155,9 @@ jobs:
             echo "$SURUM zaten yayınlanmış, atlanıyor."; exit 0
           fi
           ZIP=$(ls cikti/redmi-sunucu-v*.zip)
+          # Yayın notu yalnız bu sürüm: NOTLAR.md'nin ilk "## " bölümü
+          awk '/^## /{n++} n==1' NOTLAR.md > surum-notu.md
+          test -s surum-notu.md
           cp cikti/target/aarch64-linux-android/release/redmi-sunucu redmi-sunucu-arm64
           gh release create "$SURUM" "$ZIP" redmi-sunucu-arm64 --target "$GITHUB_SHA" \
-            --title "Redmi Sunucu $SURUM" --notes-file NOTLAR.md
+            --title "Redmi Sunucu $SURUM" --notes-file surum-notu.md
