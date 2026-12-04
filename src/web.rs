@@ -32,6 +32,7 @@ pub struct Durum {
     pub akim_ayari: crate::pil::AkimAyari,
     pub mesajlar: crate::mesaj::Mesajlar,
     pub ekran: crate::ekran::Ekran,
+    pub beyin: crate::beyin::Beyin,
     pub servisler: PaylasilanServisler,
     pub uzak: PaylasilanUzak,
     pub guncelleme: PaylasilanGuncelleme,
@@ -128,6 +129,8 @@ pub fn yonlendirici(durum: Durum) -> Router {
         .route("/api/sms", get(api_sms))
         .route("/api/bildirimler", get(api_bildirimler))
         .route("/api/pil/akim", post(api_pil_akim))
+        .route("/api/beyin", get(api_beyin).post(api_beyin_ayarla))
+        .route("/api/beyin/anahtar", get(api_beyin_anahtar).post(api_beyin_anahtar_yenile))
         .route("/api/ekran", get(api_ekran))
         .route("/api/ekran/akis", get(api_ekran_akis))
         .route("/api/ekran/dokun", post(api_ekran_dokun))
@@ -1172,6 +1175,24 @@ struct AkimIstek {
 async fn api_pil_akim(State(d): State<Durum>, Json(i): Json<AkimIstek>) -> Result<impl IntoResponse, Hata> {
     d.akim_ayari.ayarla(i.ma).map_err(kotu)?;
     Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+async fn api_beyin(State(d): State<Durum>) -> impl IntoResponse {
+    Json(d.beyin.panel_bilgisi())
+}
+
+async fn api_beyin_ayarla(State(d): State<Durum>, Json(i): Json<crate::beyin::BeyinIstek>) -> Result<impl IntoResponse, Hata> {
+    d.beyin.ayarla(i).map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+async fn api_beyin_anahtar(State(d): State<Durum>) -> impl IntoResponse {
+    ([(header::CACHE_CONTROL, "no-store")], Json(serde_json::json!({ "anahtar": d.beyin.secenek().anahtar })))
+}
+
+async fn api_beyin_anahtar_yenile(State(d): State<Durum>) -> Result<impl IntoResponse, Hata> {
+    let a = d.beyin.anahtar_yenile().map_err(kotu)?;
+    Ok(([(header::CACHE_CONTROL, "no-store")], Json(serde_json::json!({ "anahtar": a }))))
 }
 
 const JMUXER: &str = include_str!("jmuxer.min.js");

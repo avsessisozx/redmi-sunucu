@@ -24,6 +24,10 @@ jobs:
         run: cargo test
       - name: Clippy
         run: cargo clippy --release -- -D warnings
+      - name: Panel JavaScript sözdizimi
+        run: |
+          python3 -c "import re;s=open('src/panel.html',encoding='utf-8').read();open('/tmp/panel.js','w',encoding='utf-8').write(re.findall(r'<script>(.*?)</script>',s,re.S)[-1])"
+          node --check /tmp/panel.js
       - name: Derle
         run: cargo build --release
       - name: Ek programları indir (PC testi için)

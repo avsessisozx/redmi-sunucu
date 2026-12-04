@@ -242,6 +242,7 @@
   <symbol id="i-disk" viewBox="0 0 24 24"><line x1="22" y1="12" x2="2" y2="12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" y1="16" x2="6.01" y2="16"/><line x1="10" y1="16" x2="10.01" y2="16"/></symbol>
   <symbol id="i-altyazi" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="6" y1="15" x2="10" y2="15"/><line x1="12" y1="15" x2="18" y2="15"/><line x1="6" y1="11" x2="14" y2="11"/></symbol>
   <symbol id="i-gonder" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></symbol>
+  <symbol id="i-beyin" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></symbol>
   <symbol id="i-geri" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></symbol>
 </svg>
 
@@ -262,6 +263,7 @@
   <button data-sekme="indir"><svg class="ik"><use href="#i-indir"/></svg><span>İndir</span><span class="rozet-say gizli" id="indSay">0</span></button>
   <button data-sekme="telegram"><svg class="ik"><use href="#i-gonder"/></svg><span>Telegram</span><span class="rozet-say gizli" id="tgSay">0</span></button>
   <button data-sekme="kopru"><svg class="ik"><use href="#i-resim"/></svg><span>Köprü</span><span class="rozet-say gizli" id="kpSay">0</span></button>
+  <button data-sekme="beyin"><svg class="ik"><use href="#i-beyin"/></svg><span>Beyin</span><span class="rozet-say gizli" id="byCakSay">0</span></button>
   <button data-sekme="telefon"><svg class="ik"><use href="#i-telefon"/></svg><span>Telefon</span></button>
   <button data-sekme="gunluk"><svg class="ik"><use href="#i-liste"/></svg><span>Günlük</span></button>
   <button data-sekme="rapor"><svg class="ik"><use href="#i-uyari"/></svg><span>Rapor</span></button>
@@ -593,6 +595,65 @@
             <select class="secim" id="kpKopya"><option value="">Kapalı</option></select></label>
           <p class="etiket" style="margin:0">Seçilen cihaz (genelde bilgisayar) köprü klasörlerini önerilen klasör olarak görür. Orada <b>Yalnızca Al</b> olarak kabul et ve Gelişmiş'te <b>Silmeleri yok say</b>'ı aç. O cihaz kapalıyken dosyalar telefonda bekler; Google Fotoğraflar'ın "Alanı boşalt"ı bu korumanın dışındadır.</p>
           <div class="araclar"><button id="kpKaydet" class="birincil"><svg class="ik"><use href="#i-yenile"/></svg>Kaydet</button></div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- BEYİN -->
+  <section id="beyin" class="gizli">
+    <h1>Beyin<small>Bilgisayardaki not kasasının telefondaki kopyası. Bilgisayar kapalıyken de claude.ai buradan okur ve yazar.</small></h1>
+    <div class="izgara-2">
+      <div class="kart">
+        <h2><svg class="ik"><use href="#i-beyin"/></svg>Durum <span class="sag"><span class="cip" id="byRozet"><span class="nokta"></span><span>-</span></span></span></h2>
+        <div class="satirlar">
+          <div><span>Dışarıdan erişim</span><span id="byFunnel">-</span></div>
+          <div><span>Senkron</span><span id="bySenkron">-</span></div>
+          <div><span>Bilgisayar</span><span id="byPc">-</span></div>
+          <div><span>Notlar</span><span id="byNot">-</span></div>
+          <div><span>Claude istekleri</span><span id="byIstek">-</span></div>
+        </div>
+        <div id="byUyari" style="margin-top:8px"></div>
+      </div>
+      <div class="kart">
+        <h2><svg class="ik"><use href="#i-link"/></svg>claude.ai bağlantısı</h2>
+        <div class="satirlar"><div><span>Adres</span><span id="byAdres">-</span></div></div>
+        <div class="araclar" style="margin-top:8px">
+          <button id="byAdresKopyala"><svg class="ik"><use href="#i-kopya"/></svg>Adresi kopyala</button>
+          <button id="byAnahtarKopyala"><svg class="ik"><use href="#i-kopya"/></svg>Anahtarı kopyala</button>
+          <button id="byAnahtarYenile"><svg class="ik"><use href="#i-yenile"/></svg>Anahtarı yenile</button>
+        </div>
+        <ol class="adimlar">
+          <li>claude.ai → Ayarlar → <b>Connectors</b> → <b>Add custom connector</b>.</li>
+          <li>Ad: <b>Beyin</b>. URL: yukarıdaki adres. Gelişmiş ayarlarda kimlik doğrulama: <b>Bearer</b> ve anahtarı yapıştır.</li>
+          <li>Sohbette "Beyin'de … ara" diye sor. Anahtar sızarsa "Anahtarı yenile" de ve connector'daki anahtarı değiştir.</li>
+        </ol>
+      </div>
+    </div>
+    <div class="kart gizli" id="byCakKart">
+      <h2><svg class="ik"><use href="#i-uyari"/></svg>Çakışmalar</h2>
+      <p class="etiket" style="margin:0 0 8px">Aynı not hem bilgisayarda hem telefonda değişmiş. İki kopya da duruyor: içeriği asıl nota birleştir, çakışma dosyasını sil.</p>
+      <div id="byCak" class="etiket"></div>
+    </div>
+    <div class="kart">
+      <h2><svg class="ik"><use href="#i-saat"/></svg>Son işlemler</h2>
+      <div id="byIslem" class="etiket">-</div>
+    </div>
+    <div class="kart">
+      <details class="katla" id="byAyarKatla">
+        <summary><svg class="ik"><use href="#i-pano"/></svg>Kurulum ve ayarlar</summary>
+        <ol class="adimlar">
+          <li>Köprü (Syncthing) açık ve bilgisayar köprüde ekli olmalı.</li>
+          <li>Aşağıdan bilgisayarı seç, Beyin'i aç, kaydet. Telefon "beyin" klasörünü bilgisayara önerir.</li>
+          <li><b>Bilgisayar:</b> repodaki <code>pc\beyin_senkron.py kur --kasa "KASA_YOLU"</code> komutunu çalıştır (bilgisayarın Syncthing'inde klasörü kasaya bağlar, aynı senkron dışı listeyi yazar). <code>durum</code> komutu çakışmaları listeler.</li>
+          <li><b>Dışarıdan erişim:</b> Tailscale yönetim sayfasında (login.tailscale.com) DNS → <b>HTTPS sertifikaları</b>nı aç; Access controls → bu telefona <b>funnel</b> izni ver. Gerekirse durum kartında izin linki çıkar.</li>
+        </ol>
+        <div class="form">
+          <label class="anahtar"><input type="checkbox" id="byAktif"><span class="kol"></span><span>Beyin açık</span></label>
+          <label class="anahtar"><input type="checkbox" id="byFunnelAc"><span class="kol"></span><span>İnternetten erişim (Tailscale Funnel)</span></label>
+          <label class="alan-ad">Bilgisayar (Syncthing cihazı)<select class="secim" id="byCihaz"><option value="">Seçilmedi</option></select></label>
+          <label class="alan-ad">Telefondaki kasa klasörü<input type="text" id="byKok" autocomplete="off"></label>
+          <div class="araclar"><button id="byKaydet" class="birincil"><svg class="ik"><use href="#i-yenile"/></svg>Kaydet</button></div>
         </div>
       </details>
     </div>
@@ -1438,7 +1499,7 @@ async function kopruYukle() {
   $('#kpKlasorler').innerHTML = kl.length ? kl.map(k => {
     const st = KP_KLASOR[k.durum] || [k.durum || '-', ''];
     return `<div class="satir"><div class="tas klasor">${ik('klasor')}</div><div class="orta"><div class="ad">${kacis(k.etiket || k.id)}</div>
-      <div class="etiket">${(k.kimden || []).map(kacis).join(', ')} · ${k.dosya ?? 0} dosya · ${boyut(k.bayt || 0)}${k.eksik ? ' · gelecek: ' + k.eksik + ' dosya, ' + boyut(k.eksik_bayt) : ''}${k.eksik_bayt && k.toplam_bayt ? `<div class="cubuk" style="margin:6px 0 2px"><div style="width:${Math.max(1, Math.round((1 - k.eksik_bayt / k.toplam_bayt) * 100))}%"></div></div>${boyut(k.toplam_bayt)}'ın ${boyut(k.toplam_bayt - k.eksik_bayt)}'ı geldi, kalan ${boyut(k.eksik_bayt)}` : ''}${k.yerel_degisen ? ' · telefondan silinen: ' + k.yerel_degisen : ''}${k.yer_bekliyor ? ' · <span class="sari">telefonda ayrılan boş yere gelindi; Google'a yüklenenler silindikçe sürecek</span>' : ''}${k.hata ? ' · <span class="kirmizi">' + kacis(k.hata) + '</span>' : ''}</div></div>
+      <div class="etiket">${(k.kimden || []).map(kacis).join(', ')} · ${k.dosya ?? 0} dosya · ${boyut(k.bayt || 0)}${k.eksik ? ' · gelecek: ' + k.eksik + ' dosya, ' + boyut(k.eksik_bayt) : ''}${k.eksik_bayt && k.toplam_bayt ? `<div class="cubuk" style="margin:6px 0 2px"><div style="width:${Math.max(1, Math.round((1 - k.eksik_bayt / k.toplam_bayt) * 100))}%"></div></div>${boyut(k.toplam_bayt)}'ın ${boyut(k.toplam_bayt - k.eksik_bayt)}'ı geldi, kalan ${boyut(k.eksik_bayt)}` : ''}${k.yerel_degisen ? ' · telefondan silinen: ' + k.yerel_degisen : ''}${k.yer_bekliyor ? ' · <span class="sari">telefonda ayrılan boş yere gelindi; Google’a yüklenenler silindikçe sürecek</span>' : ''}${k.hata ? ' · <span class="kirmizi">' + kacis(k.hata) + '</span>' : ''}</div></div>
       <span class="cip ${st[1]}"><span class="nokta"></span><span>${st[0]}</span></span></div>`;
   }).join('') : `<div class="bos">${ik('klasor')}Henüz klasör yok. Bir cihazdan klasör paylaşınca burada görünür.</div>`;
   // Şu an gelenler
@@ -1596,8 +1657,57 @@ $('#smsYenile').onclick = () => smsYukle().catch(h => mesaj('Hata: ' + h.message
 $('#bilYenile').onclick = () => bildirimYukle().catch(h => mesaj('Hata: ' + h.message));
 $('#pilAkimKaydet').onclick = async () => { try { await postJson('/api/pil/akim', { ma: parseInt($('#pilAkim').value || '0', 10) }); mesaj('Kaydedildi'); durumYukle(); } catch (h) { mesaj('Hata: ' + h.message); } };
 
+// ---------- Beyin ----------
+let by = null, byCihazlar = null;
+const BY_FUNNEL = { acik: ['Açık', 'yesil'], kapali: ['Kapalı', ''], izin_gerekli: ['İzin gerekli', 'sari'], hata: ['Hata', 'kirmizi'], tailscale_kapali: ['Tailscale kapalı', 'sari'], bekliyor: ['Bekliyor', 'sari'] };
+const BY_SENKRON = { idle: 'Eşit', scanning: 'Taranıyor', syncing: 'Eşleniyor', 'sync-preparing': 'Hazırlanıyor', error: 'Hata', 'scan-waiting': 'Tarama sırasında', 'sync-waiting': 'Sırada' };
+async function beyinYukle() {
+  by = await (await api('/api/beyin')).json();
+  if (!byCihazlar) { try { byCihazlar = ((await (await api('/api/kopru')).json()).cihazlar) || []; } catch (e) { byCihazlar = []; } }
+  const sk = by.senkron || {};
+  cipAyarla($('#byRozet'), by.aktif ? 'Açık' : 'Kapalı', by.aktif ? 'yesil' : '');
+  const f = BY_FUNNEL[by.funnel_durum] || [by.funnel_durum || '-', ''];
+  $('#byFunnel').innerHTML = `<span class="${f[1]}">${kacis(f[0])}</span>`;
+  $('#bySenkron').textContent = by.senkron_hata ? by.senkron_hata : (BY_SENKRON[sk.durum] || sk.durum || '-') + (sk.eksik_dosya ? ` · ${sk.eksik_dosya} dosya bekliyor` : '');
+  $('#byPc').textContent = !by.cihaz ? 'Seçilmedi' : sk.pc_bagli === true ? 'Bağlı' + (sk.pc_tamamlanma != null ? ` · %${Math.floor(sk.pc_tamamlanma)}` : '') : sk.pc_bagli === false ? 'Bağlı değil (kapalı olabilir)' : '-';
+  $('#byNot').textContent = (by.not_sayisi ?? '-') + ' not' + (sk.bayt != null ? ' · ' + boyut(sk.bayt) : '');
+  $('#byIstek').textContent = (by.istek_sayisi || 0) + (by.hatali_giris ? ` · reddedilen: ${by.hatali_giris}` : '');
+  $('#byAdres').innerHTML = by.adres ? `<code>${kacis(by.adres)}</code>` : '<span class="etiket">Henüz yok</span>';
+  let u = '';
+  if (by.funnel_link) u += `<div class="sari">Tailscale'de Funnel izni gerekli: <a href="${kacis(by.funnel_link)}" target="_blank" rel="noopener">izin sayfasını aç</a>, sonra birkaç dakika bekle.</div>`;
+  if (by.funnel_hata) u += `<div class="kirmizi">${kacis(by.funnel_hata)}</div>`;
+  $('#byUyari').innerHTML = u;
+  const cak = by.cakismalar || [];
+  $('#byCakKart').classList.toggle('gizli', !cak.length);
+  $('#byCak').innerHTML = cak.map(c => `<div>${kacis(c)}</div>`).join('');
+  $('#byCakSay').textContent = cak.length; $('#byCakSay').classList.toggle('gizli', !cak.length);
+  $('#byIslem').innerHTML = (by.son_islemler || []).length ? by.son_islemler.map(x => { const i = x.indexOf(' '); return `<div>${saatMetni(+x.slice(0, i))} · ${kacis(x.slice(i + 1))}</div>`; }).join('') : 'Henüz yok.';
+  const odak = document.activeElement && document.activeElement.closest && document.activeElement.closest('#byAyarKatla');
+  if (!odak && !$('#byAyarKatla')._degisti) {
+    $('#byAktif').checked = !!by.aktif; $('#byFunnelAc').checked = by.funnel !== false; $('#byKok').value = by.kok || '';
+    const sec = [['', 'Seçilmedi'], ...byCihazlar.map(c => [c.id, c.ad || c.id.slice(0, 7)])];
+    if (by.cihaz && !byCihazlar.some(c => c.id === by.cihaz)) sec.push([by.cihaz, by.cihaz.slice(0, 7) + '… (köprüde yok)']);
+    $('#byCihaz').innerHTML = sec.map(([v, a]) => `<option value="${kacis(v)}">${kacis(a)}</option>`).join('');
+    $('#byCihaz').value = by.cihaz || '';
+  }
+  if (!by.aktif && !$('#byAyarKatla')._acildi) { $('#byAyarKatla').open = true; $('#byAyarKatla')._acildi = true; }
+}
+['byAktif', 'byFunnelAc', 'byCihaz', 'byKok'].forEach(i => $('#' + i).addEventListener('input', () => { $('#byAyarKatla')._degisti = true; }));
+$('#byKaydet').onclick = async () => {
+  try {
+    await postJson('/api/beyin', { aktif: $('#byAktif').checked, funnel: $('#byFunnelAc').checked, cihaz: $('#byCihaz').value, kok: $('#byKok').value });
+    $('#byAyarKatla')._degisti = false; mesaj('Kaydedildi'); setTimeout(() => beyinYukle().catch(() => {}), 1500); beyinYukle();
+  } catch (h) { mesaj('Hata: ' + h.message); }
+};
+$('#byAdresKopyala').onclick = () => { if (by && by.adres) kopyala(by.adres); else mesaj('Adres henüz yok'); };
+$('#byAnahtarKopyala').onclick = async () => { try { kopyala((await (await api('/api/beyin/anahtar')).json()).anahtar); } catch (h) { mesaj('Hata: ' + h.message); } };
+$('#byAnahtarYenile').onclick = async () => {
+  if (!confirm('Yeni anahtar üretilsin mi? Eski anahtar hemen geçersiz olur; claude.ai connector ayarındaki anahtarı da değiştirmen gerekir.')) return;
+  try { kopyala((await (await postJson('/api/beyin/anahtar')).json()).anahtar); mesaj('Yeni anahtar kopyalandı'); } catch (h) { mesaj('Hata: ' + h.message); }
+};
+
 function yukle() {
-  const f = { durum: durumYukle, dosyalar: async () => { if (!tg) await telegramYukle().catch(() => {}); bulutYukle().catch(() => {}); return dosyaYukle(); }, indir: indirYukle, telegram: telegramYukle, kopru: kopruYukle, gunluk: gunlukYukle, telefon: telefonYukle, rapor: raporYukle }[sekme];
+  const f = { durum: durumYukle, dosyalar: async () => { if (!tg) await telegramYukle().catch(() => {}); bulutYukle().catch(() => {}); return dosyaYukle(); }, indir: indirYukle, telegram: telegramYukle, kopru: kopruYukle, beyin: beyinYukle, gunluk: gunlukYukle, telefon: telefonYukle, rapor: raporYukle }[sekme];
   f().catch(h => mesaj('Hata: ' + h.message));
 }
 let ilkSekme = 'durum'; try { ilkSekme = sessionStorage.getItem('sekme') || 'durum'; } catch (e) {}
@@ -1607,6 +1717,7 @@ if (sekme !== 'durum') durumYukle().catch(() => {});
 setInterval(() => { if (sekme === 'durum' || sekme === 'gunluk') yukle(); }, 5000);
 setInterval(() => { if (sekme === 'indir' || sekme === 'telegram') yukle(); }, 2000);
 setInterval(() => { if (sekme === 'kopru') yukle(); }, 4000);
+setInterval(() => { if (sekme === 'beyin') yukle(); }, 6000);
 setInterval(() => { if (sekme === 'telefon') bildirimYukle().catch(() => {}); }, 20000);
 setInterval(() => { if (sekme !== 'durum') durumYukle().catch(() => {}); }, 30000);
 </script>

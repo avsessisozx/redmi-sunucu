@@ -1,6 +1,6 @@
 [package]
 name = "redmi-sunucu"
-version = "0.9.10"
+version = "0.9.11"
 edition = "2021"
 description = "Ekransız Android telefonu ev sunucusuna çeviren yönetici program"
 license = "MIT"
@@ -20,6 +20,9 @@ if-addrs = "0.13"
 rand = "0.8"
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 sha2 = "0.10"
+# Beyin modülü: MCP sunucusu (resmî Rust SDK)
+rmcp = { version = "3.12", default-features = false, features = ["server", "macros", "transport-streamable-http-server", "schemars"] }
+schemars = "1"
 
 [dev-dependencies]
 tempfile = "3"

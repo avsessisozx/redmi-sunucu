@@ -123,6 +123,73 @@ struct Yollar {
     pid: PathBuf,
 }
 
+fn yollar(a: &TailscaleAyar) -> Yollar {
+    let pk = program_klasoru(a);
+    Yollar {
+        daemon: pk.join("tailscaled"),
+        cli: pk.join("tailscale"),
+        soket: a.durum_klasoru.join("tailscaled.sock"),
+        gunluk: a.durum_klasoru.join("tailscaled.txt"),
+        pid: a.durum_klasoru.join("tailscaled.pid"),
+        klasor: a.durum_klasoru.clone(),
+    }
+}
+
+/// Çalışan tailscaled'e komut gönderir (ör. Funnel ayarı). Dönen: (başarılı mı, stdout+stderr).
+/// Zaman aşımında da o ana kadarki çıktı döner (Funnel izni yoksa komut izin linkini yazıp bekler).
+pub async fn komut(a: &TailscaleAyar, argumanlar: &[&str], sure: Duration) -> (bool, String) {
+    use tokio::io::AsyncReadExt;
+    if !a.aktif {
+        return (false, "Tailscale ayarlarda kapalı.".into());
+    }
+    let y = yollar(a);
+    let mut k = Command::new(&y.cli);
+    k.arg(format!("--socket={}", y.soket.display()))
+        .args(argumanlar)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    let mut c = match k.spawn() {
+        Ok(c) => c,
+        Err(e) => return (false, e.to_string()),
+    };
+    let tampon = Arc::new(Mutex::new(Vec::<u8>::new()));
+    let mut okuyucular = Vec::new();
+    if let Some(mut o) = c.stdout.take() {
+        let t = tampon.clone();
+        okuyucular.push(tokio::spawn(async move {
+            let mut b = [0u8; 1024];
+            while let Ok(n) = o.read(&mut b).await {
+                if n == 0 { break; }
+                t.lock().unwrap_or_else(|e| e.into_inner()).extend_from_slice(&b[..n]);
+            }
+        }));
+    }
+    if let Some(mut o) = c.stderr.take() {
+        let t = tampon.clone();
+        okuyucular.push(tokio::spawn(async move {
+            let mut b = [0u8; 1024];
+            while let Ok(n) = o.read(&mut b).await {
+                if n == 0 { break; }
+                t.lock().unwrap_or_else(|e| e.into_inner()).extend_from_slice(&b[..n]);
+            }
+        }));
+    }
+    let basarili = match tokio::time::timeout(sure, c.wait()).await {
+        Ok(Ok(st)) => st.success(),
+        _ => {
+            let _ = c.kill().await;
+            false
+        }
+    };
+    for o in okuyucular {
+        let _ = tokio::time::timeout(Duration::from_secs(1), o).await;
+    }
+    let cikti = String::from_utf8_lossy(&tampon.lock().unwrap_or_else(|e| e.into_inner())).trim().to_string();
+    (basarili, cikti)
+}
+
 fn daemon_baslat(y: &Yollar, userspace: bool) -> std::io::Result<Child> {
     if std::fs::metadata(&y.gunluk).map(|m| m.len() > 1024 * 1024).unwrap_or(false) {
         let _ = std::fs::rename(&y.gunluk, y.gunluk.with_extension("eski.txt"));
@@ -194,14 +261,7 @@ pub async fn dongu(a: TailscaleAyar, durum: PaylasilanUzak, mut kapat: tokio::sy
         return;
     }
     let pk = program_klasoru(&a);
-    let y = Yollar {
-        daemon: pk.join("tailscaled"),
-        cli: pk.join("tailscale"),
-        soket: a.durum_klasoru.join("tailscaled.sock"),
-        gunluk: a.durum_klasoru.join("tailscaled.txt"),
-        pid: a.durum_klasoru.join("tailscaled.pid"),
-        klasor: a.durum_klasoru.clone(),
-    };
+    let y = yollar(&a);
     if !y.daemon.is_file() || !y.cli.is_file() {
         let m = format!("Tailscale programı bulunamadı ({})", pk.display());
         hata!("{m}");

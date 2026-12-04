@@ -15,6 +15,8 @@ mod indirme;
 mod islem;
 mod kopru;
 mod mesaj;
+mod beyin;
+mod kasa;
 mod pil;
 mod rss;
 mod tailscale;
@@ -199,6 +201,22 @@ async fn calistir_async(mut ayar: ayar::Ayar, ayar_yolu: PathBuf) -> i32 {
     let kopru = kopru::Kopru::yeni(&veri_klasoru, ayar.kopru.clone(), ayar.indirme.dns_sunuculari.clone(), telegram.clone());
     let kopru_is = tokio::spawn(kopru.clone().dongu(kapat_rx.clone()));
 
+    let beyin = beyin::Beyin::yeni(&veri_klasoru, kopru.clone(), ayar.tailscale.clone());
+    tokio::spawn(beyin.clone().dongu(kapat_rx.clone()));
+    {
+        // MCP yalnız telefonun içinde dinler; dışarıya Tailscale Funnel açar.
+        let yon = beyin.yonlendirici();
+        let mut kapat = kapat_rx.clone();
+        tokio::spawn(async move {
+            match tokio::net::TcpListener::bind(("127.0.0.1", beyin::MCP_PORTU)).await {
+                Ok(d) => {
+                    let _ = axum::serve(d, yon).with_graceful_shutdown(async move { let _ = kapat.wait_for(|v| *v).await; }).await;
+                }
+                Err(e) => hata!("Beyin: MCP portu {} açılamadı: {e}", beyin::MCP_PORTU),
+            }
+        });
+    }
+
     let rss = rss::Rss::yeni(&veri_klasoru, indirici.clone(), telegram.clone());
     tokio::spawn(rss.clone().dongu(kapat_rx.clone()));
 
@@ -243,6 +261,7 @@ async fn calistir_async(mut ayar: ayar::Ayar, ayar_yolu: PathBuf) -> i32 {
         video,
         telegram,
         kopru,
+        beyin,
         rss,
         islemler,
         onizleme: onizleme::Onizleme::yeni(&veri_klasoru),

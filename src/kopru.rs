@@ -20,6 +20,19 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::Notify;
 
+/// Beyin modülünün Syncthing klasör kimliği (köprü bu klasöre dokunmaz).
+pub const BEYIN_KLASORU: &str = "beyin";
+
+/// Beyin klasörünün Syncthing ayarı: iki yönlü, 30 gün kademeli sürüm geçmişi.
+pub fn beyin_klasor_ayari(yol: &Path, cihaz: &str) -> Value {
+    json!({
+        "id": BEYIN_KLASORU, "label": "Beyin", "path": yol, "type": "sendreceive",
+        "devices": [{ "deviceID": cihaz }], "fsWatcherEnabled": true, "fsWatcherDelayS": 5, "rescanIntervalS": 300,
+        "ignorePerms": true, "maxConflicts": 10,
+        "versioning": { "type": "staggered", "params": { "maxAge": "2592000", "cleanInterval": "3600" }, "cleanupIntervalS": 3600 },
+    })
+}
+
 /// Panelden değişen ayarlar (veri/kopru/ayar.json).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -666,7 +679,7 @@ impl Kopru {
         x.aciklama = aciklama.into();
     }
 
-    fn calisiyor(&self) -> bool {
+    pub fn calisiyor(&self) -> bool {
         kilit(&self.durum).durum == "calisiyor"
     }
 
@@ -746,6 +759,9 @@ impl Kopru {
         let mut kl = Vec::new();
         for k in klasorler.as_array().into_iter().flatten() {
             let id = k["id"].as_str().unwrap_or("");
+            if id == BEYIN_KLASORU {
+                continue; // Beyin kartında gösterilir.
+            }
             let d = self.st("GET", &format!("/rest/db/status?folder={}", url_kodla(id)), None).await.unwrap_or(Value::Null);
             let kimden: Vec<String> = k["devices"]
                 .as_array()
@@ -861,7 +877,7 @@ impl Kopru {
         for k in klasorler.as_array().into_iter().flatten() {
             let digerleri: Vec<&str> =
                 k["devices"].as_array().into_iter().flatten().filter_map(|d| d["deviceID"].as_str()).filter(|d| *d != benim).collect();
-            if digerleri == [id.as_str()] {
+            if digerleri == [id.as_str()] && k["id"] != BEYIN_KLASORU {
                 if let Some(fid) = k["id"].as_str() {
                     self.st("DELETE", &format!("/rest/config/folders/{}", url_kodla(fid)), None).await?;
                 }
@@ -935,7 +951,8 @@ impl Kopru {
         let mut kullanilan: HashSet<PathBuf> =
             mevcut.as_array().into_iter().flatten().filter_map(|k| k["path"].as_str().map(PathBuf::from)).collect();
         for (fid, f) in b {
-            if mevcut_idler.contains(fid) {
+            // Beyin klasörünü beyin modülü kurar (iki yönlü); köprü onu "yalnızca al" diye kabul etmemeli.
+            if mevcut_idler.contains(fid) || fid == BEYIN_KLASORU {
                 continue;
             }
             for (cihaz, teklif) in f["offeredBy"].as_object().into_iter().flatten() {
@@ -987,6 +1004,84 @@ impl Kopru {
             }
         }
         Ok(())
+    }
+
+    // ---------- Beyin klasörü (beyin modülü için) ----------
+
+    /// Beyin klasörünü iki yönlü (sendreceive), sürüm geçmişli kurar ya da ayarını düzeltir.
+    pub async fn beyin_klasoru_kur(&self, yol: &Path, cihaz: &str) -> Result<bool, String> {
+        if !self.calisiyor() {
+            return Err("Köprü (Syncthing) çalışmıyor; önce köprüyü aç.".into());
+        }
+        let cihaz = cihaz_id_duzelt(cihaz).ok_or("Cihaz kimliği hatalı.")?;
+        if yol.starts_with(&self.ayar.hedef) {
+            return Err("Beyin klasörü köprü klasörünün içinde olamaz.".into());
+        }
+        let istenen = beyin_klasor_ayari(yol, &cihaz);
+        let mevcut = self.st("GET", &format!("/rest/config/folders/{BEYIN_KLASORU}"), None).await.ok();
+        match mevcut {
+            Some(k) if k["id"] == BEYIN_KLASORU => {
+                let ayni = k["path"] == istenen["path"]
+                    && k["type"] == "sendreceive"
+                    && k["devices"].as_array().into_iter().flatten().any(|d| d["deviceID"] == cihaz.as_str())
+                    && k["versioning"]["type"] == "staggered";
+                if ayni {
+                    return Ok(false);
+                }
+                let mut cihazlar: Vec<Value> = k["devices"].as_array().cloned().unwrap_or_default();
+                if !cihazlar.iter().any(|d| d["deviceID"] == cihaz.as_str()) {
+                    cihazlar.push(json!({ "deviceID": cihaz }));
+                }
+                let mut yama = istenen.clone();
+                yama["devices"] = Value::Array(cihazlar);
+                self.st("PATCH", &format!("/rest/config/folders/{BEYIN_KLASORU}"), Some(yama)).await?;
+                bilgi!("Beyin: Syncthing klasör ayarı düzeltildi.");
+            }
+            _ => {
+                self.st("POST", "/rest/config/folders", Some(istenen)).await?;
+                bilgi!("Beyin: Syncthing'de iki yönlü 'beyin' klasörü kuruldu → {}", yol.display());
+            }
+        }
+        Ok(true)
+    }
+
+    /// Beyin klasörünün Syncthing durumu (panel ve MCP için).
+    pub async fn beyin_durumu(&self, cihaz: &str) -> Result<Value, String> {
+        if !self.calisiyor() {
+            return Err("Köprü (Syncthing) çalışmıyor.".into());
+        }
+        let d = self.st("GET", &format!("/rest/db/status?folder={BEYIN_KLASORU}"), None).await?;
+        let baglantilar = self.st("GET", "/rest/system/connections", None).await.unwrap_or(Value::Null);
+        let tamam = if cihaz.is_empty() {
+            Value::Null
+        } else {
+            self.st("GET", &format!("/rest/db/completion?folder={BEYIN_KLASORU}&device={cihaz}"), None)
+                .await
+                .map(|c| c["completion"].clone())
+                .unwrap_or(Value::Null)
+        };
+        let hatalar = self.st("GET", &format!("/rest/folder/errors?folder={BEYIN_KLASORU}"), None).await.unwrap_or(Value::Null);
+        let istatistik = self.st("GET", "/rest/stats/folder", None).await.unwrap_or(Value::Null);
+        Ok(json!({
+            "durum": d["state"],
+            "hata": d["error"],
+            "dosya": d["globalFiles"],
+            "bayt": d["globalBytes"],
+            "eksik_dosya": d["needFiles"],
+            "pc_bagli": baglantilar["connections"][cihaz]["connected"],
+            "pc_tamamlanma": tamam,
+            "dosya_hatalari": hatalar["errors"].as_array().map(|a| a.len()).unwrap_or(0),
+            "son_tarama": istatistik[BEYIN_KLASORU]["lastScan"],
+            "son_dosya": istatistik[BEYIN_KLASORU]["lastFile"]["filename"],
+        }))
+    }
+
+    /// Değişen dosyayı Syncthing'e hemen taratır (FUSE'de dosya izleyicisi her değişikliği görmeyebilir).
+    pub async fn beyin_tara(&self, alt: &str) {
+        if !self.calisiyor() {
+            return;
+        }
+        let _ = self.st("POST", &format!("/rest/db/scan?folder={BEYIN_KLASORU}&sub={}", url_kodla(alt)), None).await;
     }
 
     // ---------- Ana döngü ----------

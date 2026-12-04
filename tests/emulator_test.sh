@@ -172,6 +172,24 @@ if [ -n "$EK" ] && [ -f "$EK/scrcpy-server" ]; then
   curl $A --max-time 6 "http://127.0.0.1:18080/api/ekran/akis?boyut=640&kbps=1000&fps=15" -o /tmp/ekran.h264 || true
   if [ "$(head -c 4 /tmp/ekran.h264 | od -An -tx1 | tr -d ' \n')" = "00000001" ]; then echo "  GEÇTİ: ekran akışı H.264 ($(wc -c < /tmp/ekran.h264) bayt)"; else echo "  UYARI: emülatörde ekran akışı gelmedi (kodlayıcı olmayabilir; telefonda denendi)"; fi
 fi
+echo "-- Beyin (MCP sunucusu)"
+adb shell "mkdir -p /data/local/tmp/beyin-test/Notlar && echo 'Istanbul notu: kirmizi elma' > /data/local/tmp/beyin-test/Notlar/deneme.md"
+curl $A -X POST -H 'Content-Type: application/json' -d '{"aktif":true,"funnel":false,"kok":"/data/local/tmp/beyin-test"}' http://127.0.0.1:18080/api/beyin | grep -q '"tamam":true' && echo "  GEÇTİ: Beyin açıldı" || { echo "KALDI: /api/beyin ayar"; exit 1; }
+BK="$(curl $A http://127.0.0.1:18080/api/beyin/anahtar | sed -n 's/.*"anahtar":"\([^"]*\)".*/\1/p')"
+[ "${#BK}" -ge 40 ] && echo "  GEÇTİ: erişim anahtarı üretildi (${#BK} karakter)" || { echo "KALDI: anahtar"; exit 1; }
+adb forward tcp:18093 tcp:8090
+MH=(-s -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -H 'MCP-Protocol-Version: 2025-06-18')
+[ "$(curl "${MH[@]}" -o /dev/null -w '%{http_code}' -d '{}' http://127.0.0.1:18093/mcp)" = 401 ] && echo "  GEÇTİ: anahtarsız MCP isteği reddedildi" || { echo "KALDI: anahtarsız istek"; exit 1; }
+mcp() { curl "${MH[@]}" -H "Authorization: Bearer $BK" -d "$1" http://127.0.0.1:18093/mcp; }
+mcp '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' | grep -q '"protocolVersion"' && echo "  GEÇTİ: MCP initialize" || { echo "KALDI: MCP initialize"; exit 1; }
+T="$(mcp '{"jsonrpc":"2.0","id":2,"method":"tools/list"}')"
+for arac in ara oku listele yaz duzenle ekle sil senkron_durumu; do echo "$T" | grep -q "\"name\":\"$arac\"" || { echo "$T"; echo "KALDI: araç yok: $arac"; exit 1; }; done; echo "  GEÇTİ: 8 araç listelendi"
+mcp '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"ara","arguments":{"sorgu":"KIRMIZI"}}}' | grep -q 'Notlar/deneme.md:1:' && echo "  GEÇTİ: ara" || { echo "KALDI: ara"; exit 1; }
+mcp '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"yaz","arguments":{"yol":"Yeni/ci.md","icerik":"ci notu"}}}' | grep -q 'Olu' && [ "$(adb shell cat /data/local/tmp/beyin-test/Yeni/ci.md | tr -d '\r')" = "ci notu" ] && echo "  GEÇTİ: yaz (dosya diske yazıldı)" || { echo "KALDI: yaz"; exit 1; }
+mcp '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"oku","arguments":{"yol":"../../../../data/adb/redmi-sunucu/beyin.json"}}}' | grep -q '"isError":true' && echo "  GEÇTİ: kasa dışına çıkış engellendi" || { echo "KALDI: yol kaçışı"; exit 1; }
+mcp '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"sil","arguments":{"yol":"Yeni/ci.md"}}}' | grep -q '.cop/' && adb shell ls /data/local/tmp/beyin-test/.cop | grep -q 'ci.md' && echo "  GEÇTİ: sil çöpe taşıdı" || { echo "KALDI: sil"; exit 1; }
+curl $A -X POST -H 'Content-Type: application/json' -d '{"aktif":false}' http://127.0.0.1:18080/api/beyin >/dev/null
+[ "$(curl "${MH[@]}" -H "Authorization: Bearer $BK" -o /dev/null -w '%{http_code}' -d '{}' http://127.0.0.1:18093/mcp)" = 503 ] && echo "  GEÇTİ: kapalıyken MCP yanıt vermiyor (503)" || { echo "KALDI: kapalı Beyin"; exit 1; }
 if [ -n "$EK" ] && [ -f "$EK/telegram-bot-api" ]; then
   echo "-- Telegram Bot API sunucusu"
   A="-s -u admin:$SIFRE2"

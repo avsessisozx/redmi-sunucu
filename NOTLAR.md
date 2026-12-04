@@ -1,3 +1,17 @@
+## v0.9.11 — Beyin: not kasası telefonda, claude.ai'den erişim
+
+- Yeni sekme **Beyin**: bilgisayardaki Obsidian not kasası telefonda da durur. Bilgisayar kapalıyken de claude.ai (web, mobil, Claude Code) notları arayıp okuyabilir, yazabilir.
+  - **Senkron:** Syncthing'de iki yönlü "beyin" klasörü (köprünün Syncthing'i), iki tarafta 30 gün sürüm geçmişi. Aynı not iki yerde birden değişirse iki kopya da kalır; panel çakışma dosyalarını listeler.
+  - **MCP sunucusu** (resmî Rust SDK rmcp 3.12, Streamable HTTP, durumsuz): araçlar `ara` (Türkçe i/ı/İ farkı yok), `oku` (satır aralığı), `listele`, `yaz` (yalnız yeni dosya), `duzenle` (tek eşleşen parça), `ekle`, `sil` (silmez, `.cop/` klasörüne taşır), `senkron_durumu`.
+  - **Güvenlik:** sunucu yalnız telefonun içinde (127.0.0.1:8090) dinler; dışarıya yalnız Tailscale Funnel ile `/mcp` yolu açılır, panel açılmaz. Her istek 43 karakterlik rastgele anahtar ister (Bearer); yanlış anahtar 1 sn bekletilir ve sayılır. Araçlar kasanın dışına çıkamaz (`..`, sembolik bağ engelli), gizli klasörlere (.obsidian, .stversions…) yazamaz. Panelden anahtar kopyalanır ya da yenilenir.
+  - **Funnel:** modül açar ve durumunu izler; Tailscale'de izin yoksa panelde izin linki çıkar.
+  - Köprü beyin klasörüne dokunmaz: "yalnızca al" olarak kabul etmez, cihaz silinince kaldırmaz, köprü listesinde göstermez.
+- Bilgisayar tarafı: `pc/beyin_senkron.py kur --kasa ...` bilgisayarın Syncthing'ine aynı klasörü ve aynı senkron dışı listeyi kurar; `durum` çakışmaları gösterir.
+- Düzeltme (v0.9.10 hatası): panelde bir yazıdaki kesme işareti (Google'a) JavaScript'i bozuyordu, panel boş kalıyordu. CI artık panel JavaScript'ini sözdizimi denetiminden geçiriyor.
+- Telefonda denendi (Redmi Note 10 Pro): kasa (126 dosya, emoji'li klasör adları) telefona indi; MCP ile ara/oku/yaz/ekle/duzenle/sil çalıştı; telefonda yazılan not bilgisayara ~2 sn'de, bilgisayarda yazılan telefona ~6 sn'de geçti; çöpe taşınan dosya bilgisayara da gitti; aynı anda iki tarafta değişen notta iki sürüm de korundu ve panelde çakışma göründü; anahtarsız ve yanlış anahtarlı istek 401, kasa dışı yol reddedildi.
+- Testler: yol kaçışı, sembolik bağ, Türkçe arama, yaz/düzenle/ekle/sil (CRLF dosyada da), anahtar denetimi, Funnel durumu çözme, izin linki, çakışma bulma; emülatörde MCP uçtan uca (initialize, 8 araç, ara, yaz, kaçış engeli, sil, kapalıyken 503).
+- Denenmedi: Funnel üzerinden gerçek claude.ai bağlantısı (Tailscale'de HTTPS + Funnel izni kullanıcıda), Claude Code bulut oturumundan erişim.
+
 ## v0.9.10 — Büyük arşiv, küçük telefon (fotoğraf köprüsü)
 
 - Yeni: Köprü ayarlarında **"Telefonda hep boş kalacak yer (GB)"**, varsayılan 10 GB. Örnek: bilgisayardan 200 GB atılır, telefonda 40 GB yer var:
