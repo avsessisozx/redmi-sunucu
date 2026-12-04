@@ -84,6 +84,8 @@ jobs:
           bash scripts/yedizip_indir.sh x64 ek-x86_64
           bash scripts/rclone_indir.sh arm64 ek-arm64
           bash scripts/rclone_indir.sh amd64 ek-x86_64
+          bash scripts/scrcpy_indir.sh ek-arm64
+          bash scripts/scrcpy_indir.sh ek-x86_64
           file ek-arm64/tailscaled | grep -q "ARM aarch64"
           file ek-arm64/aria2c | grep -q "ARM aarch64"
           file ek-arm64/video/ffmpeg | grep -q "ARM aarch64"

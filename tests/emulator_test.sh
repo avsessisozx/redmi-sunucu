@@ -163,6 +163,15 @@ if [ -n "$EK" ] && [ -f "$EK/rclone" ]; then
   L="$(adb shell "cd /data/local/tmp && HOME=/data/local/tmp SSL_CERT_DIR=/system/etc/security/cacerts $M/rclone lsf :http: --http-url https://downloads.rclone.org/v1.76.0/ 2>&1" | tr -d '\r')"
   echo "$L" | grep -q 'rclone-v1.76.0-linux-arm64.zip' && echo "  GEÇTİ: rclone Android'de DNS + HTTPS ile internete ulaştı" || { echo "$L" | tail -5; echo "KALDI: rclone internete ulaşamadı"; exit 1; }
 fi
+echo "-- SMS, bildirim, ekran (Telefon sekmesi)"
+A="-s -u admin:$SIFRE2"
+curl $A "http://127.0.0.1:18080/api/sms?sinir=5" | grep -q '"sms":\[' && echo "  GEÇTİ: SMS okundu (content query)" || { curl $A "http://127.0.0.1:18080/api/sms?sinir=5"; echo "KALDI: /api/sms"; exit 1; }
+curl $A http://127.0.0.1:18080/api/bildirimler | grep -q '"hata":null' && echo "  GEÇTİ: bildirimler okundu (dumpsys)" || { curl $A http://127.0.0.1:18080/api/bildirimler; echo "KALDI: /api/bildirimler"; exit 1; }
+if [ -n "$EK" ] && [ -f "$EK/scrcpy-server" ]; then
+  curl $A http://127.0.0.1:18080/api/ekran | grep -q '"hazir":true' && echo "  GEÇTİ: scrcpy-server modülde" || { curl $A http://127.0.0.1:18080/api/ekran; echo "KALDI: /api/ekran"; exit 1; }
+  curl $A --max-time 6 "http://127.0.0.1:18080/api/ekran/akis?boyut=640&kbps=1000&fps=15" -o /tmp/ekran.h264 || true
+  if [ "$(head -c 4 /tmp/ekran.h264 | od -An -tx1 | tr -d ' \n')" = "00000001" ]; then echo "  GEÇTİ: ekran akışı H.264 ($(wc -c < /tmp/ekran.h264) bayt)"; else echo "  UYARI: emülatörde ekran akışı gelmedi (kodlayıcı olmayabilir; telefonda denendi)"; fi
+fi
 if [ -n "$EK" ] && [ -f "$EK/telegram-bot-api" ]; then
   echo "-- Telegram Bot API sunucusu"
   A="-s -u admin:$SIFRE2"

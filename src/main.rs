@@ -7,12 +7,14 @@ mod denetci;
 mod gunluk;
 mod bulut;
 mod dns;
+mod ekran;
 mod onizleme;
 mod paylas;
 mod guncelleme;
 mod indirme;
 mod islem;
 mod kopru;
+mod mesaj;
 mod pil;
 mod rss;
 mod tailscale;
@@ -153,7 +155,11 @@ async fn calistir_async(mut ayar: ayar::Ayar, ayar_yolu: PathBuf) -> i32 {
     let (kapat_tx, kapat_rx) = tokio::sync::watch::channel(false);
 
     let pil_durumu: pil::PaylasilanPil = Default::default();
-    let pil_is = tokio::spawn(pil::dongu(ayar.pil.clone(), pil_durumu.clone(), kapat_rx.clone()));
+    let akim_ayari = pil::AkimAyari::yukle(&veri_klasoru);
+    let pil_is = tokio::spawn(pil::dongu(ayar.pil.clone(), akim_ayari.clone(), pil_durumu.clone(), kapat_rx.clone()));
+
+    let mesajlar = mesaj::Mesajlar::default();
+    tokio::spawn(mesajlar.clone().dongu(kapat_rx.clone()));
 
     let uzak: tailscale::PaylasilanUzak = Default::default();
     let uzak_is = tokio::spawn(tailscale::dongu(ayar.tailscale.clone(), uzak.clone(), kapat_rx.clone()));
@@ -216,9 +222,20 @@ async fn calistir_async(mut ayar: ayar::Ayar, ayar_yolu: PathBuf) -> i32 {
         bilgi!("  {} {} ({})", a.arayuz, a.ip, a.tur);
     }
 
+    let ekran = ekran::Ekran::yeni(
+        &ayar
+            .indirme
+            .program_klasoru
+            .clone()
+            .or_else(|| std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf())))
+            .unwrap_or_else(|| PathBuf::from(".")),
+    );
     let durum = web::Durum {
         ayar: ayar.clone(),
         pil: pil_durumu,
+        akim_ayari,
+        mesajlar,
+        ekran: ekran.clone(),
         servisler,
         uzak,
         guncelleme,
@@ -234,9 +251,27 @@ async fn calistir_async(mut ayar: ayar::Ayar, ayar_yolu: PathBuf) -> i32 {
         dinleme,
     };
     let uygulama = web::yonlendirici(durum);
-    let sonuc = axum::serve(dinleyici, uygulama)
-        .with_graceful_shutdown(kapatma_sinyali())
-        .await;
+    // Kapanışta açık uzun bağlantılar (ekran akışı, büyük indirme) beklenmez: ekran kapatılır, en çok 10 sn beklenir.
+    let (sinyal_tx, mut sinyal_rx) = tokio::sync::watch::channel(false);
+    let kapanis = {
+        let ekran = ekran.clone();
+        async move {
+            kapatma_sinyali().await;
+            ekran.kapat();
+            let _ = sinyal_tx.send(true);
+        }
+    };
+    let sunucu = async { axum::serve(dinleyici, uygulama).with_graceful_shutdown(kapanis).await };
+    let sonuc = tokio::select! {
+        s = sunucu => s,
+        _ = async {
+            let _ = sinyal_rx.wait_for(|v| *v).await;
+            tokio::time::sleep(Duration::from_secs(10)).await;
+        } => {
+            uyari!("Açık bağlantılar 10 sn içinde kapanmadı; beklemeden kapanılıyor.");
+            Ok(())
+        }
+    };
     if let Err(e) = &sonuc {
         hata!("Sunucu hatası: {e}");
     }

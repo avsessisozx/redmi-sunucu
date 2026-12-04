@@ -29,6 +29,9 @@ const PANEL: &str = include_str!("panel.html");
 pub struct Durum {
     pub ayar: Arc<Ayar>,
     pub pil: PaylasilanPil,
+    pub akim_ayari: crate::pil::AkimAyari,
+    pub mesajlar: crate::mesaj::Mesajlar,
+    pub ekran: crate::ekran::Ekran,
     pub servisler: PaylasilanServisler,
     pub uzak: PaylasilanUzak,
     pub guncelleme: PaylasilanGuncelleme,
@@ -122,6 +125,17 @@ pub fn yonlendirici(durum: Durum) -> Router {
         .route("/api/kopru/reddet", post(api_kopru_reddet))
         .route("/api/kopru/kontrol", post(api_kopru_kontrol))
         .route("/api/gunluk", get(api_gunluk))
+        .route("/api/sms", get(api_sms))
+        .route("/api/bildirimler", get(api_bildirimler))
+        .route("/api/pil/akim", post(api_pil_akim))
+        .route("/api/ekran", get(api_ekran))
+        .route("/api/ekran/akis", get(api_ekran_akis))
+        .route("/api/ekran/dokun", post(api_ekran_dokun))
+        .route("/api/ekran/tus", post(api_ekran_tus))
+        .route("/api/ekran/metin", post(api_ekran_metin))
+        .route("/api/ekran/isik", post(api_ekran_isik))
+        .route("/api/ekran/kapat", post(api_ekran_kapat))
+        .route("/jmuxer.js", get(jmuxer_js))
         .route("/api/hata-raporu", get(api_hata_raporu))
         .layer(middleware::from_fn_with_state(durum.clone(), giris_kontrol));
     Router::new()
@@ -1144,6 +1158,122 @@ async fn api_kopru_cihaz_sil(State(d): State<Durum>, Json(i): Json<KopruCihazIst
 async fn api_kopru_reddet(State(d): State<Durum>, Json(i): Json<KopruCihazIstek>) -> Result<impl IntoResponse, Hata> {
     d.kopru.istek_reddet(&i.id).await.map_err(kotu)?;
     Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+#[derive(Deserialize)]
+struct SmsSorgu {
+    #[serde(default)]
+    sinir: Option<usize>,
+}
+
+async fn api_sms(State(d): State<Durum>, Query(q): Query<SmsSorgu>) -> Result<impl IntoResponse, Hata> {
+    let l = d.mesajlar.sms(q.sinir.unwrap_or(100).min(1000)).await.map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "sms": l })))
+}
+
+async fn api_bildirimler(State(d): State<Durum>) -> impl IntoResponse {
+    d.mesajlar.bildirim_oku().await;
+    let (l, hata) = d.mesajlar.bildirimler();
+    Json(serde_json::json!({ "bildirimler": l, "hata": hata }))
+}
+
+#[derive(Deserialize)]
+struct AkimIstek {
+    ma: u32,
+}
+
+async fn api_pil_akim(State(d): State<Durum>, Json(i): Json<AkimIstek>) -> Result<impl IntoResponse, Hata> {
+    d.akim_ayari.ayarla(i.ma).map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+const JMUXER: &str = include_str!("jmuxer.min.js");
+
+async fn jmuxer_js() -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8"), (header::CACHE_CONTROL, "max-age=86400")], JMUXER)
+}
+
+async fn api_ekran(State(d): State<Durum>) -> impl IntoResponse {
+    Json(serde_json::json!({ "hazir": d.ekran.hazir(), "acik": d.ekran.acik(), "surum": crate::ekran::SCRCPY_SURUM }))
+}
+
+#[derive(Deserialize)]
+struct EkranSorgu {
+    #[serde(default)]
+    boyut: Option<u32>,
+    #[serde(default)]
+    kbps: Option<u32>,
+    #[serde(default)]
+    fps: Option<u32>,
+}
+
+async fn api_ekran_akis(State(d): State<Durum>, Query(q): Query<EkranSorgu>) -> Result<Response, Hata> {
+    let oku = d.ekran.baslat(q.boyut.unwrap_or(1024), q.kbps.unwrap_or(2000), q.fps.unwrap_or(30)).await.map_err(kotu)?;
+    let mut yanit = Response::new(Body::from_stream(tokio_util::io::ReaderStream::with_capacity(oku, 64 * 1024)));
+    let h = yanit.headers_mut();
+    h.insert(header::CONTENT_TYPE, HeaderValue::from_static("video/h264"));
+    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    h.insert("x-accel-buffering", HeaderValue::from_static("no"));
+    Ok(yanit)
+}
+
+#[derive(Deserialize)]
+struct DokunIstek {
+    eylem: String,
+    x: i32,
+    y: i32,
+    g: u16,
+    h: u16,
+}
+
+async fn api_ekran_dokun(State(d): State<Durum>, Json(i): Json<DokunIstek>) -> Result<impl IntoResponse, Hata> {
+    use crate::ekran::Dokunma;
+    let e = match i.eylem.as_str() {
+        "bas" => Dokunma::Bas,
+        "birak" => Dokunma::Birak,
+        "kaydir" => Dokunma::Kaydir,
+        _ => return Err(kotu("eylem bas/birak/kaydir olmalı")),
+    };
+    d.ekran.gonder(&crate::ekran::dokunma_mesaji(e, i.x, i.y, i.g, i.h)).await.map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+#[derive(Deserialize)]
+struct TusIstek {
+    kod: u32,
+}
+
+async fn api_ekran_tus(State(d): State<Durum>, Json(i): Json<TusIstek>) -> Result<impl IntoResponse, Hata> {
+    if i.kod > 400 {
+        return Err(kotu("tuş kodu hatalı"));
+    }
+    d.ekran.gonder(&crate::ekran::tus_mesaji(i.kod)).await.map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+#[derive(Deserialize)]
+struct MetinIstek {
+    metin: String,
+}
+
+async fn api_ekran_metin(State(d): State<Durum>, Json(i): Json<MetinIstek>) -> Result<impl IntoResponse, Hata> {
+    d.ekran.gonder(&crate::ekran::metin_mesaji(&i.metin)).await.map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+#[derive(Deserialize)]
+struct IsikIstek {
+    acik: bool,
+}
+
+async fn api_ekran_isik(State(d): State<Durum>, Json(i): Json<IsikIstek>) -> Result<impl IntoResponse, Hata> {
+    d.ekran.gonder(&crate::ekran::ekran_isigi_mesaji(i.acik)).await.map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+async fn api_ekran_kapat(State(d): State<Durum>) -> impl IntoResponse {
+    d.ekran.kapat();
+    Json(serde_json::json!({ "tamam": true }))
 }
 
 async fn api_kopru_kontrol(State(d): State<Durum>) -> impl IntoResponse {

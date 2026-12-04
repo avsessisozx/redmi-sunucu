@@ -1,3 +1,18 @@
+## v0.9.9 — Telefon sekmesi: ekran, bildirimler, SMS; şarj akımı sınırı
+
+- Yeni panel sekmesi **Telefon** (ekranı kırık telefona dokunmadan):
+  - **Ekran**: telefonun ekranı tarayıcıda canlı görünür; tıkla = dokun, sürükle = kaydır, sağ tık = geri. Geri / Ana ekran / Son uygulamalar / Güç / Ses düğmeleri, yazı gönderme, "Işığı kapat" (yansıtma sürerken telefonun ekran ışığı kapanır). Kalite: düşük (mobil veri) / orta / yüksek. Sekmeden çıkınca yansıtma kapanır.
+  - **Bildirimler**: telefonda duran bildirimler ve sunucu açıkken görülenler (son 300; kapananlar soluk). Sistem bildirimleri gizli.
+  - **SMS**: gelen/giden SMS'ler, arama kutusu.
+- Yeni: Durum > Pil kartında **şarj akımı sınırı** (mA, 0 = sınırsız) ve "şarj aletinden çekilen akım". Sınır her açılışta ve kablo takılınca yeniden uygulanır; kaldırınca ya da program kapanınca özgün değer geri yazılır.
+- Pil koruması artık ACC'nin (VR-25/acc) şarj anahtarı ve akım dosyası listesini de tanır; başka telefonlarda (ör. Realme, Samsung, Pixel, Asus) koruma çalışma olasılığı artar. `redmi-sunucu pil-test` bulunan tüm dosyaları listeler.
+- Düzeltme: açık uzun bağlantı (ekran akışı, büyük dosya indirme) varken kapanış/yeniden başlatma takılıyordu; artık en çok 10 sn beklenir.
+- Hazır araçlar: ekran için resmi **scrcpy-server 5.0.1** (Genymobile, Apache 2.0; sha256 sabit) modüle eklendi, tarayıcıda görüntü **jmuxer 2.1.4** (MIT) ile çözülür (HTTPS gerekmez). SMS için Android'in `content query`, bildirimler için `dumpsys notification` komutu kullanılır; ek uygulama kurulmaz.
+- Telefonda denendi (Redmi Note 10 Pro): ekran tarayıcıda canlı geldi (460x1024), sürükleyerek bildirim paneli açıldı, Geri tuşuyla kapandı; SMS ve bildirim listeleri doğru; akım sınırı 300 mA iken pile giren akım ~330 mA'e indi, kaldırınca ~480 mA'e döndü.
+- Not: bu telefonun şarj aleti/kablosu en çok ~0,5 A veriyor; şarj yavaş.
+- Testler: SMS ve bildirim çıktısı çözme, bildirim geçmişi, ACC joker yolları, akım kararı, scrcpy başlık ve kontrol mesajları; emülatörde SMS, bildirim ve ekran akışı.
+- Denenmedi: Tailscale üzerinden (mobil veriyle) ekran izleme, yazı gönderme ve "Işığı kapat" düğmeleri, başka telefonda ACC listesi.
+
 ## v0.9.8 — Kurulum izni düzeltmesi
 
 - Düzeltme: Magisk ile kurulumda (panelden "Güncelle" dahil) Syncthing, rclone ve 7-Zip programları çalıştırma izni almıyordu. Bu yüzden güncellemeden sonra fotoğraf köprüsü, buluta yükleme ve arşiv işlemleri çalışmayabilirdi. Artık üçü de izinle kurulur.

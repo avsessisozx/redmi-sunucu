@@ -8,8 +8,10 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-/// Bilinen şarj kontrol dosyaları: (power_supply altındaki yol, şarj açık değeri, şarj kapalı değeri).
-/// Sıra önemlidir; ilk bulunan kullanılır.
+/// Bilinen şarj kontrol dosyaları: (yol, şarj açık değeri, şarj kapalı değeri).
+/// Yol "/" ile başlamıyorsa power_supply altındadır; `*` ve `?` joker olarak kullanılabilir.
+/// Sıra önemlidir; ilk bulunan kullanılır. İlk altısı eski sürümlerden; sonrakiler ACC'nin
+/// (github.com/VR-25/acc, install/ctrl-files.sh) tek dosyalı şarj anahtarı listesinden alınmıştır.
 pub const ADAYLAR: &[(&str, &str, &str)] = &[
     ("battery/input_suspend", "0", "1"),
     ("battery/battery_charging_enabled", "1", "0"),
@@ -17,7 +19,102 @@ pub const ADAYLAR: &[(&str, &str, &str)] = &[
     ("battery/charge_disable", "0", "1"),
     ("battery/store_mode", "0", "1"),
     ("main/charge_enabled", "1", "0"),
+    // ACC listesi
+    ("*/*charging_enable*", "1", "0"),
+    ("*/*disable_charg*", "0", "1"),
+    ("*/charge_enabled", "1", "0"),
+    ("*/charger_control", "1", "0"),
+    ("*/charging_state", "enabled", "disabled"),
+    ("*/enable_charg*", "1", "0"),
+    ("*/input_suspend", "0", "1"),
+    ("battery/batt_slate_mode", "0", "1"),
+    ("battery/battery_input_suspend", "0", "1"),
+    ("battery/device/Charging_Enable", "1", "0"),
+    ("battery/op_disable_charge", "0", "1"),
+    ("battery_ext/smart_charging_interruption", "0", "1"),
+    ("idt/pin_enabled", "1", "0"),
+    ("battery/ChargerEnable", "1", "0"),
+    ("/proc/*disable_chrg", "0", "1"),
+    ("/sys/class/asuslib/charger_limit_en", "0", "1"),
+    ("/sys/class/asuslib/charging_suspend_en", "0", "1"),
+    ("/sys/class/battchg_ext/*charge_disable", "0", "1"),
+    ("/sys/class/battchg_ext/*input_suspend", "0", "1"),
+    ("/sys/class/hw_power/charger/charge_data/enable_charger", "1", "0"),
+    ("/sys/class/qcom-battery/charging_enabled", "1", "0"),
+    ("/sys/class/qcom-battery/input_suspend", "0", "1"),
+    ("/sys/devices/platform/charger/bypass_charger", "0", "1"),
+    ("/sys/devices/platform/huawei_charger/enable_charger", "1", "0"),
+    ("/sys/devices/platform/lge-unified-nodes/charging_enable", "1", "0"),
+    ("/sys/devices/platform/mt-battery/disable_charger", "0", "1"),
+    ("/sys/devices/platform/soc/soc:google,charger/charge_disable", "0", "1"),
+    ("/sys/devices/platform/soc/soc:oplus,chg_intf/oplus_chg/battery/*charging_enable", "1", "0"),
+    ("/sys/devices/virtual/oplus_chg/battery/*charging_enable", "1", "0"),
+    ("/sys/devices/platform/battery/ChargerEnable", "1", "0"),
+    ("/sys/kernel/debug/google_charger/chg_suspend", "0", "1"),
+    ("/sys/kernel/debug/google_charger/input_suspend", "0", "1"),
+    ("/sys/module/pm*_charger/parameters/disabled", "0", "1"),
 ];
+
+/// Şarj akımı sınırı dosyaları (mikroamper). Sıra önemlidir; yazılabilen ilk dosya kullanılır.
+/// ACC'nin akım dosyası listesi (ls_curr_ctrl_files) temel alındı; Redmi Note 10 Pro'da
+/// battery/constant_charge_current_max salt okunur, main/force_main_fcc yazılabilir.
+pub const AKIM_ADAYLARI: &[&str] = &[
+    "battery/constant_charge_current_max",
+    "main/force_main_fcc",
+    "battery/constant_charge_current",
+    "*/constant_charge_current_max",
+    "/sys/class/qcom-battery/restrict*_cur*",
+    "*/restrict*_cur*",
+    "*/fast_charge_current",
+    "*/thermal_input_current",
+];
+
+/// `*` ve `?` jokerli basit eşleme.
+fn joker_eslesir(desen: &str, ad: &str) -> bool {
+    let (d, a): (Vec<char>, Vec<char>) = (desen.chars().collect(), ad.chars().collect());
+    let (mut i, mut j, mut yildiz, mut geri) = (0, 0, None, 0);
+    while j < a.len() {
+        if i < d.len() && (d[i] == '?' || d[i] == a[j]) {
+            i += 1;
+            j += 1;
+        } else if i < d.len() && d[i] == '*' {
+            yildiz = Some(i);
+            geri = j;
+            i += 1;
+        } else if let Some(y) = yildiz {
+            i = y + 1;
+            geri += 1;
+            j = geri;
+        } else {
+            return false;
+        }
+    }
+    d[i..].iter().all(|c| *c == '*')
+}
+
+/// Jokerli yolu gerçek dosyalara açar (sıralı). Mutlak değilse `kok` altında aranır.
+pub fn yol_ac(kok: &Path, desen: &str) -> Vec<PathBuf> {
+    let (mut adaylar, parcalar) = if let Some(m) = desen.strip_prefix('/') {
+        (vec![PathBuf::from("/")], m)
+    } else {
+        (vec![kok.to_path_buf()], desen)
+    };
+    for parca in parcalar.split('/').filter(|p| !p.is_empty()) {
+        let mut yeni = Vec::new();
+        for a in &adaylar {
+            if parca.contains(['*', '?']) {
+                let Ok(okur) = std::fs::read_dir(a) else { continue };
+                let mut adlar: Vec<String> = okur.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+                adlar.sort();
+                yeni.extend(adlar.into_iter().filter(|ad| joker_eslesir(parca, ad)).map(|ad| a.join(ad)));
+            } else {
+                yeni.push(a.join(parca));
+            }
+        }
+        adaylar = yeni;
+    }
+    adaylar.into_iter().filter(|p| p.is_file()).collect()
+}
 
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct PilDurumu {
@@ -37,6 +134,16 @@ pub struct PilDurumu {
     pub kablo: Option<bool>,
     /// Şarj kaynağının türü (usb/real_type): USB = bilgisayar portu, USB_DCP/USB_PD/... = şarj aleti.
     pub kaynak: Option<String>,
+    /// Pilin anlık akımı (mA, battery/current_now; işaret cihaza göre değişir).
+    pub akim_ma: Option<i32>,
+    /// Şarj aletinden çekilen akım (mA, usb/input_current_now).
+    pub giris_akim_ma: Option<i32>,
+    /// Paneldeki akım sınırı (mA, 0 = sınırsız).
+    pub akim_siniri_ma: u32,
+    /// Akım sınırı için kullanılan dosya (yoksa sınır uygulanamaz).
+    pub akim_dosyasi: Option<String>,
+    /// Akım dosyasındaki şu anki değer (mA).
+    pub akim_dosya_ma: Option<u32>,
 }
 
 /// Kablo takılı mı: bulunan ilk bilgi dosyalarından biri "1" ise takılı.
@@ -103,6 +210,8 @@ pub fn oku_pil(kok: &Path) -> PilDurumu {
         voltaj_mv,
         kablo: kablo_oku(kok),
         kaynak: oku(&kok.join("usb/real_type")).filter(|t| t != "Unknown"),
+        akim_ma: oku(&b.join("current_now")).and_then(|s| s.parse::<i64>().ok()).map(|ua| (ua / 1000) as i32),
+        giris_akim_ma: oku(&kok.join("usb/input_current_now")).and_then(|s| s.parse::<i64>().ok()).map(|ua| (ua / 1000) as i32),
         ..Default::default()
     }
 }
@@ -210,14 +319,81 @@ pub fn kontrol_bul(ayar: &PilAyar) -> Option<Kontrol> {
             kapali: kapali.into(),
         });
     }
-    ADAYLAR.iter().find_map(|(yol, acik, kapali)| {
-        let tam = ayar.sysfs_kok.join(yol);
-        tam.exists().then(|| Kontrol {
-            yol: tam,
+    ADAYLAR.iter().find_map(|(desen, acik, kapali)| {
+        yol_ac(&ayar.sysfs_kok, desen).into_iter().next().map(|yol| Kontrol {
+            yol,
             acik: (*acik).into(),
             kapali: (*kapali).into(),
         })
     })
+}
+
+/// Şarj akımı sınırı için kullanılan dosya ve ilk (özgün) değeri.
+#[derive(Debug, Clone)]
+pub struct AkimKontrol {
+    pub yol: PathBuf,
+    pub ozgun: u64,
+}
+
+impl AkimKontrol {
+    pub fn oku(&self) -> Option<u64> {
+        oku(&self.yol).and_then(|s| s.parse().ok())
+    }
+    pub fn yaz(&self, ua: u64) -> std::io::Result<()> {
+        std::fs::write(&self.yol, ua.to_string())
+    }
+}
+
+/// Yazılabilen ilk akım dosyasını bulur: dosyaya kendi değeri geri yazılarak denenir (değer değişmez).
+pub fn akim_bul(kok: &Path) -> Option<AkimKontrol> {
+    AKIM_ADAYLARI.iter().flat_map(|d| yol_ac(kok, d)).find_map(|yol| {
+        let deger: u64 = oku(&yol)?.parse().ok().filter(|v| *v > 0)?;
+        std::fs::write(&yol, deger.to_string()).ok()?;
+        Some(AkimKontrol { yol, ozgun: deger })
+    })
+}
+
+/// Paneldeki şarj akımı sınırı (mA, 0 = sınırsız). `pil.json` dosyasında saklanır.
+#[derive(Clone)]
+pub struct AkimAyari {
+    deger: Arc<Mutex<u32>>,
+    dosya: PathBuf,
+}
+
+impl AkimAyari {
+    pub fn yukle(veri_klasoru: &Path) -> Self {
+        let dosya = veri_klasoru.join("pil.json");
+        let deger = std::fs::read_to_string(&dosya)
+            .ok()
+            .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+            .and_then(|v| v.get("akim_ma")?.as_u64())
+            .unwrap_or(0) as u32;
+        AkimAyari { deger: Arc::new(Mutex::new(deger)), dosya }
+    }
+    pub fn al(&self) -> u32 {
+        *self.deger.lock().unwrap_or_else(|e| e.into_inner())
+    }
+    pub fn ayarla(&self, ma: u32) -> Result<(), String> {
+        if ma != 0 && !(100..=10_000).contains(&ma) {
+            return Err("Akım 100 ile 10000 mA arasında olmalı (0 = sınırsız).".into());
+        }
+        std::fs::write(&self.dosya, serde_json::json!({ "akim_ma": ma }).to_string()).map_err(|e| e.to_string())?;
+        *self.deger.lock().unwrap_or_else(|e| e.into_inner()) = ma;
+        Ok(())
+    }
+}
+
+/// Saf karar: akım dosyasına yazılacak değer (yoksa None).
+/// `uygulandi`: sınır daha önce yazıldı mı (sınır kaldırılınca özgün değer bir kez geri yazılır).
+pub fn akim_karari(sinir_ma: u32, ozgun: u64, mevcut: Option<u64>, uygulandi: bool) -> Option<u64> {
+    let hedef = if sinir_ma > 0 {
+        (sinir_ma as u64 * 1000).min(ozgun)
+    } else if uygulandi {
+        ozgun
+    } else {
+        return None;
+    };
+    (mevcut != Some(hedef)).then_some(hedef)
 }
 
 /// Saf karar fonksiyonu: şarja izin verilsin mi?
@@ -256,8 +432,14 @@ pub fn karar(
 pub type PaylasilanPil = Arc<Mutex<PilDurumu>>;
 
 /// Arka planda çalışan pil koruma döngüsü.
-pub async fn dongu(ayar: PilAyar, durum: PaylasilanPil, mut kapat: tokio::sync::watch::Receiver<bool>) {
+pub async fn dongu(ayar: PilAyar, akim_ayari: AkimAyari, durum: PaylasilanPil, mut kapat: tokio::sync::watch::Receiver<bool>) {
     let kontrol = if ayar.aktif { kontrol_bul(&ayar) } else { None };
+    let akim = akim_bul(&ayar.sysfs_kok);
+    match &akim {
+        Some(a) => bilgi!("Şarj akımı dosyası: {} (özgün {} mA)", a.yol.display(), a.ozgun / 1000),
+        None => bilgi!("Şarj akımı sınırı: yazılabilir akım dosyası bulunamadı."),
+    }
+    let mut akim_uygulandi = false;
     match (&kontrol, ayar.aktif) {
         (Some(k), _) => bilgi!("Pil koruması: {} kullanılıyor (%{}-%{})", k.yol.display(), ayar.alt_sinir, ayar.ust_sinir),
         (None, true) => uyari!("Pil koruması: şarj kontrol dosyası bulunamadı, koruma pasif. 'redmi-sunucu pil-test' ile kontrol edin."),
@@ -298,11 +480,35 @@ pub async fn dongu(ayar: PilAyar, durum: PaylasilanPil, mut kapat: tokio::sync::
         } else if kontrol.is_some() {
             karar_metni = "pil yüzdesi okunamadı".into();
         }
+        let sinir = akim_ayari.al();
+        if let Some(a) = &akim {
+            let mevcut = a.oku();
+            if let Some(h) = akim_karari(sinir, a.ozgun, mevcut, akim_uygulandi) {
+                match a.yaz(h) {
+                    Ok(()) => {
+                        if sinir == 0 {
+                            bilgi!("Şarj akımı sınırı kaldırıldı ({} mA).", h / 1000);
+                        } else if !akim_uygulandi || mevcut.map(|m| m / 1000) != Some(sinir as u64) {
+                            bilgi!("Şarj akımı sınırı: {} mA", h / 1000);
+                        }
+                    }
+                    Err(e) => hata!("Akım dosyasına yazılamadı ({}): {e}", a.yol.display()),
+                }
+            }
+            akim_uygulandi = sinir > 0;
+            oku_d.akim_dosyasi = Some(a.yol.display().to_string());
+            oku_d.akim_dosya_ma = a.oku().map(|v| (v / 1000) as u32);
+        }
+        oku_d.akim_siniri_ma = sinir;
         oku_d.sarj_izni = sarj_izni;
         oku_d.kontrol_dosyasi = kontrol.as_ref().map(|k| k.yol.display().to_string());
         oku_d.koruma_aktif = kontrol.is_some();
         oku_d.son_karar = karar_metni;
         *durum.lock().unwrap_or_else(|e| e.into_inner()) = oku_d;
+    }
+    // Kapanırken akımı özgün değere döndür.
+    if let (Some(a), true) = (&akim, akim_uygulandi) {
+        let _ = a.yaz(a.ozgun);
     }
     // Kapanırken şarjı mutlaka aç: telefon kapalı kalıp ölmesin.
     if let Some(k) = &kontrol {
@@ -317,15 +523,21 @@ pub async fn dongu(ayar: PilAyar, durum: PaylasilanPil, mut kapat: tokio::sync::
 pub fn test_komutu(ayar: &PilAyar, dene: bool) -> i32 {
     let d = oku_pil(&ayar.sysfs_kok);
     println!("Pil: %{:?}  Sıcaklık: {:?} °C  Durum: {:?}", d.yuzde, d.sicaklik, d.durum);
-    println!("Bilinen kontrol dosyaları:");
-    for (yol, a, k) in ADAYLAR {
-        let tam = ayar.sysfs_kok.join(yol);
-        let deger = oku(&tam);
-        println!(
-            "  {} -> {} (açık={a}, kapalı={k})",
-            tam.display(),
-            deger.as_deref().unwrap_or("YOK")
-        );
+    println!("Bulunan şarj anahtarları ({} desen, ACC listesi dahil):", ADAYLAR.len());
+    for (desen, a, k) in ADAYLAR {
+        for tam in yol_ac(&ayar.sysfs_kok, desen) {
+            println!("  {} -> {} (açık={a}, kapalı={k})", tam.display(), oku(&tam).as_deref().unwrap_or("boş"));
+        }
+    }
+    println!("Bulunan akım dosyaları:");
+    for desen in AKIM_ADAYLARI {
+        for tam in yol_ac(&ayar.sysfs_kok, desen) {
+            println!("  {} -> {}", tam.display(), oku(&tam).as_deref().unwrap_or("boş"));
+        }
+    }
+    match akim_bul(&ayar.sysfs_kok) {
+        Some(a) => println!("Akım sınırı için seçilen (yazılabilir): {} ({} mA)", a.yol.display(), a.ozgun / 1000),
+        None => println!("Akım sınırı: yazılabilir dosya YOK."),
     }
     let Some(kontrol) = kontrol_bul(ayar) else {
         println!("SONUÇ: kullanılabilir kontrol dosyası YOK.");
@@ -491,7 +703,7 @@ mod testler {
         a.aralik_sn = 1;
         let durum: PaylasilanPil = Default::default();
         let (tx, rx) = tokio::sync::watch::channel(false);
-        let is = tokio::spawn(dongu(a, durum.clone(), rx));
+        let is = tokio::spawn(dongu(a, AkimAyari::yukle(d.path()), durum.clone(), rx));
         tokio::time::sleep(std::time::Duration::from_millis(300)).await;
         // %90 > %80 → şarj kesilmiş olmalı
         assert_eq!(std::fs::read_to_string(b.join("charging_enabled")).unwrap(), "0");
@@ -499,5 +711,47 @@ mod testler {
         tx.send(true).unwrap();
         is.await.unwrap();
         assert_eq!(std::fs::read_to_string(b.join("charging_enabled")).unwrap(), "1");
+    }
+
+    #[test]
+    fn joker_ve_yol_acma() {
+        assert!(joker_eslesir("*charging_enable*", "battery_charging_enabled"));
+        assert!(joker_eslesir("pm?_charger", "pm8_charger"));
+        assert!(!joker_eslesir("*disable_charg*", "input_suspend"));
+        let d = tempfile::tempdir().unwrap();
+        for k in ["battery", "usb", "main"] {
+            std::fs::create_dir_all(d.path().join(k)).unwrap();
+        }
+        std::fs::write(d.path().join("usb/input_suspend"), "0").unwrap();
+        std::fs::write(d.path().join("battery/input_suspend"), "0").unwrap();
+        let l = yol_ac(d.path(), "*/input_suspend");
+        assert_eq!(l, vec![d.path().join("battery/input_suspend"), d.path().join("usb/input_suspend")]);
+        assert!(yol_ac(d.path(), "*/yok").is_empty());
+        // ACC deseni: yalnız usb altında olan da bulunur
+        std::fs::remove_file(d.path().join("battery/input_suspend")).unwrap();
+        let k = kontrol_bul(&ayar(d.path())).unwrap();
+        assert_eq!(k.yol, d.path().join("usb/input_suspend"));
+        assert_eq!((k.acik.as_str(), k.kapali.as_str()), ("0", "1"));
+    }
+
+    #[test]
+    fn akim_dosyasi_ve_karar() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(d.path().join("main")).unwrap();
+        std::fs::write(d.path().join("main/force_main_fcc"), "4800000\n").unwrap();
+        let a = akim_bul(d.path()).unwrap();
+        assert_eq!(a.ozgun, 4_800_000);
+        assert_eq!(a.oku(), Some(4_800_000));
+        assert_eq!(akim_karari(0, 4_800_000, Some(4_800_000), false), None);
+        assert_eq!(akim_karari(1000, 4_800_000, Some(4_800_000), false), Some(1_000_000));
+        assert_eq!(akim_karari(1000, 4_800_000, Some(1_000_000), true), None);
+        assert_eq!(akim_karari(1000, 4_800_000, Some(4_800_000), true), Some(1_000_000));
+        assert_eq!(akim_karari(9000, 4_800_000, Some(4_800_000), false), None);
+        assert_eq!(akim_karari(0, 4_800_000, Some(1_000_000), true), Some(4_800_000));
+        let s = AkimAyari::yukle(d.path());
+        assert_eq!(s.al(), 0);
+        s.ayarla(1500).unwrap();
+        assert!(s.ayarla(50).is_err());
+        assert_eq!(AkimAyari::yukle(d.path()).al(), 1500);
     }
 }

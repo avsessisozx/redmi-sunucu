@@ -237,6 +237,7 @@
   <symbol id="i-ac" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></symbol>
   <symbol id="i-saat" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
   <symbol id="i-simsek" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
+  <symbol id="i-telefon" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="11" y1="18" x2="13" y2="18"/></symbol>
   <symbol id="i-pil" viewBox="0 0 24 24"><rect x="1" y="6" width="18" height="12" rx="2"/><line x1="23" y1="13" x2="23" y2="11"/></symbol>
   <symbol id="i-disk" viewBox="0 0 24 24"><line x1="22" y1="12" x2="2" y2="12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" y1="16" x2="6.01" y2="16"/><line x1="10" y1="16" x2="10.01" y2="16"/></symbol>
   <symbol id="i-altyazi" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="6" y1="15" x2="10" y2="15"/><line x1="12" y1="15" x2="18" y2="15"/><line x1="6" y1="11" x2="14" y2="11"/></symbol>
@@ -261,6 +262,7 @@
   <button data-sekme="indir"><svg class="ik"><use href="#i-indir"/></svg><span>İndir</span><span class="rozet-say gizli" id="indSay">0</span></button>
   <button data-sekme="telegram"><svg class="ik"><use href="#i-gonder"/></svg><span>Telegram</span><span class="rozet-say gizli" id="tgSay">0</span></button>
   <button data-sekme="kopru"><svg class="ik"><use href="#i-resim"/></svg><span>Köprü</span><span class="rozet-say gizli" id="kpSay">0</span></button>
+  <button data-sekme="telefon"><svg class="ik"><use href="#i-telefon"/></svg><span>Telefon</span></button>
   <button data-sekme="gunluk"><svg class="ik"><use href="#i-liste"/></svg><span>Günlük</span></button>
   <button data-sekme="rapor"><svg class="ik"><use href="#i-uyari"/></svg><span>Rapor</span></button>
 </nav>
@@ -275,10 +277,15 @@
           <div class="halka"><svg viewBox="0 0 100 100"><circle class="iz" cx="50" cy="50" r="42"/><circle class="dolu" id="pilHalka" cx="50" cy="50" r="42" stroke-dasharray="263.9" stroke-dashoffset="263.9"/></svg><div class="orta" id="pilYuzde">-</div></div>
           <div class="bilgi" style="flex:1">
             <b id="pilSarj">-</b>
-            <div class="satirlar"><div><span>Sıcaklık</span><span id="pilSicak">-</span></div><div><span>Koruma</span><span id="pilKoruma">-</span></div></div>
+            <div class="satirlar"><div><span>Sıcaklık</span><span id="pilSicak">-</span></div><div><span>Koruma</span><span id="pilKoruma">-</span></div><div><span>Şarj aletinden</span><span id="pilGiris">-</span></div></div>
           </div>
         </div>
         <p class="etiket" id="pilKarar" style="margin:10px 0 0"></p>
+        <details style="margin-top:8px"><summary class="etiket">Şarj akımı sınırı</summary>
+          <p class="etiket" id="pilAkimBilgi" style="margin:6px 0"></p>
+          <div class="araclar"><input id="pilAkim" type="number" min="0" max="10000" step="100" style="width:110px" placeholder="mA"><button id="pilAkimKaydet">Kaydet</button></div>
+          <p class="etiket" style="margin:6px 0 0">0 = sınırsız. Telefon hep prizdeyse 1000–1500 mA pili daha az ısıtır.</p>
+        </details>
       </div>
       <div class="kart">
         <h2><svg class="ik"><use href="#i-disk"/></svg>Depolama</h2>
@@ -596,6 +603,38 @@
     <div class="kart"><pre id="gunlukMetin">-</pre></div>
   </section>
 
+  <!-- TELEFON -->
+  <section id="telefon" class="gizli">
+    <h1>Telefon<small>Ekranı kırık telefona dokunmadan: bildirimler, SMS ve ekran</small></h1>
+    <div class="kart" id="ekranKart" style="margin-bottom:14px">
+      <h2><svg class="ik"><use href="#i-telefon"/></svg>Ekran <span class="sag"><span class="cip" id="ekranRozet"><span class="nokta"></span><span>kapalı</span></span></span></h2>
+      <div class="araclar" style="margin-bottom:10px">
+        <button id="ekranBaslat" class="birincil"><svg class="ik"><use href="#i-oynat"/></svg>Ekranı göster</button>
+        <button id="ekranDurdur" class="gizli"><svg class="ik"><use href="#i-durdur"/></svg>Durdur</button>
+        <select id="ekranKalite"><option value="800,1000,24">Düşük (mobil veri)</option><option value="1024,2000,30" selected>Orta</option><option value="1600,6000,60">Yüksek</option></select>
+      </div>
+      <div id="ekranAlan" class="gizli" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;user-select:none;-webkit-user-select:none">
+        <video id="ekranVideo" muted autoplay playsinline style="max-height:75vh;max-width:100%;background:#000;border-radius:10px;touch-action:none;cursor:pointer"></video>
+        <div style="display:flex;flex-direction:column;gap:6px;min-width:180px">
+          <button data-tus="4">◀ Geri</button><button data-tus="3">● Ana ekran</button><button data-tus="187">■ Son uygulamalar</button>
+          <button data-tus="26">⏻ Güç (kilit)</button><div class="araclar"><button data-tus="25">Ses −</button><button data-tus="24">Ses +</button></div>
+          <div class="araclar"><input id="ekranMetin" placeholder="Yazı gönder" style="flex:1;min-width:0"><button id="ekranMetinGonder" title="Gönder">↵</button></div>
+          <div class="araclar"><button id="ekranIsikKapat" title="Yansıtma sürer, telefonun ekran ışığı kapanır">Işığı kapat</button><button id="ekranIsikAc">Işığı aç</button></div>
+          <p class="etiket" style="margin:0">Tıkla = dokun, sürükle = kaydır. Klavyedeki yazı da gönderilebilir.</p>
+        </div>
+      </div>
+      <p class="etiket" id="ekranNot" style="margin:8px 0 0"></p>
+    </div>
+    <div class="izgara-2">
+      <div class="kart"><h2><svg class="ik"><use href="#i-uyari"/></svg>Bildirimler <span class="sag"><button class="simge" id="bilYenile" title="Yenile"><svg class="ik"><use href="#i-yenile"/></svg></button></span></h2>
+        <p class="etiket" style="margin:0 0 8px">Telefonda duranlar ve sunucu açıkken görülenler (son 300). Sistem bildirimleri gizli.</p>
+        <div id="bilListe" class="etiket">-</div></div>
+      <div class="kart"><h2><svg class="ik"><use href="#i-gonder"/></svg>SMS <span class="sag"><button class="simge" id="smsYenile" title="Yenile"><svg class="ik"><use href="#i-yenile"/></svg></button></span></h2>
+        <input id="smsAra" placeholder="Gönderen ya da metinde ara" style="width:100%;margin-bottom:8px">
+        <div id="smsListe" class="etiket">-</div></div>
+    </div>
+  </section>
+
   <!-- RAPOR -->
   <section id="rapor" class="gizli">
     <h1>Hata raporu<small>Bir sorun olursa bu metni kopyalayıp Claude'a yapıştır.</small></h1>
@@ -644,6 +683,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => sekmeAc(b
 function sekmeAc(ad) {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('secili', x.dataset.sekme === ad));
   document.querySelectorAll('main > section').forEach(s => s.classList.toggle('gizli', s.id !== ad));
+  if (sekme === 'telefon' && ad !== 'telefon' && typeof ekranDurdur === 'function' && ekranAbort) ekranDurdur();
   sekme = ad; try { sessionStorage.setItem('sekme', ad); } catch (e) {}
   window.scrollTo(0, 0); yukle();
 }
@@ -659,6 +699,9 @@ async function durumYukle() {
   $('#pilSicak').textContent = p.sicaklik != null ? p.sicaklik.toFixed(1) + ' °C' : '-';
   $('#pilSicak').className = p.sicaklik >= 45 ? 'kirmizi' : p.sicaklik >= 40 ? 'sari' : '';
   $('#pilKoruma').innerHTML = p.koruma_aktif ? (p.sarj_izni ? '<span class="yesil">açık · şarj izinli</span>' : '<span class="yesil">açık · şarj kesik</span>') : '<span class="etiket">kapalı</span>';
+  $('#pilGiris').textContent = p.giris_akim_ma != null && p.kablo ? (p.giris_akim_ma / 1000).toFixed(2) + ' A' : '-';
+  $('#pilAkimBilgi').textContent = p.akim_dosyasi ? 'Dosya: ' + p.akim_dosyasi + ' · şu an ' + (p.akim_dosya_ma != null ? p.akim_dosya_ma + ' mA' : '?') + (p.akim_siniri_ma ? ' · sınır ' + p.akim_siniri_ma + ' mA' : ' · sınır yok') : 'Bu telefonda yazılabilir akım dosyası bulunamadı; sınır uygulanamaz.';
+  if (document.activeElement !== $('#pilAkim')) $('#pilAkim').value = p.akim_siniri_ma || 0;
   $('#pilKarar').textContent = p.son_karar && p.son_karar !== 'koruma pasif' ? 'Son karar: ' + p.son_karar : '';
   cipAyarla($('#ustPil'), p.yuzde != null ? '%' + p.yuzde : '-', p.yuzde != null && p.yuzde <= 20 ? 'kirmizi' : '');
   $('#ustPil').innerHTML = ik('pil', 'width:15px;height:15px') + '<span>' + (p.yuzde != null ? '%' + p.yuzde : '-') + (p.durum === 'Charging' ? ' ⚡' : '') + '</span>';
@@ -1475,8 +1518,85 @@ $('#kopru').addEventListener('click', async e => {
   } catch (h) { mesaj('Hata: ' + h.message); }
 });
 
+// ---------- Telefon ----------
+function zamanMetni(ms) { if (!ms) return ''; const t = new Date(ms); const bugun = new Date().toDateString() === t.toDateString(); return bugun ? t.toLocaleTimeString('tr-TR', {hour:'2-digit', minute:'2-digit'}) : t.toLocaleString('tr-TR', {day:'2-digit', month:'2-digit', year:'2-digit', hour:'2-digit', minute:'2-digit'}); }
+let smsVeri = [];
+function smsCiz() {
+  const q = ($('#smsAra').value || '').toLocaleLowerCase('tr');
+  const l = smsVeri.filter(m => !q || (m.adres + ' ' + m.metin).toLocaleLowerCase('tr').includes(q));
+  $('#smsListe').innerHTML = l.length ? l.map(m => `<div class="satir" style="display:block"><div class="araclar" style="justify-content:space-between"><b>${m.tur === 2 ? '→ ' : ''}${kacis(m.adres)}</b><span class="etiket">${zamanMetni(m.tarih)}${m.okundu ? '' : ' · <span class="sari">okunmadı</span>'}</span></div><div style="white-space:pre-wrap;word-break:break-word;margin-top:4px">${kacis(m.metin)}</div></div>`).join('') : '<div class="bos">SMS yok</div>';
+}
+async function smsYukle() { smsVeri = (await (await api('/api/sms?sinir=300')).json()).sms || []; smsCiz(); }
+async function bildirimYukle() {
+  const r = await (await api('/api/bildirimler')).json();
+  const l = r.bildirimler || [];
+  $('#bilListe').innerHTML = (r.hata ? `<p class="kirmizi">${kacis(r.hata)}</p>` : '') + (l.length ? l.map(b => `<div class="satir" style="display:block${b.duruyor ? '' : ';opacity:.65'}"><div class="araclar" style="justify-content:space-between"><b>${kacis(b.baslik || b.paket)}</b><span class="etiket">${zamanMetni(b.zaman)}${b.duruyor ? '' : ' · kapandı'}</span></div>${b.metin ? `<div style="white-space:pre-wrap;word-break:break-word;margin-top:4px">${kacis(b.metin)}</div>` : ''}<div class="etiket" style="font-size:12px">${kacis(b.paket)}</div></div>`).join('') : '<div class="bos">Bildirim yok</div>');
+}
+let ekranJm = null, ekranAbort = null, ekranCanli = null;
+function jmuxerYukle() { return window.JMuxer ? Promise.resolve() : new Promise((tamam, hata) => { const e = document.createElement('script'); e.src = '/jmuxer.js'; e.onload = tamam; e.onerror = () => hata(new Error('jmuxer yüklenemedi')); document.head.appendChild(e); }); }
+async function ekranHazirla() {
+  const r = await (await api('/api/ekran')).json();
+  if (!r.hazir) { $('#ekranNot').textContent = 'scrcpy-server bu kurulumda yok (yeni sürümle gelir).'; $('#ekranBaslat').disabled = true; }
+  cipAyarla($('#ekranRozet'), ekranAbort ? 'açık' : r.acik ? 'başka pencerede açık' : 'kapalı', ekranAbort ? 'yesil' : '');
+}
+function ekranDurdur() {
+  if (ekranAbort) { ekranAbort.abort(); ekranAbort = null; }
+  if (ekranJm) { try { ekranJm.destroy(); } catch (e) {} ekranJm = null; }
+  clearInterval(ekranCanli);
+  $('#ekranAlan').classList.add('gizli'); $('#ekranDurdur').classList.add('gizli'); $('#ekranBaslat').classList.remove('gizli');
+  cipAyarla($('#ekranRozet'), 'kapalı', '');
+}
+async function ekranBaslat() {
+  ekranDurdur();
+  try { await jmuxerYukle(); } catch (h) { mesaj(h.message); return; }
+  const [boyut, kbps, fps] = $('#ekranKalite').value.split(',');
+  const v = $('#ekranVideo');
+  ekranJm = new JMuxer({ node: v, mode: 'video', fps: +fps, flushingTime: 0, clearBuffer: true, maxDelay: 300, debug: false });
+  ekranAbort = new AbortController();
+  $('#ekranAlan').classList.remove('gizli'); $('#ekranDurdur').classList.remove('gizli'); $('#ekranBaslat').classList.add('gizli');
+  cipAyarla($('#ekranRozet'), 'bağlanıyor', 'sari'); $('#ekranNot').textContent = '';
+  // Canlıda kal: arabellek birikirse en sona atla.
+  ekranCanli = setInterval(() => { const b = v.buffered; if (b.length) { const son = b.end(b.length - 1); if (son - v.currentTime > 0.5) v.currentTime = son - 0.05; } if (v.paused) v.play().catch(() => {}); }, 500);
+  const jm = ekranJm, sinyal = ekranAbort.signal;
+  try {
+    const r = await api(`/api/ekran/akis?boyut=${boyut}&kbps=${kbps}&fps=${fps}`, { signal: sinyal });
+    cipAyarla($('#ekranRozet'), 'açık', 'yesil');
+    const okur = r.body.getReader();
+    for (;;) { const { value, done } = await okur.read(); if (done) break; jm.feed({ video: value }); }
+    if (ekranJm === jm) { $('#ekranNot').textContent = 'Akış bitti (başka pencere açılmış ya da telefon bağlantısı koptu).'; ekranDurdur(); }
+  } catch (h) { if (!sinyal.aborted) { mesaj('Ekran: ' + h.message); $('#ekranNot').textContent = h.message; ekranDurdur(); } }
+}
+function ekranKonum(e) {
+  const v = $('#ekranVideo'), k = v.getBoundingClientRect(), g = v.videoWidth, y = v.videoHeight;
+  if (!g || !y) return null;
+  const o = Math.min(k.width / g, k.height / y), gw = g * o, gh = y * o, sx = k.left + (k.width - gw) / 2, sy = k.top + (k.height - gh) / 2;
+  const x = Math.round((e.clientX - sx) / o), yy = Math.round((e.clientY - sy) / o);
+  return { x: Math.max(0, Math.min(g - 1, x)), y: Math.max(0, Math.min(y - 1, yy)), g, h: y };
+}
+let ekranBasili = false, ekranSonHareket = 0;
+// Dokunmalar sırayla gitmeli (bas → kaydır → bırak); aynı anda giden istekler telefona karışık varabilir.
+let ekranSira = Promise.resolve(), ekranBekleyen = 0;
+function ekranGonder(u, g) { ekranBekleyen++; ekranSira = ekranSira.then(() => postJson(u, g)).catch(() => {}).finally(() => ekranBekleyen--); }
+function ekranDokun(eylem, e) { const p = ekranKonum(e); if (!p) return; if (eylem === 'kaydir' && ekranBekleyen > 2) return; ekranGonder('/api/ekran/dokun', { eylem, ...p }); }
+$('#ekranVideo').addEventListener('pointerdown', e => { e.preventDefault(); ekranBasili = true; e.target.setPointerCapture(e.pointerId); ekranDokun('bas', e); });
+$('#ekranVideo').addEventListener('pointermove', e => { if (!ekranBasili) return; const t = performance.now(); if (t - ekranSonHareket < 30) return; ekranSonHareket = t; ekranDokun('kaydir', e); });
+$('#ekranVideo').addEventListener('pointerup', e => { if (!ekranBasili) return; ekranBasili = false; ekranDokun('birak', e); });
+$('#ekranVideo').addEventListener('contextmenu', e => { e.preventDefault(); ekranGonder('/api/ekran/tus', { kod: 4 }); });
+document.querySelectorAll('[data-tus]').forEach(b => b.onclick = () => ekranGonder('/api/ekran/tus', { kod: +b.dataset.tus }));
+$('#ekranBaslat').onclick = ekranBaslat;
+$('#ekranDurdur').onclick = () => { ekranDurdur(); postJson('/api/ekran/kapat').catch(() => {}); };
+$('#ekranMetinGonder').onclick = async () => { const m = $('#ekranMetin').value; if (!m) return; try { await postJson('/api/ekran/metin', { metin: m }); $('#ekranMetin').value = ''; } catch (h) { mesaj('Hata: ' + h.message); } };
+$('#ekranMetin').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if ($('#ekranMetin').value) $('#ekranMetinGonder').click(); else postJson('/api/ekran/tus', { kod: 66 }).catch(() => {}); } };
+$('#ekranIsikKapat').onclick = () => postJson('/api/ekran/isik', { acik: false }).then(() => mesaj('Telefonun ekran ışığı kapandı')).catch(h => mesaj('Hata: ' + h.message));
+$('#ekranIsikAc').onclick = () => postJson('/api/ekran/isik', { acik: true }).catch(h => mesaj('Hata: ' + h.message));
+async function telefonYukle() { await Promise.all([bildirimYukle(), smsVeri.length ? Promise.resolve() : smsYukle(), typeof ekranHazirla === 'function' ? ekranHazirla() : null]); }
+$('#smsAra').oninput = smsCiz;
+$('#smsYenile').onclick = () => smsYukle().catch(h => mesaj('Hata: ' + h.message));
+$('#bilYenile').onclick = () => bildirimYukle().catch(h => mesaj('Hata: ' + h.message));
+$('#pilAkimKaydet').onclick = async () => { try { await postJson('/api/pil/akim', { ma: parseInt($('#pilAkim').value || '0', 10) }); mesaj('Kaydedildi'); durumYukle(); } catch (h) { mesaj('Hata: ' + h.message); } };
+
 function yukle() {
-  const f = { durum: durumYukle, dosyalar: async () => { if (!tg) await telegramYukle().catch(() => {}); bulutYukle().catch(() => {}); return dosyaYukle(); }, indir: indirYukle, telegram: telegramYukle, kopru: kopruYukle, gunluk: gunlukYukle, rapor: raporYukle }[sekme];
+  const f = { durum: durumYukle, dosyalar: async () => { if (!tg) await telegramYukle().catch(() => {}); bulutYukle().catch(() => {}); return dosyaYukle(); }, indir: indirYukle, telegram: telegramYukle, kopru: kopruYukle, gunluk: gunlukYukle, telefon: telefonYukle, rapor: raporYukle }[sekme];
   f().catch(h => mesaj('Hata: ' + h.message));
 }
 let ilkSekme = 'durum'; try { ilkSekme = sessionStorage.getItem('sekme') || 'durum'; } catch (e) {}
@@ -1486,6 +1606,7 @@ if (sekme !== 'durum') durumYukle().catch(() => {});
 setInterval(() => { if (sekme === 'durum' || sekme === 'gunluk') yukle(); }, 5000);
 setInterval(() => { if (sekme === 'indir' || sekme === 'telegram') yukle(); }, 2000);
 setInterval(() => { if (sekme === 'kopru') yukle(); }, 4000);
+setInterval(() => { if (sekme === 'telefon') bildirimYukle().catch(() => {}); }, 20000);
 setInterval(() => { if (sekme !== 'durum') durumYukle().catch(() => {}); }, 30000);
 </script>
 </body>
