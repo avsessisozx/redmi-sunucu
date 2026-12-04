@@ -78,7 +78,7 @@ adb shell su -c "svc power reboot"
 
 ## Beyin modülü (2026-12-04, plan aşaması)
 
-- Sürüm: main v0.9.7 (CI geçti). Beyin modülü için kod yazılmadı; plan kullanıcı onayı bekliyor.
+- Sürüm: main v0.9.8 (CI geçti, yayında) ve telefonda v0.9.8 kurulu (2026-12-04, magisk --install-module ile; syncthing/rclone/7zz izin düzeltmesi telefonda doğrulandı). Beyin modülü için kod yazılmadı; seçimler onaylandı (Syncthing + Tailscale Funnel + rmcp + Bearer), "başla" bekleniyor.
 - Görev: redmi-sunucu'ya "Beyin" modülü: PC ile telefon arasında beyin klasörünün iki yönlü senkronu + telefonda MCP sunucusu (claude.ai custom connector). Ayrı sunucu yok, ayarlardan aç/kapa.
 - Dokümandan doğrulanan: claude.ai connector Pro'da var; HTTPS + 443 + internetten erişim şart; Bearer anahtar başlığı Pro'da var; OAuth (DCR/CIMD) opsiyonel; Anthropic dışa çıkışı yalnız IPv4.
 - Ölçülen: evde global IPv6 yok (yalnız yerel fd00::) → IPv6 doğrudan erişim elendi. Telefonda Tailscale kurulu ve bağlı; Funnel için tailnet'te HTTPS + funnel izni henüz kapalı. Syncthing PC ve telefonda çalışıyor.
