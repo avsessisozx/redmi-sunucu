@@ -167,22 +167,25 @@ impl Kasa {
         let en_fazla = en_fazla.clamp(1, 200);
         let cevre = cevre.min(10);
         let mut sonuc = Vec::new();
-        let mut eslesme = 0usize;
+        // Her sorgu kendi `en_fazla` sınırını alır: bir sorgunun çok eşleşmesi diğerlerini
+        // dışarıda bırakmaz. Sayaçlar sınırdan sonra da sayar (özet gerçek toplamı gösterir).
         let mut sayac = vec![0usize; ss.len()];
         let mut dosyalar = Vec::new();
         topla(&yol, &mut dosyalar);
         dosyalar.sort();
-        let mut fazla = false;
+        // Eşleşen sorgulardan en az biri henüz sınırına gelmediyse satır gösterilir.
         let eslesir = |metin: &str, sayac: &mut Vec<usize>| -> bool {
             let k = katla(metin);
-            let mut var = false;
+            let mut goster = false;
             for (i, (_, q)) in ss.iter().enumerate() {
                 if k.contains(q.as_str()) {
+                    if sayac[i] < en_fazla {
+                        goster = true;
+                    }
                     sayac[i] += 1;
-                    var = true;
                 }
             }
-            var
+            goster
         };
         for d in dosyalar {
             let goreli = self.goreli(&d);
@@ -202,11 +205,6 @@ impl Kasa {
             for (i, satir) in satirlar.iter().enumerate() {
                 if eslesir(satir, &mut sayac) {
                     bulunan.push(i);
-                    eslesme += 1;
-                    if eslesme >= en_fazla {
-                        fazla = true;
-                        break;
-                    }
                 }
             }
             if cevre == 0 {
@@ -234,10 +232,8 @@ impl Kasa {
                     sonuc.push(parca.join("\n"));
                 }
             }
-            if fazla {
-                break;
-            }
         }
+        let fazla = sayac.iter().any(|n| *n > en_fazla);
         let bos: Vec<String> = ss.iter().zip(&sayac).filter(|(_, n)| **n == 0).map(|((q, _), _)| format!("'{q}'")).collect();
         if sonuc.is_empty() {
             return Ok(format!("{} bulunamadı.", bos.join(", ")));
@@ -247,7 +243,7 @@ impl Kasa {
             sonuc.insert(0, format!("Eşleşme sayısı: {}", ozet.join(", ")));
         }
         if fazla {
-            sonuc.push(format!("(ilk {en_fazla} eşleşme; daha fazlası için en_fazla değerini artır ya da klasörü daralt)"));
+            sonuc.push(format!("(her sorgu için ilk {en_fazla} eşleşme gösterildi; daha fazlası için en_fazla değerini artır ya da klasörü daralt)"));
         }
         Ok(sonuc.join("\n"))
     }
@@ -495,8 +491,15 @@ mod testler {
         assert!(k.ara_coklu(&q(&["", "  "]), "", 50, 0).is_err());
         assert!(!k.ara_coklu(&q(&["hız", "HIZ"]), "", 50, 0).unwrap().starts_with("Eşleşme sayısı"));
         let s = k.ara_coklu(&q(&["a", "b"]), "", 2, 0).unwrap();
-        assert!(s.contains("(ilk 2 eşleşme"), "{s}");
+        assert!(s.contains("(her sorgu için ilk 2 eşleşme"), "{s}");
         assert!(k.ara_coklu(&q(&["x"]), "../", 50, 0).is_err());
+        // Bir sorgunun çok eşleşmesi diğerini dışarıda bırakmaz; sayılar gerçek toplam.
+        std::fs::write(d.path().join("Notlar/aaa.md"), "elma\n".repeat(30)).unwrap();
+        std::fs::write(d.path().join("Notlar/zzz.md"), "armut 1\narmut 2\n").unwrap();
+        let s = k.ara_coklu(&q(&["elma", "armut"]), "", 5, 0).unwrap();
+        assert!(s.starts_with("Eşleşme sayısı: 'elma': 30, 'armut': 2"), "{s}");
+        assert_eq!(s.matches("Notlar/aaa.md:").count(), 5, "{s}");
+        assert!(s.contains("Notlar/zzz.md:2: armut 2"), "{s}");
     }
 
     #[test]

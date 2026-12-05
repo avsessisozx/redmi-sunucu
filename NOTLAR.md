@@ -1,3 +1,8 @@
+## v0.9.13 — Beyin: çoklu aramada her kelime kendi payını alır
+
+- Düzeltme: `ara` birden fazla kelimeyle çağrılınca sonuç sınırı (`en_fazla`) bütün kelimeler için ortaktı. İlk kelime çok geçiyorsa sınırı doldurup aramayı bitiriyordu; diğer kelimeler için "0 eşleşme" yazıyordu, oysa kasada vardılar (telefonda görüldü: 'Redmi' 20 sonucu doldurdu, 24 dosyada geçen 'Syncthing' 0 göründü). Artık her kelime kendi `en_fazla` sınırını alır, baştaki sayılar gerçek toplamı gösterir.
+- Test: bir kelimenin 30 eşleşmesi varken öbürünün 2 eşleşmesi de gelir, sayılar 30 ve 2.
+
 ## v0.9.12 — Beyin: daha az çağrıyla arama ve okuma
 
 - **ara** artık tek çağrıda birden fazla kelime arar (`ek_sorgular`, en çok 20). Herhangi biri geçen satır gelir; başta her kelimenin kaç kez bulunduğu yazar, hiç bulunamayan kelime de görünür.
