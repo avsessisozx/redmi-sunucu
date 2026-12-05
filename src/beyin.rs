@@ -508,9 +508,22 @@ struct AraIstek {
     /// Yalnız bu klasörde ara (boş = tüm kasa).
     #[serde(default)]
     klasor: String,
-    /// En çok kaç sonuç (varsayılan 50, en çok 200).
+    /// En çok kaç eşleşme (varsayılan 50, en çok 200).
     #[serde(default = "elli")]
     en_fazla: usize,
+    /// Aynı çağrıda aranacak başka sorgular (herhangi biri eşleşirse satır gelir; en çok 20 toplam).
+    /// Ör. sorgu "MB/s", ek_sorgular ["Mbps", "aktarım hızı"].
+    #[serde(default)]
+    ek_sorgular: Vec<String>,
+    /// Eşleşen satırın önünden ve arkasından kaç satır daha gösterilsin (0-10, varsayılan 0).
+    #[serde(default)]
+    cevre: usize,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+struct OkuCokluIstek {
+    /// Okunacak dosyaların kasa içindeki yolları (en çok 20, toplam 1 MB).
+    yollar: Vec<String>,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -570,10 +583,22 @@ struct SilIstek {
 
 #[tool_router]
 impl Araclar {
-    #[tool(description = "Kasadaki notlarda ve dosya adlarında metin arar. Sonuç 'yol:satır: metin' biçimindedir.")]
+    #[tool(description = "Kasadaki notlarda ve dosya adlarında metin arar. Birden fazla kelimeyi tek çağrıda aramak için 'ek_sorgular' ver (herhangi biri eşleşirse gelir, her sorgunun eşleşme sayısı başta yazar). 'cevre' ile eşleşen satırın çevresindeki satırlar da gelir. Sonuç 'yol:satır: metin' biçimindedir; cevre varsa '── yol:a-b' başlıklı parçalar, eşleşen satır '>' ile işaretli.")]
     async fn ara(&self, Parameters(i): Parameters<AraIstek>) -> Result<CallToolResult, ErrorData> {
         let k = self.beyin.kasa();
-        sonuc(tokio::task::spawn_blocking(move || k.ara(&i.sorgu, &i.klasor, i.en_fazla)).await.unwrap_or_else(|e| Err(e.to_string())))
+        let mut sorgular = vec![i.sorgu];
+        sorgular.extend(i.ek_sorgular);
+        sonuc(
+            tokio::task::spawn_blocking(move || k.ara_coklu(&sorgular, &i.klasor, i.en_fazla, i.cevre))
+                .await
+                .unwrap_or_else(|e| Err(e.to_string())),
+        )
+    }
+
+    #[tool(description = "Birden fazla dosyayı tek çağrıda baştan sona okur (en çok 20 dosya, toplam 1 MB). Her dosya '=== yol (N satır) ===' başlığıyla gelir; okunamayan dosya hatası diğerlerini durdurmaz.")]
+    async fn oku_coklu(&self, Parameters(i): Parameters<OkuCokluIstek>) -> Result<CallToolResult, ErrorData> {
+        let k = self.beyin.kasa();
+        sonuc(tokio::task::spawn_blocking(move || k.oku_coklu(&i.yollar)).await.unwrap_or_else(|e| Err(e.to_string())))
     }
 
     #[tool(description = "Kasadaki bir dosyayı okur; istenirse yalnız belirli satırları (satır numaralı).")]
@@ -639,7 +664,8 @@ impl ServerHandler for Araclar {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build()).with_instructions(
             "Kullanıcının 'Beyin' not kasası (Obsidian, Markdown). Telefonda durur ve bilgisayarla eşlenir. \
-             Bulmak için 'ara' ya da 'listele', okumak için 'oku'. Var olan notu değiştirirken 'duzenle' \
+             Bulmak için 'ara' ya da 'listele', okumak için 'oku'. Çağrı sayısını az tut: birkaç kelimeyi tek \
+             'ara' çağrısında 'ek_sorgular' ile ara, bağlam için 'cevre' ver, birkaç dosyayı 'oku_coklu' ile birlikte oku. Var olan notu değiştirirken 'duzenle' \
              (tek eşleşen parça) ya da 'ekle' kullan; 'yaz' yeni dosya içindir. 'sil' çöpe taşır. \
              Kasadaki AGENTS.md düzenine uy: kullanıcı notlarını ezme, kendi kartını/kaydını güncelle.",
         )

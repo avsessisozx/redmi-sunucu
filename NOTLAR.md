@@ -1,3 +1,13 @@
+## v0.9.12 — Beyin: daha az çağrıyla arama ve okuma
+
+- **ara** artık tek çağrıda birden fazla kelime arar (`ek_sorgular`, en çok 20). Herhangi biri geçen satır gelir; başta her kelimenin kaç kez bulunduğu yazar, hiç bulunamayan kelime de görünür.
+- **ara** `cevre` ile eşleşen satırın önündeki ve arkasındaki satırları da verir (0-10). Yakın eşleşmeler tek parçada birleşir, eşleşen satır `>` ile işaretlenir. Böylece çoğu zaman dosyayı ayrıca açmak gerekmez.
+- Yeni araç **oku_coklu**: en çok 20 dosyayı (toplam 1 MB) tek çağrıda okur. Okunamayan dosya diğerlerini durdurmaz.
+- Sunucunun claude.ai'ye verdiği kullanım notu: çağrı sayısını az tutmak için bu seçenekleri kullanmasını söyler.
+- Eski kullanım değişmedi: yalnız `sorgu` ile `ara` önceki gibi çalışır.
+- Testler: çoklu arama, sayım, çevre birleştirme, sınırlar ve kasa dışı yol (bilgisayarda); emülatörde MCP üzerinden çoklu ara ve oku_coklu.
+- Denenmedi: telefonda ve claude.ai bağlantısı üzerinden (panelden "Güncelle" ile kurulunca denenecek).
+
 ## v0.9.11 — Beyin: not kasası telefonda, claude.ai'den erişim
 
 - Yeni sekme **Beyin**: bilgisayardaki Obsidian not kasası telefonda da durur. Bilgisayar kapalıyken de claude.ai (web, mobil, Claude Code) notları arayıp okuyabilir, yazabilir.

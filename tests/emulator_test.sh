@@ -183,8 +183,12 @@ MH=(-s -H 'Content-Type: application/json' -H 'Accept: application/json, text/ev
 mcp() { curl "${MH[@]}" -H "Authorization: Bearer $BK" -d "$1" http://127.0.0.1:18093/mcp; }
 mcp '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' | grep -q '"protocolVersion"' && echo "  GEÇTİ: MCP initialize" || { echo "KALDI: MCP initialize"; exit 1; }
 T="$(mcp '{"jsonrpc":"2.0","id":2,"method":"tools/list"}')"
-for arac in ara oku listele yaz duzenle ekle sil senkron_durumu; do echo "$T" | grep -q "\"name\":\"$arac\"" || { echo "$T"; echo "KALDI: araç yok: $arac"; exit 1; }; done; echo "  GEÇTİ: 8 araç listelendi"
+for arac in ara oku oku_coklu listele yaz duzenle ekle sil senkron_durumu; do echo "$T" | grep -q "\"name\":\"$arac\"" || { echo "$T"; echo "KALDI: araç yok: $arac"; exit 1; }; done; echo "  GEÇTİ: 9 araç listelendi"
 mcp '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"ara","arguments":{"sorgu":"KIRMIZI"}}}' | grep -q 'Notlar/deneme.md:1:' && echo "  GEÇTİ: ara" || { echo "KALDI: ara"; exit 1; }
+R="$(mcp '{"jsonrpc":"2.0","id":31,"method":"tools/call","params":{"name":"ara","arguments":{"sorgu":"elma","ek_sorgular":["yokyok"],"cevre":1}}}')"
+echo "$R" | grep -q "'yokyok': 0" && echo "$R" | grep -q '── Notlar/deneme.md:1-1' && echo "  GEÇTİ: çoklu ara + çevre" || { echo "$R"; echo "KALDI: çoklu ara"; exit 1; }
+R="$(mcp '{"jsonrpc":"2.0","id":32,"method":"tools/call","params":{"name":"oku_coklu","arguments":{"yollar":["Notlar/deneme.md","yok.md"]}}}')"
+echo "$R" | grep -q '=== Notlar/deneme.md (1 satır) ===' && echo "$R" | grep -q 'HATA: Dosya yok' && echo "  GEÇTİ: oku_coklu" || { echo "$R"; echo "KALDI: oku_coklu"; exit 1; }
 mcp '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"yaz","arguments":{"yol":"Yeni/ci.md","icerik":"ci notu"}}}' | grep -q 'Olu' && [ "$(adb shell cat /data/local/tmp/beyin-test/Yeni/ci.md | tr -d '\r')" = "ci notu" ] && echo "  GEÇTİ: yaz (dosya diske yazıldı)" || { echo "KALDI: yaz"; exit 1; }
 mcp '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"oku","arguments":{"yol":"../../../../data/adb/redmi-sunucu/beyin.json"}}}' | grep -q '"isError":true' && echo "  GEÇTİ: kasa dışına çıkış engellendi" || { echo "KALDI: yol kaçışı"; exit 1; }
 mcp '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"sil","arguments":{"yol":"Yeni/ci.md"}}}' | grep -q '.cop/' && adb shell ls /data/local/tmp/beyin-test/.cop | grep -q 'ci.md' && echo "  GEÇTİ: sil çöpe taşıdı" || { echo "KALDI: sil"; exit 1; }
