@@ -28,7 +28,8 @@ EOF
 A="-s -u admin:deneme123"
 API=http://127.0.0.1:18080
 TG=http://127.0.0.1:8081
-temizle() { kill $(jobs -p) 2>/dev/null || true; }
+# Arkada kalan süreçler (yt-dlp, aria2, ffmpeg) adımı açık tutmasın: test klasöründen çalışan her şeyi durdur.
+temizle() { kill $(jobs -p) 2>/dev/null || true; pkill -9 -f "$T" 2>/dev/null || true; }
 trap temizle EXIT
 kaldi() { echo "KALDI: $1"; tail -30 "$T/veri/gunluk.txt" || true; exit 1; }
 kayit() { curl -s $TG/_kayit; }
