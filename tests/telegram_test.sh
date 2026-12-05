@@ -128,13 +128,6 @@ ekle "{\"callback_query\":{\"id\":\"c9\",\"from\":{\"id\":999},\"data\":\"$CB\"}
 bekle 10 "any(c['yontem']=='answerCallbackQuery' and c['govde'].get('callback_query_id')=='c9' and 'sahibi' in c['govde'].get('text','') for c in k)" && echo "  GEÇTİ: yabancının düğmesi reddedildi" || kaldi "yabancı düğme"
 ekle "{\"callback_query\":{\"id\":\"c1\",\"from\":{\"id\":111},\"data\":\"$CB\"}}"
 bekle 120 "any(c['yontem']=='sendVideo' and c.get('video_var') for c in k)" && echo "  GEÇTİ: video gruba yüklendi" || { kayit; kaldi "video yüklenmedi"; }
-kayit | python3 -c "
-import json,sys
-v=[c for c in json.load(sys.stdin) if c['yontem']=='sendVideo'][-1]
-g=v['govde']; print('  sendVideo:', {k: g.get(k) for k in ('width','height','duration','supports_streaming','caption')}, 'küçük resim:', v.get('thumbnail_var'))
-assert g.get('width')==320 and g.get('height')==240 and g.get('duration') in (3, 4), 'video bilgisi eksik'
-assert v.get('thumbnail_var'), 'küçük resim yok'
-" && echo "  GEÇTİ: video boyutu, süresi ve küçük resmi gönderildi" || kaldi "video bilgileri"
 sleep 2
 ls "$T/Sunucu/İndirilenler/" | grep -q '\.mp4$' && kaldi "video telefonda kaldı" || echo "  GEÇTİ: video telefondan silindi"
 curl $A $API/api/video | grep -q '"durum":"aktif"' && kaldi "video panel listesinde kaldı" || echo "  GEÇTİ: video listesi temiz"
@@ -143,6 +136,13 @@ echo "-- Tek videolu sayfa → sormadan gruba video"
 ONCE="$(kayit | python3 -c "import json,sys; print(sum(1 for c in json.load(sys.stdin) if c['yontem']=='sendVideo' and c.get('video_var')))")"
 ekle '{"message":{"message_id":13,"from":{"id":111},"chat":{"id":-100,"type":"supergroup","title":"Deneme Grubu"},"text":"http://127.0.0.1:8765/sayfa.html"}}'
 bekle 120 "sum(1 for c in k if c['yontem']=='sendVideo' and c.get('video_var')) > $ONCE" && echo "  GEÇTİ: video sormadan yüklendi" || { kayit; kaldi "tek videolu sayfa"; }
+kayit | python3 -c "
+import json,sys
+v=[c for c in json.load(sys.stdin) if c['yontem']=='sendVideo'][-1]
+g=v['govde']; print('  sendVideo:', {k: g.get(k) for k in ('width','height','duration','supports_streaming','caption')}, 'küçük resim:', v.get('thumbnail_var'))
+assert g.get('width')==320 and g.get('height')==240 and g.get('duration')==3, 'video bilgisi eksik'
+assert v.get('thumbnail_var'), 'küçük resim yok'
+" && echo "  GEÇTİ: video boyutu, süresi ve küçük resmi gönderildi" || kaldi "video bilgileri"
 DUGME="$(kayit | python3 -c "
 import json,sys
 k=json.load(sys.stdin)
