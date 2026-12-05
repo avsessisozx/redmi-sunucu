@@ -130,6 +130,7 @@ ekle "{\"callback_query\":{\"id\":\"c1\",\"from\":{\"id\":111},\"data\":\"$CB\"}
 bekle 120 "any(c['yontem']=='sendVideo' and c.get('video_var') for c in k)" && echo "  GEÇTİ: video gruba yüklendi" || { kayit; kaldi "video yüklenmedi"; }
 sleep 2
 ls "$T/Sunucu/İndirilenler/" | grep -q '\.mp4$' && kaldi "video telefonda kaldı" || echo "  GEÇTİ: video telefondan silindi"
+ls -a "$T/Sunucu/İndirilenler/" | grep -q '^\.gecici-' && kaldi "geçici iş klasörü kaldı" || echo "  GEÇTİ: geçici iş klasörü silindi"
 curl $A $API/api/video | grep -q '"durum":"aktif"' && kaldi "video panel listesinde kaldı" || echo "  GEÇTİ: video listesi temiz"
 
 echo "-- Tek videolu sayfa → sormadan gruba video"

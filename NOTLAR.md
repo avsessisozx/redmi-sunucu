@@ -1,3 +1,9 @@
+## v0.9.15 — IDM akış linkinde ilerleme ve iptal düzeltmesi
+
+- Hata (telefonda görüldü): IDM'den gelen ok.ru akış linki iniyordu (4 dakikada 2,8 GB) ama botta ilerleme görünmüyordu; iptal edilince 2,8 GB'lık yarım dosya silinmedi. Sebep: ilerleme ve temizlik dosyayı adındaki kimlikle buluyordu, `--windows-filenames` ise addaki `?` işaretini `？` yapıyordu. Artık her işin yarım parçaları kendi gizli klasöründe (`İndirilenler/.gecici-<iş>`, yt-dlp `-P temp:`): ilerleme oradan okunuyor, iş bitince ya da iptalde klasör siliniyor.
+- Sayfasız akış linklerinde başlık ve kimlik linkin kendisiydi ("generic video #?expires=…"); artık "ok.ru videosu 3fa2c1d0" gibi okunur ad veriliyor.
+- Instagram'ın "No video formats found" hatası da "Instagram giriş istiyor, cookies.txt gönder" olarak çevriliyor.
+
 ## v0.9.14 — Telegram: kısa videolar sormadan, fotoğraf ve albüm, IDM akış linkleri
 
 - **Sormadan indirme:** Instagram, TikTok, X, Facebook, Threads, Pinterest, Reddit ve YouTube Shorts linkinde kalite sorulmuyor. Bot "İndiriliyor…" yazıp en iyi kaliteyi (en çok 1080p, H.264 öncelikli, mp4) indirip gruba yüklüyor. Önceden yt-dlp iki kez çalışıyordu (önce bilgi, seçimden sonra indirme); telefonda bilgi adımı tek başına 8-13 sn sürüyordu. Şimdi tek çalıştırma.

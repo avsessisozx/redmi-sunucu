@@ -485,7 +485,7 @@ impl Video {
                 return Err(hata_turkce(if hata2.is_empty() { &hata } else { &hata2 }));
             }
         }
-        let v: Value = serde_json::from_slice(&c.stdout).map_err(|e| format!("yanıt okunamadı: {e}"))?;
+        let mut v: Value = serde_json::from_slice(&c.stdout).map_err(|e| format!("yanıt okunamadı: {e}"))?;
         if v.get("_type").and_then(|t| t.as_str()) == Some("playlist") {
             return Err("Bu bir oynatma listesi. Tek bir videonun linkini yapıştır.".into());
         }
@@ -494,9 +494,16 @@ impl Video {
             return Err("Bu linkte indirilebilir video ya da ses bulunamadı.".into());
         }
         let anahtar = anahtar_uret(link);
+        // Sayfası olmayan akış linkinde (IDM) başlık ve kimlik linkin kendisidir
+        // ("generic video #?expires=…"): okunur bir ad ver.
+        if let Some(ad) = genel_ad(&v, link, &anahtar) {
+            v["title"] = json!(ad);
+            v["id"] = json!(anahtar.clone());
+        }
         let json_yolu = self.veri.join("bilgi").join(format!("{anahtar}.json"));
         let _ = std::fs::create_dir_all(self.veri.join("bilgi"));
-        std::fs::write(&json_yolu, &c.stdout).map_err(|e| format!("bilgi kaydedilemedi: {e}"))?;
+        let metin = serde_json::to_vec(&v).map_err(|e| format!("bilgi yazılamadı: {e}"))?;
+        std::fs::write(&json_yolu, metin).map_err(|e| format!("bilgi kaydedilemedi: {e}"))?;
         let s = |k: &str| v.get(k).and_then(|x| x.as_str()).map(str::to_string);
         let baslik = s("title").unwrap_or_else(|| "video".into());
         let kucuk_resim = s("thumbnail").filter(|t| t.starts_with("https://"));
@@ -717,7 +724,11 @@ impl Video {
         let etiket: String = if sec.tur == "ses" { "ses".to_string() } else { sec.ad.chars().filter(|c| c.is_ascii_alphanumeric()).collect() };
         // Başlık ve kimlik kısaltılır: IDM'den gelen akış linklerinde ikisi de linkin tamamı olabiliyor
         // ve Android'deki 255 baytlık dosya adı sınırını aşıyor.
-        let sablon = self.klasor.join(format!("%(title).100B [%(id).40B] {etiket}.%(ext)s"));
+        let sablon = format!("%(title).100B [%(id).40B] {etiket}.%(ext)s");
+        // Yarım parçalar işin kendi klasöründe durur: ilerleme oradan okunur, iptalde klasör silinir
+        // (dosya adındaki ?, # gibi karakterler değiştirildiği için adla eşleştirmek güvenilmez).
+        let gecici = self.gecici_klasor(id);
+        let _ = std::fs::create_dir_all(&gecici);
         let altyazi_istendi = altyazi.filter(|_| sec.tur == "video");
         // Önce aria2 ile çoklu bağlantı (YouTube tek bağlantıyı kısıyor); olmazsa tek bağlantı.
         let aria2 = self.aria2();
@@ -729,6 +740,10 @@ impl Video {
                 .arg("download:RSI %(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s")
                 .arg("--print")
                 .arg("after_move:RSD %(filepath)s")
+                .arg("-P")
+                .arg(format!("home:{}", self.klasor.display()))
+                .arg("-P")
+                .arg(format!("temp:{}", gecici.display()))
                 .arg("-o")
                 .arg(&sablon);
             let parca = secenek_argumanlari(&sec.id, &mut k);
@@ -900,6 +915,7 @@ impl Video {
             }
             break (basarili || altyazi_istendi.is_some(), dosya, son_hata);
         };
+        let _ = std::fs::remove_dir_all(&gecici);
         let goreli = dosya.as_ref().and_then(|d| d.strip_prefix(&self.kok).ok()).map(|p| p.to_string_lossy().to_string());
         let boyut = dosya.as_ref().and_then(|d| std::fs::metadata(d).ok()).map(|m| m.len());
         if durum && dosya.as_ref().map(|d| d.is_file()).unwrap_or(false) {
@@ -939,20 +955,17 @@ impl Video {
         }
     }
 
-    /// Bu işin aria2 denetim dosyası ("... [kimlik] ....part.aria2"), en yenisi.
+    /// İşin yarım parçalarının durduğu klasör (indirme klasöründe gizli).
+    fn gecici_klasor(&self, id: &str) -> PathBuf {
+        self.klasor.join(format!(".gecici-{id}"))
+    }
+
+    /// Bu işin aria2 denetim dosyası (işin geçici klasöründe), en yenisi.
     fn aria2_dosyasi(&self, id: &str) -> Option<PathBuf> {
-        let kimlik = kilit(&self.isler).iter().find(|x| x.id == id).map(|x| x.video_kimligi.clone())?;
-        if kimlik.is_empty() {
-            return None;
-        }
-        let etiket = format!("[{kimlik}]");
-        std::fs::read_dir(&self.klasor)
+        std::fs::read_dir(self.gecici_klasor(id))
             .ok()?
             .flatten()
-            .filter(|g| {
-                let ad = g.file_name().to_string_lossy().to_string();
-                ad.contains(&etiket) && ad.ends_with(".aria2")
-            })
+            .filter(|g| g.file_name().to_string_lossy().ends_with(".aria2"))
             .filter_map(|g| Some((g.metadata().ok()?.modified().ok()?, g.path())))
             .max_by_key(|(z, _)| *z)
             .map(|(_, p)| p)
@@ -960,6 +973,7 @@ impl Video {
 
     /// İptal/hata sonrası yarım kalan parçaları (.part, .ytdl, .fNNN.*) siler.
     fn yarim_dosyalari_sil(&self, id: &str) {
+        let _ = std::fs::remove_dir_all(self.gecici_klasor(id));
         let kimlik = kilit(&self.isler).iter().find(|x| x.id == id).map(|x| x.video_kimligi.clone()).unwrap_or_default();
         if kimlik.is_empty() {
             return;
@@ -1113,6 +1127,29 @@ fn kimlik_kisalt(id: &str) -> String {
         s.push(c);
     }
     s
+}
+
+/// Akış/dosya linkinin (Generic) başlığı linkin kendisiyse okunur ad: "ok.ru videosu 3fa2c1d0".
+fn genel_ad(v: &Value, link: &str, anahtar: &str) -> Option<String> {
+    let site = v.get("extractor_key").and_then(|x| x.as_str()).unwrap_or("");
+    if !site.eq_ignore_ascii_case("generic") {
+        return None;
+    }
+    let baslik = v.get("title").and_then(|x| x.as_str()).unwrap_or("");
+    let id = v.get("id").and_then(|x| x.as_str()).unwrap_or("");
+    let cirkin = |t: &str| t.is_empty() || t.starts_with("generic video") || t.contains('?') || t.contains('&') || t.contains('=') || t.len() > 80;
+    if !cirkin(baslik) && !cirkin(id) {
+        return None;
+    }
+    let host = tahmini_referer(link)
+        .and_then(|r| r.split("://").nth(1).map(|h| h.trim_end_matches('/').trim_start_matches("www.").to_string()))
+        .unwrap_or_else(|| "video".into());
+    let kisa: String = anahtar.chars().take(8).collect();
+    if cirkin(baslik) {
+        Some(format!("{host} videosu {kisa}"))
+    } else {
+        Some(baslik.chars().take(80).collect())
+    }
 }
 
 fn anahtar_uret(link: &str) -> String {
@@ -1286,7 +1323,7 @@ pub fn hata_turkce(ham: &str) -> String {
         "Video erişilemez (özel ya da kaldırılmış)."
     } else if k.contains("age") && k.contains("restrict") || k.contains("confirm your age") {
         "Yaş sınırlı video; giriş yapmadan indirilemiyor."
-    } else if k.contains("instagram") && (k.contains("login") || k.contains("cookies") || k.contains("rate-limit")) {
+    } else if k.contains("instagram") && (k.contains("login") || k.contains("cookies") || k.contains("rate-limit") || k.contains("no video formats")) {
         "Instagram giriş istiyor. Tarayıcından cookies.txt dosyasını alıp bota gönderirsen inebilir."
     } else if k.contains("login") || k.contains("log in") || k.contains("cookies") {
         "Bu içerik giriş istiyor. Sitenin cookies.txt dosyasını bota gönderirsen inebilir."
@@ -1443,6 +1480,18 @@ mod testler {
         assert!(hata_turkce("ERROR: [TikTok] 1: Your IP address is blocked from accessing this post").contains("kapatmış"));
         assert!(hata_turkce("The response status is not successful. status=403").contains("IDM"));
         assert!(hata_turkce("ERROR: [youtube] 7TgXy9bxdD0: This video is unavailable").contains("erişilemez"));
+        assert!(hata_turkce("ERROR: [Instagram] DYuzMFOMRtq: No video formats found!; please report this issue").contains("Instagram giriş"));
+    }
+
+    #[test]
+    fn akis_linki_adi() {
+        let link = "https://vd423.okcdn.ru/?expires=1796586359133&srcIp=91.93.236.13&sig=fjkJnXUy-Es";
+        let v = json!({"extractor_key": "Generic", "title": "generic video #?expires=1796586359133&srcIp=91", "id": "?expires=1796586359133&srcIp=91.93"});
+        assert_eq!(genel_ad(&v, link, "3fa2c1d0aabbccdd").as_deref(), Some("ok.ru videosu 3fa2c1d0"));
+        let v = json!({"extractor_key": "Generic", "title": "Deneme sayfasi", "id": "sayfa"});
+        assert_eq!(genel_ad(&v, "http://127.0.0.1:8765/sayfa.html", "x"), None);
+        let v = json!({"extractor_key": "Youtube", "title": "a?b", "id": "abc"});
+        assert_eq!(genel_ad(&v, "https://youtu.be/abc", "x"), None);
         assert!(hata_turkce("ERROR: [Instagram] x: Requested content is not available, rate-limit reached or login required. Use --cookies").contains("Instagram giriş"));
         assert!(hata_turkce("ERROR: Unsupported URL: https://x").contains("desteklenmiyor"));
         assert!(hata_turkce("WARNING: x\nERROR: [youtube] a: Private video").contains("özel"));
