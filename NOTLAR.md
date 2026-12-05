@@ -1,3 +1,12 @@
+## v0.9.14 — Telegram: kısa videolar sormadan, fotoğraf ve albüm, IDM akış linkleri
+
+- **Sormadan indirme:** Instagram, TikTok, X, Facebook, Threads, Pinterest, Reddit ve YouTube Shorts linkinde kalite sorulmuyor. Bot "İndiriliyor…" yazıp en iyi kaliteyi (en çok 1080p, H.264 öncelikli, mp4) indirip gruba yüklüyor. Önceden yt-dlp iki kez çalışıyordu (önce bilgi, seçimden sonra indirme); telefonda bilgi adımı tek başına 8-13 sn sürüyordu. Şimdi tek çalıştırma.
+- **Fotoğraf ve albüm:** video yoksa gallery-dl'e geçiliyor (modüle saf Python paketleri olarak eklendi, `video/gdl`). Birden çok fotoğraf/video Telegram'a 10'arlı albüm olarak gidiyor; olmazsa tek tek. Tek resim artık belge değil fotoğraf olarak gidiyor.
+- **Çerezler:** Instagram fotoğraf gönderileri girişsiz verilmiyor (yt-dlp de gallery-dl de 401/"login required" alıyor; telefonda denendi). Bota özelden `cookies.txt` (adında cookie/cerez geçen .txt) gönderilince kaydediliyor (`/data/adb/redmi-sunucu/video/cerezler.txt`, 600), mesaj güvenlik için siliniyor; yt-dlp'ye kopyası, gallery-dl'e kendisi veriliyor. `/cerezsil` siler. Grupta gönderilirse kaydedilmiyor.
+- **IDM akış linkleri:** dosya adı linkin tamamından üretildiği için 255 bayt sınırını aşıyordu ("Filename too long"); başlık 100, kimlik 40 bayta kısaltıldı. aria2 artık tarayıcı kimliği ve Referer ile istiyor (okcdn → ok.ru, vk, dailymotion, rutube; diğerlerinde linkin kendi sitesi). yt-dlp bilgi adımında 403 gelirse Referer ile bir kez daha deniyor. Tek seçenekli akış/sayfa linkinde (site "Generic") kalite sorulmuyor.
+- **Türkçe hatalar:** video yok (fotoğraf), IP engeli, giriş/çerez, 403/404/410, süresi dolmuş link mesajları; aria2 hataları da çevriliyor.
+- **Sınır:** süresi dolmuş, tarayıcı girişine ya da IDM'in açıldığı ağa bağlı imzalı linkler hiçbir indiricide inmez; bot bunu Türkçe söyler.
+
 ## v0.9.13 — Beyin: çoklu aramada her kelime kendi payını alır
 
 - Düzeltme: `ara` birden fazla kelimeyle çağrılınca sonuç sınırı (`en_fazla`) bütün kelimeler için ortaktı. İlk kelime çok geçiyorsa sınırı doldurup aramayı bitiriyordu; diğer kelimeler için "0 eşleşme" yazıyordu, oysa kasada vardılar (telefonda görüldü: 'Redmi' 20 sonucu doldurdu, 24 dosyada geçen 'Syncthing' 0 göründü). Artık her kelime kendi `en_fazla` sınırını alır, baştaki sayılar gerçek toplamı gösterir.
