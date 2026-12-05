@@ -90,5 +90,12 @@ tar -xJf "$D/ff.tar.xz" -C "$D" --wildcards '*/ffmpeg'
 install -m 755 "$(ls "$D"/ffmpeg-*-static/ffmpeg)" "$HEDEF/ffmpeg"
 file "$HEDEF/ffmpeg" | grep -q 'statically linked' || { echo "ffmpeg statik değil"; exit 1; }
 
+# 6) gallery-dl (fotoğraf/albüm; saf Python paketleri, her mimaride aynı)
+python3 -m pip install --quiet --disable-pip-version-check --no-compile --target "$HEDEF/gdl"   --only-binary=:all: --platform any --implementation py --python-version 3.13 gallery-dl
+rm -rf "$HEDEF/gdl/bin" "$HEDEF/gdl/share" "$HEDEF/gdl/"*.dist-info
+[ -d "$HEDEF/gdl/gallery_dl" ] || { echo "gallery-dl kurulamadı"; exit 1; }
+[ -z "$(find "$HEDEF/gdl" -name '*.so')" ] || { echo "gallery-dl paketinde derlenmiş dosya var"; exit 1; }
+echo "gallery-dl: $(PYTHONPATH="$HEDEF/gdl" python3 -m gallery_dl --version)"
+
 echo "Video araçları hazır ($MIMARI): $(du -sh "$HEDEF" | cut -f1)"
 ls -la "$HEDEF"

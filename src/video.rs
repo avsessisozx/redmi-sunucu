@@ -97,6 +97,77 @@ fn kilit<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+fn simdi_ns() -> u128 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)
+}
+
+/// Tarayıcı kimliği: bazı sunucular aria2/yt-dlp gibi programları reddediyor.
+pub const TARAYICI: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
+
+/// Linkin geldiği site (Referer). IDM'den kopyalanan akış linkleri sitenin video
+/// sunucusundadır; sunucu çoğu zaman isteğin o siteden geldiğini görmek ister.
+pub fn tahmini_referer(link: &str) -> Option<String> {
+    let (sema, kalan) = link.split_once("://")?;
+    if sema != "http" && sema != "https" {
+        return None;
+    }
+    let host = kalan.split(['/', '?', '#']).next()?.rsplit('@').next()?.split(':').next()?.to_ascii_lowercase();
+    if host.is_empty() {
+        return None;
+    }
+    let son = |ekler: &[&str]| ekler.iter().any(|e| host == *e || host.ends_with(&format!(".{e}")));
+    let bilinen = if son(&["okcdn.ru", "mycdn.me", "ok.ru"]) {
+        Some("https://ok.ru/")
+    } else if son(&["vkuser.net", "vkuseraudio.net", "vkuservideo.net", "userapi.com", "vk-cdn.net", "vk.com", "vkvideo.ru"]) {
+        Some("https://vk.com/")
+    } else if son(&["dzcdn.net", "dailymotion.com", "dmcdn.net"]) {
+        Some("https://www.dailymotion.com/")
+    } else if son(&["rutube.ru", "rtbcdn.ru"]) {
+        Some("https://rutube.ru/")
+    } else {
+        None
+    };
+    Some(bilinen.map(str::to_string).unwrap_or_else(|| format!("{sema}://{host}/")))
+}
+
+/// Sormadan indirilecek siteler (kısa video ve fotoğraf siteleri, YouTube Shorts).
+pub fn oto_site_mi(link: &str) -> bool {
+    let k = link.to_ascii_lowercase();
+    let Some((_, kalan)) = k.split_once("://") else { return false };
+    let host = kalan.split(['/', '?', '#']).next().unwrap_or("").split(':').next().unwrap_or("");
+    let yol = kalan.get(host.len()..).unwrap_or("");
+    let son = |e: &str| host == e || host.ends_with(&format!(".{e}"));
+    ["instagram.com", "instagr.am", "tiktok.com", "x.com", "twitter.com", "facebook.com", "fb.watch", "threads.net", "threads.com", "pinterest.com", "pin.it", "reddit.com", "redd.it", "snapchat.com", "likee.video", "vt.tiktok.com"]
+        .iter()
+        .any(|e| son(e))
+        || ((son("youtube.com") || son("youtu.be")) && yol.starts_with("/shorts/"))
+}
+
+/// Klasördeki tamamlanmış dosyalar (yarım parçalar ve yardımcı dosyalar hariç), ada göre sıralı.
+fn bitmis_dosyalar(klasor: &Path) -> Vec<PathBuf> {
+    let mut l: Vec<PathBuf> = std::fs::read_dir(klasor)
+        .map(|o| {
+            o.flatten()
+                .map(|g| g.path())
+                .filter(|p| p.is_file())
+                .filter(|p| {
+                    let ad = p.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
+                    !yarim_dosya_mi(&ad) && !ad.ends_with(".json") && !ad.ends_with(".txt") && !ad.starts_with('.')
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    l.sort();
+    l
+}
+
+/// Sormadan indirmenin sonucu.
+pub struct OtoSonuc {
+    pub baslik: String,
+    pub klasor: PathBuf,
+    pub dosyalar: Vec<PathBuf>,
+}
+
 impl Video {
     pub fn yeni(a: &IndirmeAyar, dosya_klasoru: &Path) -> Self {
         let prog = a
@@ -173,10 +244,65 @@ impl Video {
             .find(|p| !p.is_file())
     }
 
+    /// Kullanıcının gönderdiği tarayıcı çerezleri (Netscape cookies.txt). Instagram
+    /// fotoğrafları gibi giriş isteyen içerikler için yt-dlp ve gallery-dl'e verilir.
+    pub fn cerez_yolu(&self) -> PathBuf {
+        self.veri.join("cerezler.txt")
+    }
+
+    /// Modülle gelen gallery-dl (saf Python paketleri, video/gdl altında).
+    fn gdl_klasoru(&self) -> PathBuf {
+        self.prog.join("gdl")
+    }
+
+    pub fn gdl_var(&self) -> bool {
+        self.gdl_klasoru().join("gallery_dl").is_dir()
+    }
+
+    /// Modüldeki Python'u ortak ortam değişkenleriyle çalıştıracak komut.
+    fn python_komut(&self) -> Command {
+        let p = &self.prog;
+        let mut k = Command::new(p.join("ld-musl"));
+        k.arg("--library-path")
+            .arg(p.join("python/lib"))
+            .arg(p.join("python/bin/python"))
+            .arg("-X")
+            .arg("utf8")
+            .env("HOME", &self.veri)
+            .env("TMPDIR", self.veri.join("tmp"))
+            .env("PYTHONHOME", p.join("python"))
+            .env("PYTHONNOUSERSITE", "1")
+            .env("PYTHONDONTWRITEBYTECODE", "1")
+            .env("PYTHONIOENCODING", "utf-8")
+            .env("LANG", "C.UTF-8")
+            .env("SSL_CERT_FILE", &self.sertifika)
+            .stdin(Stdio::null())
+            .kill_on_drop(true);
+        #[cfg(unix)]
+        k.process_group(0);
+        k
+    }
+
+    /// gallery-dl komutu (fotoğraf ve albümler için).
+    fn gdl_komut(&self) -> Command {
+        let mut k = self.python_komut();
+        k.env("PYTHONPATH", self.gdl_klasoru()).arg("-m").arg("gallery_dl");
+        let c = self.cerez_yolu();
+        if c.is_file() {
+            k.arg("--cookies").arg(c);
+        }
+        k
+    }
+
     /// yt-dlp'yi çalıştıracak komut (ortak ayarlarla).
     fn komut(&self, ytdlp: &Path) -> Command {
         let p = &self.prog;
         let mut k = Command::new(p.join("ld-musl"));
+        // yt-dlp çerez dosyasını yeniden yazar; kullanıcının dosyası bozulmasın diye kopyası verilir.
+        let cerez = Some(self.cerez_yolu()).filter(|c| c.is_file()).and_then(|c| {
+            let kopya = self.veri.join("tmp").join(format!("cerez-{:x}.txt", std::process::id() as u128 ^ simdi_ns()));
+            std::fs::copy(&c, &kopya).ok().map(|_| kopya)
+        });
         k.arg("--library-path")
             .arg(p.join("python/lib"))
             .arg(p.join("python/bin/python"))
@@ -190,8 +316,11 @@ impl Video {
             .arg("--ffmpeg-location")
             .arg(p.join("ffmpeg"))
             .arg("--cache-dir")
-            .arg(self.veri.join("onbellek"))
-            .env("HOME", &self.veri)
+            .arg(self.veri.join("onbellek"));
+        if let Some(kopya) = cerez {
+            k.arg("--cookies").arg(kopya);
+        }
+        k.env("HOME", &self.veri)
             .env("TMPDIR", self.veri.join("tmp"))
             .env("PYTHONHOME", p.join("python"))
             .env("PYTHONNOUSERSITE", "1")
@@ -327,18 +456,34 @@ impl Video {
         }
         let _izin = self.bilgi_sira.acquire().await.map_err(|e| e.to_string())?;
         self.dns_yaz();
-        let mut k = self.komut(&self.ytdlp());
-        k.args(["-J", "--no-playlist", "--flat-playlist", "--no-warnings", "--"])
-            .arg(link)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        let c = tokio::time::timeout(BILGI_SURESI, k.output())
-            .await
-            .map_err(|_| "zaman aşımı: site yanıt vermedi".to_string())?
-            .map_err(|e| format!("yt-dlp çalıştırılamadı: {e}"))?;
+        let calistir = |referer: Option<String>| {
+            let mut k = self.komut(&self.ytdlp());
+            k.args(["-J", "--no-playlist", "--flat-playlist", "--no-warnings"]);
+            if let Some(r) = referer {
+                k.arg("--referer").arg(r);
+            }
+            k.arg("--").arg(link).stdout(Stdio::piped()).stderr(Stdio::piped());
+            async move {
+                tokio::time::timeout(BILGI_SURESI, k.output())
+                    .await
+                    .map_err(|_| "zaman aşımı: site yanıt vermedi".to_string())?
+                    .map_err(|e| format!("yt-dlp çalıştırılamadı: {e}"))
+            }
+        };
+        let mut c = calistir(None).await?;
         if !c.status.success() {
             let hata = String::from_utf8_lossy(&c.stderr).to_string();
-            return Err(hata_turkce(&hata));
+            // Akış sunucusu reddettiyse linkin sitesinden geliyormuş gibi bir kez daha dene
+            // (seçilen biçimin başlıkları bilgi dosyasına yazılır, indirmede de kullanılır).
+            if hata.contains("403") {
+                if let Some(r) = tahmini_referer(link) {
+                    c = calistir(Some(r)).await?;
+                }
+            }
+            if !c.status.success() {
+                let hata2 = String::from_utf8_lossy(&c.stderr).to_string();
+                return Err(hata_turkce(if hata2.is_empty() { &hata } else { &hata2 }));
+            }
         }
         let v: Value = serde_json::from_slice(&c.stdout).map_err(|e| format!("yanıt okunamadı: {e}"))?;
         if v.get("_type").and_then(|t| t.as_str()) == Some("playlist") {
@@ -374,7 +519,7 @@ impl Video {
         o.push_back(Onbellek {
             anahtar,
             link: link.to_string(),
-            video_kimligi: s("id").unwrap_or_default(),
+            video_kimligi: kimlik_kisalt(&s("id").unwrap_or_default()),
             baslik,
             kucuk_resim,
             site,
@@ -436,6 +581,114 @@ impl Video {
         Ok(id)
     }
 
+    /// Linki sormadan indirir: önce yt-dlp (en çok 1080p, H.264 öncelikli; albümde en çok 20
+    /// öğe), video yoksa (fotoğraf, albüm) gallery-dl. Dosyalar kendi klasörüne iner.
+    pub async fn oto_indir(&self, link: &str, durdur: Arc<Notify>) -> Result<OtoSonuc, String> {
+        if !self.hazir() {
+            return Err(kilit(&self.durum).aciklama.clone());
+        }
+        self.dns_yaz();
+        let klasor = self.klasor.join(format!(".oto-{:x}", simdi_ns()));
+        std::fs::create_dir_all(&klasor).map_err(|e| format!("klasör açılamadı: {e}"))?;
+        let k = link.to_ascii_lowercase();
+        let instagram = k.contains("instagram.com") || k.contains("instagr.am");
+        // Çerez varsa Instagram'da gallery-dl hem fotoğrafı hem videoyu tek seferde alır.
+        let gdl_once = instagram && self.cerez_yolu().is_file() && self.gdl_var();
+        let sira: [&str; 2] = if gdl_once { ["gdl", "ytdlp"] } else { ["ytdlp", "gdl"] };
+        let mut hatalar: Vec<String> = Vec::new();
+        for arac in sira {
+            if arac == "gdl" && !self.gdl_var() {
+                continue;
+            }
+            let sonuc = if arac == "ytdlp" { self.oto_ytdlp(link, &klasor, &durdur).await } else { self.oto_gdl(link, &klasor, &durdur).await };
+            let dosyalar = bitmis_dosyalar(&klasor);
+            match sonuc {
+                Err(e) if e == IPTAL => {
+                    let _ = std::fs::remove_dir_all(&klasor);
+                    return Err(IPTAL.into());
+                }
+                Ok(baslik) if !dosyalar.is_empty() => {
+                    bilgi!("Sormadan indirildi ({arac}): {} dosya", dosyalar.len());
+                    return Ok(OtoSonuc { baslik: baslik.unwrap_or_else(|| "video".into()), klasor, dosyalar });
+                }
+                Ok(_) => hatalar.push("Bu linkte indirilebilir video ya da fotoğraf bulunamadı.".into()),
+                Err(e) => hatalar.push(e),
+            }
+            // Yarım kalanları sil, sonraki araç temiz klasörle başlasın.
+            if let Ok(o) = std::fs::read_dir(&klasor) {
+                for g in o.flatten() {
+                    let _ = std::fs::remove_file(g.path());
+                }
+            }
+        }
+        let _ = std::fs::remove_dir_all(&klasor);
+        uyari!("Sormadan indirme olmadı: {}", hatalar.join(" | "));
+        Err(hatalar
+            .iter()
+            .find(|h| !h.contains("desteklenmiyor"))
+            .or(hatalar.first())
+            .cloned()
+            .unwrap_or_else(|| "indirilemedi".into()))
+    }
+
+    /// Komutu çalıştırır; iptal ya da süre dolunca bütün süreç grubunu durdurur.
+    async fn bekle_calistir(&self, mut k: Command, durdur: &Notify, sure: Duration) -> Result<(bool, String, String), String> {
+        k.stdout(Stdio::piped()).stderr(Stdio::piped());
+        let cocuk = k.spawn().map_err(|e| format!("başlatılamadı: {e}"))?;
+        let pid = cocuk.id();
+        let durdur_grup = || {
+            #[cfg(unix)]
+            if let Some(p) = pid {
+                unsafe {
+                    libc::kill(-(p as i32), libc::SIGKILL);
+                }
+            }
+        };
+        tokio::select! {
+            c = tokio::time::timeout(sure, cocuk.wait_with_output()) => match c {
+                Ok(Ok(c)) => Ok((c.status.success(), String::from_utf8_lossy(&c.stdout).to_string(), String::from_utf8_lossy(&c.stderr).to_string())),
+                Ok(Err(e)) => Err(format!("çalıştırılamadı: {e}")),
+                Err(_) => {
+                    durdur_grup();
+                    Err("zaman aşımı: indirme çok uzun sürdü".into())
+                }
+            },
+            _ = durdur.notified() => {
+                durdur_grup();
+                Err(IPTAL.into())
+            }
+        }
+    }
+
+    async fn oto_ytdlp(&self, link: &str, klasor: &Path, durdur: &Notify) -> Result<Option<String>, String> {
+        let mut k = self.komut(&self.ytdlp());
+        k.args(["--no-mtime", "--windows-filenames", "--no-simulate", "--no-warnings", "--playlist-items", "1:20"])
+            .args(["-S", "vcodec:h264,res:1080,acodec:m4a", "--merge-output-format", "mp4"])
+            .args(["--print", "after_move:RST %(title)s"])
+            .arg("-P")
+            .arg(klasor)
+            .args(["-o", "%(title).80B [%(id).40B].%(ext)s", "--"])
+            .arg(link);
+        let (tamam, cikti, hata) = self.bekle_calistir(k, durdur, Duration::from_secs(3600)).await?;
+        let baslik = cikti.lines().find_map(|l| l.strip_prefix("RST ")).map(|s| s.trim().to_string()).filter(|s| !s.is_empty() && s != "NA");
+        if tamam || !bitmis_dosyalar(klasor).is_empty() {
+            Ok(baslik)
+        } else {
+            Err(hata_turkce(&hata))
+        }
+    }
+
+    async fn oto_gdl(&self, link: &str, klasor: &Path, durdur: &Notify) -> Result<Option<String>, String> {
+        let mut k = self.gdl_komut();
+        k.arg("-D").arg(klasor).args(["--range", "1-20", "--no-mtime", "--"]).arg(link);
+        let (tamam, _, hata) = self.bekle_calistir(k, durdur, Duration::from_secs(1800)).await?;
+        if tamam || !bitmis_dosyalar(klasor).is_empty() {
+            Ok(None)
+        } else {
+            Err(hata_turkce(&gdl_hatasi(&hata)))
+        }
+    }
+
     fn is_guncelle(&self, id: &str, f: impl FnOnce(&mut VideoIs)) {
         if let Some(x) = kilit(&self.isler).iter_mut().find(|x| x.id == id) {
             f(x);
@@ -462,7 +715,9 @@ impl Video {
         });
         // Kalite dosya adında olsun; yoksa aynı videonun başka kalitesi "zaten indirilmiş" sayılır.
         let etiket: String = if sec.tur == "ses" { "ses".to_string() } else { sec.ad.chars().filter(|c| c.is_ascii_alphanumeric()).collect() };
-        let sablon = self.klasor.join(format!("%(title).110B [%(id)s] {etiket}.%(ext)s"));
+        // Başlık ve kimlik kısaltılır: IDM'den gelen akış linklerinde ikisi de linkin tamamı olabiliyor
+        // ve Android'deki 255 baytlık dosya adı sınırını aşıyor.
+        let sablon = self.klasor.join(format!("%(title).100B [%(id).40B] {etiket}.%(ext)s"));
         let altyazi_istendi = altyazi.filter(|_| sec.tur == "video");
         // Önce aria2 ile çoklu bağlantı (YouTube tek bağlantıyı kısıyor); olmazsa tek bağlantı.
         let aria2 = self.aria2();
@@ -848,6 +1103,18 @@ pub fn altyazi_dili(v: &Value) -> Option<String> {
     oto.into_iter().find(|k| k.starts_with("tr-"))
 }
 
+/// Dosya adındaki "[%(id).40B]" ile aynı kısaltma (en çok 40 bayt, karakter ortasından bölmeden).
+fn kimlik_kisalt(id: &str) -> String {
+    let mut s = String::new();
+    for c in id.chars() {
+        if s.len() + c.len_utf8() > 40 {
+            break;
+        }
+        s.push(c);
+    }
+    s
+}
+
 fn anahtar_uret(link: &str) -> String {
     use sha2::{Digest, Sha256};
     let h = Sha256::digest(link.as_bytes());
@@ -981,6 +1248,23 @@ pub fn secenekleri_cikar(v: &Value) -> Vec<Secenek> {
     sonuc
 }
 
+pub const IPTAL: &str = "iptal edildi";
+
+/// gallery-dl'in hata çıktısını yt-dlp biçimine ("ERROR: ...") çevirir.
+pub fn gdl_hatasi(ham: &str) -> String {
+    let Some(satir) = ham.lines().rev().find(|l| l.contains("][error]")) else {
+        return ham.to_string();
+    };
+    let k = satir.to_lowercase();
+    if k.starts_with("[instagram]") && (k.contains("401") || k.contains("403") || k.contains("login") || k.contains("redirect")) {
+        return "ERROR: [instagram] login required, use --cookies".into();
+    }
+    if k.contains("unsupported url") || k.contains("no suitable extractor") {
+        return "ERROR: Unsupported URL".into();
+    }
+    format!("ERROR: {}", satir.split_once("][error]").map(|(_, m)| m.trim()).unwrap_or(satir))
+}
+
 pub fn hata_turkce(ham: &str) -> String {
     let satir = ham
         .lines()
@@ -990,20 +1274,30 @@ pub fn hata_turkce(ham: &str) -> String {
         .unwrap_or("bilinmeyen hata")
         .trim();
     let k = satir.to_lowercase();
-    let t = if k.contains("unsupported url") {
+    let t = if k.contains("unsupported url") || k.contains("no suitable extractor") {
         "Bu link desteklenmiyor (video sitesi değil)."
     } else if k.contains("not a bot") || k.contains("sign in to confirm") {
         "YouTube bot doğrulaması istedi. Biraz sonra tekrar dene."
+    } else if k.contains("there is no video in this post") {
+        "Bu gönderide video yok (fotoğraf). Fotoğrafları almak için Instagram girişi gerekiyor: bota cookies.txt dosyasını gönder."
+    } else if k.contains("ip address is blocked") || k.contains("blocked by network security") {
+        "Site bu içeriği telefonun internet bağlantısına kapatmış."
     } else if k.contains("private video") || k.contains("video unavailable") || k.contains("has been removed") {
         "Video erişilemez (özel ya da kaldırılmış)."
     } else if k.contains("age") && k.contains("restrict") || k.contains("confirm your age") {
         "Yaş sınırlı video; giriş yapmadan indirilemiyor."
+    } else if k.contains("instagram") && (k.contains("login") || k.contains("cookies") || k.contains("rate-limit")) {
+        "Instagram giriş istiyor. Tarayıcından cookies.txt dosyasını alıp bota gönderirsen inebilir."
     } else if k.contains("login") || k.contains("log in") || k.contains("cookies") {
-        "Bu içerik giriş istiyor; şimdilik indirilemiyor."
-    } else if k.contains("http error 403") {
-        "Site erişimi reddetti (403). Link süresi dolmuş olabilir."
-    } else if k.contains("http error 404") {
+        "Bu içerik giriş istiyor. Sitenin cookies.txt dosyasını bota gönderirsen inebilir."
+    } else if k.contains("http error 403") || k.contains("status=403") || k.contains("403 forbidden") {
+        "Site erişimi reddetti (403). Link süreli ya da korumalı: IDM'den yeniden kopyalayıp hemen at ya da videonun sayfa linkini gönder."
+    } else if k.contains("http error 404") || k.contains("status=404") {
         "Bulunamadı (404). Link süresi dolmuş olabilir."
+    } else if k.contains("http error 410") || k.contains("status=410") || k.contains("expired") {
+        "Linkin süresi dolmuş. IDM'den yeniden kopyalayıp at."
+    } else if k.contains("filename too long") {
+        "Dosya adı çok uzun."
     } else if k.contains("name or service not known") || k.contains("errno -3") || k.contains("try again") {
         "İnternete ulaşılamadı (DNS)."
     } else if k.contains("live event") || k.contains("is live") {
@@ -1104,7 +1398,49 @@ mod testler {
     }
 
     #[test]
+    fn sormadan_siteler() {
+        assert!(oto_site_mi("https://www.instagram.com/reel/abc/"));
+        assert!(oto_site_mi("https://instagram.com/p/DQm6yYDAn1/?igsh=x"));
+        assert!(oto_site_mi("https://vm.tiktok.com/ZTR45GpSF/"));
+        assert!(oto_site_mi("https://x.com/a/status/1"));
+        assert!(oto_site_mi("https://www.facebook.com/reel/1"));
+        assert!(oto_site_mi("https://youtube.com/shorts/abc"));
+        assert!(!oto_site_mi("https://www.youtube.com/watch?v=abc"));
+        assert!(!oto_site_mi("https://youtu.be/RoUkzzX-4XM"));
+        assert!(!oto_site_mi("https://ok.ru/video/1"));
+        assert!(!oto_site_mi("https://notinstagram.com.evil.org/x"));
+        assert!(!oto_site_mi("https://ornek.com/instagram.com"));
+    }
+
+    #[test]
+    fn referer_tahmini() {
+        assert_eq!(tahmini_referer("https://vd423.okcdn.ru/?expires=1&srcIp=1").as_deref(), Some("https://ok.ru/"));
+        assert_eq!(tahmini_referer("https://cdn.ornek.com:8443/a/b.mkv.mp4?t=1").as_deref(), Some("https://cdn.ornek.com/"));
+        assert_eq!(tahmini_referer("magnet:?xt=urn:btih:abc"), None);
+    }
+
+    #[test]
+    fn kimlik_kisaltma() {
+        let uzun = "generic video #?expires=1796505207423&srcIp=91.93.236.13&pr=10&srcAg=CHROME";
+        assert_eq!(kimlik_kisalt(uzun).len(), 40);
+        assert_eq!(kimlik_kisalt("abc"), "abc");
+        assert!(kimlik_kisalt(&"ş".repeat(30)).len() <= 40);
+    }
+
+    #[test]
+    fn gallery_dl_hatasi() {
+        let h = gdl_hatasi("[instagram][error] HttpError: '401 Unauthorized' for 'https://www.instagram.com/api/v1/media/5/info/'");
+        assert!(hata_turkce(&h).contains("cookies.txt"), "{h}");
+        assert!(hata_turkce(&gdl_hatasi("[reddit][error] \"You've been blocked by network security.\"")).contains("kapatmış"));
+        assert!(hata_turkce(&gdl_hatasi("[gallery-dl][error] Unsupported URL 'x'")).contains("desteklenmiyor"));
+    }
+
+    #[test]
     fn hata_cevirisi() {
+        assert!(hata_turkce("ERROR: [Instagram] DQm6yYDAn1: There is no video in this post").contains("fotoğraf"));
+        assert!(hata_turkce("ERROR: [TikTok] 1: Your IP address is blocked from accessing this post").contains("kapatmış"));
+        assert!(hata_turkce("The response status is not successful. status=403").contains("IDM"));
+        assert!(hata_turkce("ERROR: [Instagram] x: Requested content is not available, rate-limit reached or login required. Use --cookies").contains("Instagram giriş"));
         assert!(hata_turkce("ERROR: Unsupported URL: https://x").contains("desteklenmiyor"));
         assert!(hata_turkce("WARNING: x\nERROR: [youtube] a: Private video").contains("özel"));
         assert_eq!(hata_turkce("ERROR: garip şey"), "garip şey");

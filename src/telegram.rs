@@ -121,6 +121,7 @@ struct Bekleyen {
 enum Kaynak {
     Video(String),
     Aria(String),
+    Oto(Arc<Notify>),
 }
 
 #[derive(Clone)]
@@ -215,6 +216,35 @@ pub fn dogrudan_dosya_mi(link: &str) -> bool {
     ];
     // mp4/webm gibi video uzantıları da doğrudan dosya olabilir ama site sayfası olmadığı için aria2 daha hızlı.
     DOSYA.contains(&uzanti) || matches!(uzanti, "mp4" | "webm" | "m4v")
+}
+
+/// cookies.txt (Netscape biçimi) geçerli mi? Çerez sayısı ve site adları döner.
+pub fn cerez_dosyasi_ozet(metin: &str) -> Result<(usize, Vec<String>), String> {
+    let mut adet = 0;
+    let mut siteler: Vec<String> = Vec::new();
+    for satir in metin.lines() {
+        let s = satir.strip_prefix("#HttpOnly_").unwrap_or(satir);
+        if s.starts_with('#') || s.trim().is_empty() {
+            continue;
+        }
+        let alan: Vec<&str> = s.split('\t').collect();
+        if alan.len() < 7 {
+            continue;
+        }
+        adet += 1;
+        let site = alan[0].trim_start_matches('.').to_string();
+        // Kısa göster: instagram.com, tiktok.com …
+        let kok = site.rsplitn(3, '.').take(2).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join(".");
+        if !siteler.contains(&kok) {
+            siteler.push(kok);
+        }
+    }
+    if adet == 0 {
+        return Err("Bu bir cookies.txt dosyası değil (Netscape biçiminde çerez bulunamadı). Tarayıcıdaki \"Get cookies.txt LOCALLY\" eklentisiyle dışa aktar.".into());
+    }
+    siteler.sort();
+    siteler.truncate(8);
+    Ok((adet, siteler))
 }
 
 /// file:// yolu için yüzde kodlama (Bot API sunucusu yolu çözüyor).
@@ -335,10 +365,12 @@ fn yardim_metni(grup_mesajlari: Option<bool>) -> String {
     let mut s = String::from(
         "<b>Redmi Sunucu botu</b>\n\
          Beni bir gruba ekle, gruba link at: telefon indirir, ben dosyayı o gruba yüklerim, telefondaki kopya silinir.\n\n\
-         • YouTube, Instagram, X, TikTok… linkinde kalite seçtiririm.\n\
-         • Doğrudan dosya linki, torrent ve magnet de olur.\n\
+         • Instagram, TikTok, X, Facebook, YouTube Shorts: sormadan indirip yüklerim (fotoğraf ve albüm de).\n\
+         • YouTube, ok.ru gibi uzun videolarda kalite seçtiririm.\n\
+         • Doğrudan dosya ve IDM'den kopyalanan akış linki, torrent ve magnet de olur.\n\
+         • Instagram fotoğrafları giriş ister: tarayıcından aldığın cookies.txt dosyasını bana özelden gönder.\n\
          • 2 GB'tan büyük dosyalar parça parça (.001, .002…) gelir; hepsini indirip 7-Zip ile .001'i açınca birleşir.\n\n\
-         /durum – telefonun durumu\n/isler – süren işler\n/yardim – bu mesaj",
+         /durum – telefonun durumu\n/isler – süren işler\n/cerezsil – kayıtlı çerezleri sil\n/yardim – bu mesaj",
     );
     if grup_mesajlari == Some(false) {
         s.push_str(
@@ -607,6 +639,7 @@ impl Telegram {
             Some(Kaynak::Aria(g)) => {
                 let _ = self.indirici.iptal(&g).await;
             }
+            Some(Kaynak::Oto(n)) => n.notify_one(),
             None => {}
         }
         // Seçim bekleyen bir video ise.
@@ -1021,6 +1054,12 @@ impl Telegram {
                 self.mesaj(sohbet, &t, Some(mesaj_id), None).await;
                 return;
             }
+            "/cerezsil" => {
+                let var = std::fs::remove_file(self.video.cerez_yolu()).is_ok();
+                let t = if var { "🍪 Kayıtlı çerezler silindi." } else { "Kayıtlı çerez yok." };
+                self.mesaj(sohbet, t, Some(mesaj_id), None).await;
+                return;
+            }
             _ => {}
         }
         let mut linkler = linkleri_bul(&metin);
@@ -1037,7 +1076,17 @@ impl Telegram {
         // .torrent dosyası gönderildiyse
         if let Some(belge) = m.get("document") {
             let ad = belge["file_name"].as_str().unwrap_or("");
-            if ad.to_lowercase().ends_with(".torrent") {
+            let kucuk = ad.to_lowercase();
+            if kucuk.ends_with(".txt") && (kucuk.contains("cookie") || kucuk.contains("cerez") || kucuk.contains("çerez")) {
+                if let Some(fid) = belge["file_id"].as_str() {
+                    let ben = self.clone();
+                    let fid = fid.to_string();
+                    let ozel = tur == "private";
+                    tokio::spawn(async move { ben.cerez_al(sohbet, mesaj_id, fid, ozel).await });
+                }
+                return;
+            }
+            if kucuk.ends_with(".torrent") {
                 if let Some(fid) = belge["file_id"].as_str() {
                     let ben = self.clone();
                     let (fid, ad) = (fid.to_string(), ad.to_string());
@@ -1122,6 +1171,10 @@ impl Telegram {
             self.is_bitir(&is_id, "hata", "Hata", Some("video indirici hazır değil".into()));
             return;
         }
+        if crate::video::oto_site_mi(&link) {
+            self.oto_isi(&is_id, sohbet, dm, yanit, &link).await;
+            return;
+        }
         let v = match self.video.bilgi(&link).await {
             Ok(v) => v,
             Err(e) => {
@@ -1132,6 +1185,17 @@ impl Telegram {
         };
         let baslik = v["baslik"].as_str().unwrap_or("video").to_string();
         let anahtar = v["anahtar"].as_str().unwrap_or("").to_string();
+        // Site sayfası değil de akış/dosya linkiyse (IDM'den kopyalanan) ve tek görüntü seçeneği
+        // varsa sormaya gerek yok.
+        let secenekler = v["secenekler"].as_array().cloned().unwrap_or_default();
+        let videolar: Vec<&Value> = secenekler.iter().filter(|s| s["tur"] == "video").collect();
+        if v["site"].as_str().map(|s| s.eq_ignore_ascii_case("generic") || s.eq_ignore_ascii_case("html5mediaembed")).unwrap_or(false) && videolar.len() <= 1 {
+            if let Some(sec) = videolar.first().copied().or(secenekler.first()).and_then(|s| s["id"].as_str()) {
+                let b = Bekleyen { is_id, anahtar, sohbet, durum_mesaj: dm, yanit, baslik, zaman: Instant::now() };
+                self.secimi_baslat(b, sec).await;
+                return;
+            }
+        }
         self.is_guncelle(&is_id, |x| {
             x.ad = baslik.clone();
             x.durum = "secim".into();
@@ -1196,21 +1260,7 @@ impl Telegram {
                     return;
                 };
                 let _ = self.api("answerCallbackQuery", cevapla("Tamam, indiriyorum.")).await;
-                match self.video.indir(&b.anahtar, secenek, false) {
-                    Ok(vid) => {
-                        kilit(&self.kaynaklar).insert(b.is_id.clone(), Kaynak::Video(vid.clone()));
-                        self.is_guncelle(&b.is_id, |x| {
-                            x.durum = "sirada".into();
-                            x.asama = "Sırada".into();
-                        });
-                        let ben = self.clone();
-                        tokio::spawn(async move { ben.video_takip(b, vid).await });
-                    }
-                    Err(e) => {
-                        self.duzenle(b.sohbet, b.durum_mesaj, &format!("❌ {}", kacis(&e)), None).await;
-                        self.is_bitir(&b.is_id, "hata", "Hata", Some(e));
-                    }
-                }
+                self.secimi_baslat(b, secenek).await;
             }
             ["x", kisa] => {
                 let b = kilit(&self.bekleyen).remove(*kisa);
@@ -1229,6 +1279,175 @@ impl Telegram {
             }
             _ => {
                 let _ = self.api("answerCallbackQuery", cevapla("")).await;
+            }
+        }
+    }
+
+    /// Seçilen (ya da kendiliğinden seçilen) kaliteyi indirmeye başlar.
+    async fn secimi_baslat(&self, b: Bekleyen, secenek: &str) {
+        match self.video.indir(&b.anahtar, secenek, false) {
+            Ok(vid) => {
+                kilit(&self.kaynaklar).insert(b.is_id.clone(), Kaynak::Video(vid.clone()));
+                self.is_guncelle(&b.is_id, |x| {
+                    x.ad = b.baslik.clone();
+                    x.durum = "sirada".into();
+                    x.asama = "Sırada".into();
+                });
+                let ben = self.clone();
+                tokio::spawn(async move { ben.video_takip(b, vid).await });
+            }
+            Err(e) => {
+                self.duzenle(b.sohbet, b.durum_mesaj, &format!("❌ {}", kacis(&e)), None).await;
+                self.is_bitir(&b.is_id, "hata", "Hata", Some(e));
+            }
+        }
+    }
+
+    /// Instagram, TikTok gibi sitelerde sormadan indirip yükler.
+    async fn oto_isi(&self, is_id: &str, sohbet: i64, dm: i64, yanit: i64, link: &str) {
+        self.is_guncelle(is_id, |x| {
+            x.durum = "indiriliyor".into();
+            x.asama = "İndiriliyor".into();
+        });
+        self.duzenle(sohbet, dm, "⬇️ İndiriliyor…", Some(Self::iptal_dugmesi(is_id))).await;
+        let durdur = Arc::new(Notify::new());
+        kilit(&self.kaynaklar).insert(is_id.to_string(), Kaynak::Oto(durdur.clone()));
+        let sonuc = self.video.oto_indir(link, durdur).await;
+        kilit(&self.kaynaklar).remove(is_id);
+        let s = match sonuc {
+            Ok(s) => s,
+            Err(e) => {
+                if e == crate::video::IPTAL || self.iptal_mi(is_id) {
+                    self.mesaj_sil(sohbet, dm).await;
+                    self.is_bitir(is_id, "iptal", "İptal edildi", None);
+                } else {
+                    self.duzenle(sohbet, dm, &format!("❌ {}", kacis(&e)), None).await;
+                    self.is_bitir(is_id, "hata", "Hata", Some(e));
+                }
+                return;
+            }
+        };
+        self.is_guncelle(is_id, |x| x.ad = s.baslik.clone());
+        if s.dosyalar.len() >= 2 && self.album_gonder(is_id, sohbet, dm, yanit, &s.dosyalar, &s.baslik).await {
+            for d in &s.dosyalar {
+                let _ = std::fs::remove_file(d);
+            }
+            let _ = std::fs::remove_dir(&s.klasor);
+            self.mesaj_sil(sohbet, dm).await;
+            bilgi!("Telegram'a albüm yüklendi: {} ({} dosya)", s.baslik, s.dosyalar.len());
+            self.is_bitir(is_id, "bitti", "Yüklendi", None);
+            return;
+        }
+        // Albümün bir kısmı gittiyse o dosyalar silinmiştir; kalanlar tek tek gider.
+        let kalan: Vec<PathBuf> = s.dosyalar.into_iter().filter(|d| d.is_file()).collect();
+        self.yukle_ve_sil(is_id, sohbet, dm, yanit, kalan, &s.baslik).await;
+        let _ = std::fs::remove_dir(&s.klasor);
+    }
+
+    /// Fotoğraf ve videoları 10'arlı albüm olarak gönderir. Olmazsa (büyük dosya, başka tür)
+    /// false döner; dosyalar tek tek gönderilir.
+    async fn album_gonder(&self, is_id: &str, sohbet: i64, dm: i64, yanit: i64, dosyalar: &[PathBuf], baslik: &str) -> bool {
+        let tur = |d: &Path| -> Option<&'static str> {
+            let u = d.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+            let b = std::fs::metadata(d).map(|m| m.len()).unwrap_or(u64::MAX);
+            match u.as_str() {
+                "jpg" | "jpeg" | "png" | "webp" if b <= 10 * 1024 * 1024 => Some("photo"),
+                "mp4" | "m4v" | "mov" if b <= tek_parca_siniri() => Some("video"),
+                _ => None,
+            }
+        };
+        let Some(turler) = dosyalar.iter().map(|d| tur(d)).collect::<Option<Vec<_>>>() else { return false };
+        let toplam: u64 = dosyalar.iter().filter_map(|d| std::fs::metadata(d).ok()).map(|m| m.len()).sum();
+        self.is_guncelle(is_id, |x| {
+            x.durum = "yukleniyor".into();
+            x.asama = "Telegram'a yükleniyor".into();
+            x.inen = 0;
+            x.toplam = toplam;
+        });
+        self.duzenle(sohbet, dm, &format!("⬆️ <b>{}</b>\nTelegram'a yükleniyor · {} dosya · {}", kacis(&kisalt(baslik, 200)), dosyalar.len(), boyut_yaz(toplam)), None).await;
+        let _izin = match self.yukleme_sira.acquire().await {
+            Ok(i) => i,
+            Err(_) => return false,
+        };
+        let ogeler: Vec<(&PathBuf, &str)> = dosyalar.iter().zip(turler).collect();
+        for (i, grup) in ogeler.chunks(10).enumerate() {
+            let medya: Vec<Value> = grup
+                .iter()
+                .enumerate()
+                .map(|(j, (d, t))| {
+                    let mut m = json!({ "type": t, "media": dosya_uri(d) });
+                    if *t == "video" {
+                        m["supports_streaming"] = json!(true);
+                    }
+                    if i == 0 && j == 0 {
+                        m["caption"] = json!(kisalt(baslik, 1000));
+                    }
+                    m
+                })
+                .collect();
+            let mut g = json!({ "chat_id": sohbet, "media": medya });
+            if i == 0 {
+                g["reply_parameters"] = json!({ "message_id": yanit, "allow_sending_without_reply": true });
+            }
+            if let Err(e) = self.api_sureli("sendMediaGroup", g, Duration::from_secs(3600)).await {
+                uyari!("Albüm gönderilemedi ({e}); dosyalar tek tek gönderilecek.");
+                // İlk grup gittiyse kalanlar tek tek gitsin diye gidenleri sil.
+                for (d, _) in ogeler.iter().take(i * 10) {
+                    let _ = std::fs::remove_file(d);
+                }
+                return false;
+            }
+        }
+        true
+    }
+
+    /// Bota gönderilen cookies.txt dosyasını kaydeder (Instagram gibi giriş isteyen siteler için).
+    async fn cerez_al(&self, sohbet: i64, mesaj_id: i64, file_id: String, ozel: bool) {
+        // Çerezler giriş bilgisi sayılır: sohbette kalmasın.
+        let _ = self.api("deleteMessage", json!({ "chat_id": sohbet, "message_id": mesaj_id })).await;
+        if !ozel {
+            self.mesaj(sohbet, "🍪 Çerez dosyasını grupta değil, bana özelden gönder. Gruptaki mesajı sildim; silinmediyse sen sil.", None, None).await;
+            return;
+        }
+        let yol = match self.api("getFile", json!({ "file_id": file_id })).await {
+            Ok(v) => v["file_path"].as_str().map(PathBuf::from),
+            Err(e) => {
+                self.mesaj(sohbet, &format!("❌ Çerez dosyası alınamadı: {}", kacis(&e)), None, None).await;
+                return;
+            }
+        };
+        let Some(metin) = yol.as_ref().and_then(|y| std::fs::read_to_string(y).ok()) else {
+            self.mesaj(sohbet, "❌ Çerez dosyası okunamadı.", None, None).await;
+            return;
+        };
+        if let Some(y) = &yol {
+            let _ = std::fs::remove_file(y);
+        }
+        match cerez_dosyasi_ozet(&metin) {
+            Ok((adet, siteler)) => {
+                let hedef = self.video.cerez_yolu();
+                let yazildi = std::fs::write(&hedef, metin.as_bytes());
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    let _ = std::fs::set_permissions(&hedef, std::fs::Permissions::from_mode(0o600));
+                }
+                match yazildi {
+                    Ok(()) => {
+                        bilgi!("Telegram: çerez dosyası kaydedildi ({adet} çerez)");
+                        let t = format!(
+                            "🍪 Çerezler kaydedildi: {adet} çerez ({}).\nGüvenlik için mesajını sildim. Silmek için /cerezsil.",
+                            kacis(&siteler.join(", "))
+                        );
+                        self.mesaj(sohbet, &t, None, None).await;
+                    }
+                    Err(e) => {
+                        self.mesaj(sohbet, &format!("❌ Çerezler kaydedilemedi: {}", kacis(&e.to_string())), None, None).await;
+                    }
+                }
+            }
+            Err(e) => {
+                self.mesaj(sohbet, &format!("❌ {}", kacis(&e)), None, None).await;
             }
         }
     }
@@ -1329,7 +1548,15 @@ impl Telegram {
         }
         let sonuc = match &torrent {
             Some(k) => self.indirici.rpc("aria2.addTorrent", vec![json!(k)]).await,
-            None => self.indirici.rpc("aria2.addUri", vec![json!([link])]).await,
+            None => {
+                // IDM'den kopyalanan akış linkleri: sunucular aria2'yi reddedebiliyor; tarayıcı gibi
+                // görün ve linkin sitesinden geliyormuş gibi iste.
+                let mut secenek = json!({ "user-agent": crate::video::TARAYICI });
+                if let Some(r) = crate::video::tahmini_referer(link) {
+                    secenek["referer"] = json!(r);
+                }
+                self.indirici.rpc("aria2.addUri", vec![json!([link]), secenek]).await
+            }
         };
         let gid = match sonuc.map(|g| g.as_str().unwrap_or("").to_string()) {
             Ok(g) if !g.is_empty() => g,
@@ -1415,7 +1642,7 @@ impl Telegram {
                         self.mesaj_sil(sohbet, dm).await;
                         self.is_bitir(is_id, "iptal", "İptal edildi", None);
                     } else {
-                        let h = v["errorMessage"].as_str().unwrap_or("indirilemedi").to_string();
+                        let h = crate::video::hata_turkce(v["errorMessage"].as_str().unwrap_or("indirilemedi"));
                         let _ = self.indirici.iptal(&gid).await;
                         self.duzenle(sohbet, dm, &format!("❌ <b>{}</b>\n{}", kacis(&ad), kacis(&h)), None).await;
                         self.is_bitir(is_id, "hata", "Hata", Some(h));
@@ -1658,6 +1885,10 @@ impl Telegram {
                 }
                 "sendVideo"
             }
+            "jpg" | "jpeg" | "png" | "webp" if std::fs::metadata(dosya).map(|m| m.len() <= 10 * 1024 * 1024).unwrap_or(false) => {
+                g["photo"] = json!(uri);
+                "sendPhoto"
+            }
             "mp3" | "m4a" | "ogg" | "opus" | "flac" | "aac" | "wav" => {
                 let (sure, _, _) = self.ffmpeg_bilgi(dosya).await;
                 g["audio"] = json!(uri);
@@ -1732,6 +1963,18 @@ mod testler {
         assert!(!dogrudan_dosya_mi("https://www.youtube.com/watch?v=abc"));
         assert!(!dogrudan_dosya_mi("https://www.instagram.com/reel/abc/"));
         assert!(!dogrudan_dosya_mi("https://ornek.com/izle.m3u8"));
+    }
+
+    #[test]
+    fn cerez_dosyasi() {
+        let m = "# Netscape HTTP Cookie File
+.instagram.com	TRUE	/	TRUE	1800000000	sessionid	abc
+#HttpOnly_.www.instagram.com	TRUE	/	TRUE	0	ds_user_id	1
+";
+        let (adet, siteler) = cerez_dosyasi_ozet(m).unwrap();
+        assert_eq!(adet, 2);
+        assert_eq!(siteler, vec!["instagram.com".to_string()]);
+        assert!(cerez_dosyasi_ozet("merhaba dünya").is_err());
     }
 
     #[test]

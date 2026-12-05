@@ -54,6 +54,10 @@ head -c 2097152 /dev/urandom > "$T/www/deneme.zip"
 head -c 7340032 /dev/urandom > "$T/www/buyuk.bin"
 "$EK/video/ffmpeg" -loglevel error -f lavfi -i testsrc=duration=3:size=320x240:rate=25 -f lavfi -i sine=duration=3 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$T/www/klip.mp4"
 echo '<html><head><title>Deneme sayfasi</title></head><body><video src="klip.mp4" controls></video></body></html>' > "$T/www/sayfa.html"
+# İki kaliteli HLS akışı (240p ve 180p): kalite düğmeleri çıkmalı
+mkdir -p "$T/www/hls"
+"$EK/video/ffmpeg" -loglevel error -f lavfi -i testsrc=duration=3:size=320x240:rate=25 -f lavfi -i sine=duration=3   -filter_complex "[0:v]split=2[a][b];[b]scale=240:180[b2]" -map "[a]" -map 1:a -map "[b2]" -map 1:a   -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest -f hls -hls_time 1 -hls_playlist_type vod   -var_stream_map "v:0,a:0 v:1,a:1" -master_pl_name ana.m3u8 "$T/www/hls/akis_%v.m3u8"
+"$EK/video/ffmpeg" -loglevel error -f lavfi -i testsrc=size=320x240 -frames:v 1 "$T/www/resim.jpg"
 (cd "$T/www" && exec python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1) &
 
 "$PROG" --ayar "$T/veri/ayar.toml" > "$T/cikti.txt" 2>&1 &
@@ -104,8 +108,12 @@ sleep 2
 [ ! -e "$T/Sunucu/İndirilenler/buyuk.bin" ] && echo "  GEÇTİ: asıl dosya yüklendikten sonra silindi" || kaldi "büyük dosya kaldı"
 [ -z "$(find "$T/veri/telegram/parca" -type f 2>/dev/null)" ] && echo "  GEÇTİ: parça kalmadı" || kaldi "parça dosyası kaldı"
 
-echo "-- Video sayfası → kalite düğmeleri → gruba video"
-ekle '{"message":{"message_id":11,"from":{"id":111},"chat":{"id":-100,"type":"supergroup","title":"Deneme Grubu"},"text":"http://127.0.0.1:8765/sayfa.html"}}'
+echo "-- Doğrudan resim linki → gruba fotoğraf"
+ekle '{"message":{"message_id":14,"from":{"id":111},"chat":{"id":-100,"type":"supergroup","title":"Deneme Grubu"},"text":"http://127.0.0.1:8765/resim.jpg"}}'
+bekle 60 "any(c['yontem']=='sendPhoto' and c['govde'].get('chat_id')==-100 and c.get('photo_var') for c in k)" && echo "  GEÇTİ: resim fotoğraf olarak yüklendi" || { kayit; kaldi "fotoğraf yüklenmedi"; }
+
+echo "-- İki kaliteli akış → kalite düğmeleri → gruba video"
+ekle '{"message":{"message_id":11,"from":{"id":111},"chat":{"id":-100,"type":"supergroup","title":"Deneme Grubu"},"text":"http://127.0.0.1:8765/hls/ana.m3u8"}}'
 bekle 90 "any(c['yontem']=='editMessageText' and 's|' in json.dumps(c['govde'].get('reply_markup',{})) for c in k)" && echo "  GEÇTİ: kalite düğmeleri geldi" || { kayit; kaldi "kalite düğmeleri"; }
 CB="$(kayit | python3 -c "
 import json,sys
@@ -124,12 +132,23 @@ kayit | python3 -c "
 import json,sys
 v=[c for c in json.load(sys.stdin) if c['yontem']=='sendVideo'][-1]
 g=v['govde']; print('  sendVideo:', {k: g.get(k) for k in ('width','height','duration','supports_streaming','caption')}, 'küçük resim:', v.get('thumbnail_var'))
-assert g.get('width')==320 and g.get('height')==240 and g.get('duration')==3, 'video bilgisi eksik'
+assert g.get('width')==320 and g.get('height')==240 and g.get('duration') in (3, 4), 'video bilgisi eksik'
 assert v.get('thumbnail_var'), 'küçük resim yok'
 " && echo "  GEÇTİ: video boyutu, süresi ve küçük resmi gönderildi" || kaldi "video bilgileri"
 sleep 2
 ls "$T/Sunucu/İndirilenler/" | grep -q '\.mp4$' && kaldi "video telefonda kaldı" || echo "  GEÇTİ: video telefondan silindi"
-curl $A $API/api/video | grep -q 'Deneme' && kaldi "video panel listesinde kaldı" || echo "  GEÇTİ: video listesi temiz"
+curl $A $API/api/video | grep -q '"durum":"aktif"' && kaldi "video panel listesinde kaldı" || echo "  GEÇTİ: video listesi temiz"
+
+echo "-- Tek videolu sayfa → sormadan gruba video"
+ONCE="$(kayit | python3 -c "import json,sys; print(sum(1 for c in json.load(sys.stdin) if c['yontem']=='sendVideo' and c.get('video_var')))")"
+ekle '{"message":{"message_id":13,"from":{"id":111},"chat":{"id":-100,"type":"supergroup","title":"Deneme Grubu"},"text":"http://127.0.0.1:8765/sayfa.html"}}'
+bekle 120 "sum(1 for c in k if c['yontem']=='sendVideo' and c.get('video_var')) > $ONCE" && echo "  GEÇTİ: video sormadan yüklendi" || { kayit; kaldi "tek videolu sayfa"; }
+DUGME="$(kayit | python3 -c "
+import json,sys
+k=json.load(sys.stdin)
+print(sum(1 for c in k if c['yontem']=='editMessageText' and 'Deneme sayfasi' in c['govde'].get('text','') and 's|' in json.dumps(c['govde'].get('reply_markup',{}))))
+")"
+[ "$DUGME" = 0 ] && echo "  GEÇTİ: kalite sorulmadı" || kaldi "tek videoda kalite soruldu"
 
 echo "-- Panelden gönderme"
 F="$T/gonder.txt"; echo "panelden merhaba" > "$F"

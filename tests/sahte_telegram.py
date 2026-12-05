@@ -92,8 +92,15 @@ class Isleyici(BaseHTTPRequestHandler):
                     kilit.wait(0.2)
                 kuyruk[:] = [u for u in kuyruk if u["update_id"] >= g.get("offset", 0)]
             return self.yanit(200, {"ok": True, "result": hazir})
-        elif yontem in ("sendMessage", "sendVideo", "sendDocument", "sendAudio"):
-            for alan in ("video", "document", "audio", "thumbnail"):
+        elif yontem == "sendMediaGroup":
+            kayit_g["medya_var"] = [os.path.isfile(yerel_yol(m.get("media")) or "") for m in g.get("media", [])]
+            with kilit:
+                sonuc = []
+                for _ in g.get("media", []):
+                    mesaj_no[0] += 1
+                    sonuc.append({"message_id": mesaj_no[0], "chat": {"id": g.get("chat_id")}})
+        elif yontem in ("sendMessage", "sendVideo", "sendDocument", "sendAudio", "sendPhoto"):
+            for alan in ("video", "document", "audio", "thumbnail", "photo"):
                 y = yerel_yol(g.get(alan))
                 if y is not None:
                     kayit_g[alan + "_var"] = os.path.isfile(y)
