@@ -1282,7 +1282,7 @@ pub fn hata_turkce(ham: &str) -> String {
         "Bu gönderide video yok (fotoğraf). Fotoğrafları almak için Instagram girişi gerekiyor: bota cookies.txt dosyasını gönder."
     } else if k.contains("ip address is blocked") || k.contains("blocked by network security") {
         "Site bu içeriği telefonun internet bağlantısına kapatmış."
-    } else if k.contains("private video") || k.contains("video unavailable") || k.contains("has been removed") {
+    } else if k.contains("private video") || k.contains("video unavailable") || k.contains("video is unavailable") || k.contains("has been removed") {
         "Video erişilemez (özel ya da kaldırılmış)."
     } else if k.contains("age") && k.contains("restrict") || k.contains("confirm your age") {
         "Yaş sınırlı video; giriş yapmadan indirilemiyor."
@@ -1296,6 +1296,8 @@ pub fn hata_turkce(ham: &str) -> String {
         "Bulunamadı (404). Link süresi dolmuş olabilir."
     } else if k.contains("http error 410") || k.contains("status=410") || k.contains("expired") {
         "Linkin süresi dolmuş. IDM'den yeniden kopyalayıp at."
+    } else if k.contains("http error 400") || k.contains("status=400") {
+        "Site isteği reddetti (400). Link eksik ya da bozuk kopyalanmış olabilir."
     } else if k.contains("filename too long") {
         "Dosya adı çok uzun."
     } else if k.contains("name or service not known") || k.contains("errno -3") || k.contains("try again") {
@@ -1440,6 +1442,7 @@ mod testler {
         assert!(hata_turkce("ERROR: [Instagram] DQm6yYDAn1: There is no video in this post").contains("fotoğraf"));
         assert!(hata_turkce("ERROR: [TikTok] 1: Your IP address is blocked from accessing this post").contains("kapatmış"));
         assert!(hata_turkce("The response status is not successful. status=403").contains("IDM"));
+        assert!(hata_turkce("ERROR: [youtube] 7TgXy9bxdD0: This video is unavailable").contains("erişilemez"));
         assert!(hata_turkce("ERROR: [Instagram] x: Requested content is not available, rate-limit reached or login required. Use --cookies").contains("Instagram giriş"));
         assert!(hata_turkce("ERROR: Unsupported URL: https://x").contains("desteklenmiyor"));
         assert!(hata_turkce("WARNING: x\nERROR: [youtube] a: Private video").contains("özel"));

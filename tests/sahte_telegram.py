@@ -118,6 +118,9 @@ class Isleyici(BaseHTTPRequestHandler):
             with kilit:
                 mesaj_no[0] += 1
                 sonuc = {"message_id": mesaj_no[0], "chat": {"id": g.get("chat_id")}}
+        elif yontem == "getFile":
+            # Testte file_id yerel dosya yoludur (yerel Bot API sunucusu gibi).
+            sonuc = {"file_id": g.get("file_id"), "file_path": g.get("file_id")}
         elif yontem == "logOut":
             sonuc = True
         with kilit:

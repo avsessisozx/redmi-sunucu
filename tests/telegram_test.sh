@@ -150,6 +150,17 @@ print(sum(1 for c in k if c['yontem']=='editMessageText' and 'Deneme sayfasi' in
 ")"
 [ "$DUGME" = 0 ] && echo "  GEÇTİ: kalite sorulmadı" || kaldi "tek videoda kalite soruldu"
 
+echo "-- Çerez dosyası (cookies.txt) özelden"
+printf '# Netscape HTTP Cookie File
+.instagram.com	TRUE	/	TRUE	1900000000	sessionid	deneme
+' > "$T/cookies.txt"
+ekle "{\"message\":{\"message_id\":30,\"from\":{\"id\":111},\"chat\":{\"id\":111,\"type\":\"private\"},\"document\":{\"file_id\":\"$T/cookies.txt\",\"file_name\":\"cookies.txt\"}}}"
+bekle 20 "any(c['yontem']=='sendMessage' and 'Çerezler kaydedildi' in c['govde'].get('text','') for c in k)" && echo "  GEÇTİ: çerezler kaydedildi" || { kayit; kaldi "çerez kaydı"; }
+grep -q sessionid "$T/veri/video/cerezler.txt" && echo "  GEÇTİ: çerez dosyası yerinde" || kaldi "çerez dosyası yok"
+bekle 5 "any(c['yontem']=='deleteMessage' and c['govde'].get('message_id')==30 for c in k)" && echo "  GEÇTİ: çerez mesajı silindi" || kaldi "çerez mesajı silinmedi"
+ekle '{"message":{"message_id":31,"from":{"id":111},"chat":{"id":111,"type":"private"},"text":"/cerezsil"}}'
+bekle 10 "any(c['yontem']=='sendMessage' and 'silindi' in c['govde'].get('text','') for c in k)" && [ ! -e "$T/veri/video/cerezler.txt" ] && echo "  GEÇTİ: /cerezsil" || kaldi "/cerezsil"
+
 echo "-- Panelden gönderme"
 F="$T/gonder.txt"; echo "panelden merhaba" > "$F"
 curl $A -F "dosya=@$F;filename=panel-deneme.txt" "$API/api/telegram/yukle?sohbet=-100" | grep -q '"isler"' || kaldi "panel yükleme isteği"
