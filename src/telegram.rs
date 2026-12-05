@@ -413,7 +413,8 @@ impl Telegram {
             yukleme_sira: Arc::new(Semaphore::new(1)),
             klasor,
             prog,
-            port: 8081,
+            // Deneme kopyası asıl botla aynı telefonda çalışabilsin diye değiştirilebilir.
+            port: std::env::var("RS_TG_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(8081),
             dns,
             kok: kok.to_path_buf(),
             video,
