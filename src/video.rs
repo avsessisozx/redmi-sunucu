@@ -733,6 +733,7 @@ impl Video {
         // Önce aria2 ile çoklu bağlantı (YouTube tek bağlantıyı kısıyor); olmazsa tek bağlantı.
         let aria2 = self.aria2();
         let mut hizli = aria2.is_some();
+        let mut yeniden = false;
         let (durum, dosya, son_hata) = loop {
             let mut k = self.komut(&self.ytdlp());
             k.args(["--newline", "--progress", "--no-simulate", "--no-mtime", "--windows-filenames", "--no-playlist"])
@@ -757,6 +758,11 @@ impl Video {
                 k.arg("--load-info-json").arg(json_yolu);
             } else {
                 k.arg("--").arg(link);
+            }
+            if yeniden {
+                // İkinci denemede ffmpeg'in son düzeltmesi (ör. HLS'te MPEG-TS → MP4) olmazsa
+                // inen video kaybolmasın; düzeltilmemiş hâliyle teslim edilsin.
+                k.args(["--fixup", "warn"]);
             }
             if hizli {
                 if let Some(a) = &aria2 {
@@ -911,6 +917,7 @@ impl Video {
                     x.kalan_sn = None;
                 });
                 hizli = false;
+                yeniden = true;
                 continue;
             }
             break (basarili || altyazi_istendi.is_some(), dosya, son_hata);
