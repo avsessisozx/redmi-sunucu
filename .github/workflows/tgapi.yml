@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   derle:
+    timeout-minutes: 60
     strategy:
       matrix:
         include:
@@ -34,6 +35,7 @@ jobs:
             KAYIT-${{ matrix.mimari }}
 
   yayin:
+    timeout-minutes: 60
     needs: derle
     runs-on: ubuntu-latest
     steps:
