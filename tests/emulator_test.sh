@@ -79,7 +79,7 @@ if [ "$ARIA" = true ] && [ -n "$ZIP" ]; then
   RSS_KLASOR="$GH/dl" INDIRME_OKU=/tmp/oku.sh DOSYA_VAR=/tmp/var.sh KUCUK_SHA="$(sha256sum "$GH/dl/kucuk.bin" | cut -d' ' -f1)" \
     bash "$KOK/tests/indirme_test.sh" http://127.0.0.1:18080 admin "$SIFRE" http://127.0.0.1:18090
   echo "-- gerçek https indirme (Android'de aria2 TLS + DNS)"
-  curl -s -u "admin:$SIFRE" -H 'Content-Type: application/json' -d '{"link":"https://raw.githubusercontent.com/avsessisozx/redmi-sunucu/main/README.md"}' http://127.0.0.1:18080/api/indirmeler/ekle
+  curl -s -u "admin:$SIFRE" -H 'Content-Type: application/json' -d '{"link":"https://raw.githubusercontent.com/bengutamga/redmi-sunucu/main/README.md"}' http://127.0.0.1:18080/api/indirmeler/ekle
   echo
   for i in $(seq 1 60); do curl -s -u "admin:$SIFRE" http://127.0.0.1:18080/api/indirmeler | grep -q '"durum":"bitti"' && break; sleep 1; done
   L="$(curl -s -u "admin:$SIFRE" http://127.0.0.1:18080/api/indirmeler)"; echo "  $L"

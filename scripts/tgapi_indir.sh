@@ -4,7 +4,7 @@
 # Kullanım: tgapi_indir.sh <aarch64|x86_64> <hedef klasör>
 set -euo pipefail
 MIMARI="$1"; HEDEF="$2"
-DEPO="${GITHUB_REPOSITORY:-avsessisozx/redmi-sunucu}"
+DEPO="${GITHUB_REPOSITORY:-bengutamga/redmi-sunucu}"
 D="$(mktemp -d)"; trap 'rm -rf "$D"' EXIT
 URL="https://github.com/$DEPO/releases/download/tgapi"
 curl -fsSL -o "$D/telegram-bot-api-$MIMARI" "$URL/telegram-bot-api-$MIMARI"

@@ -38,7 +38,7 @@ Built and used daily on a Redmi Note 10 Pro (`sweet`) with a dead display. It sh
 4. On a device in the same Wi-Fi, open `http://PHONE_IP:8080`.
 5. User name `admin`. To see the password: `adb shell su -c /data/adb/modules/redmi-sunucu/redmi-sunucu sifre`
 
-Phone screen completely dead and USB debugging off? See [ekransiz-android-scrcpy](https://github.com/avsessisozx/ekransiz-android-scrcpy) and [telefon-ekrani](https://github.com/avsessisozx/telefon-ekrani).
+Phone screen completely dead and USB debugging off? See [ekransiz-android-scrcpy](https://github.com/bengutamga/ekransiz-android-scrcpy) and [telefon-ekrani](https://github.com/bengutamga/telefon-ekrani).
 
 ## Remote access (Tailscale)
 

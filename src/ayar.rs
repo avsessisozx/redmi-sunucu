@@ -148,7 +148,7 @@ impl Default for GuncellemeAyar {
     fn default() -> Self {
         GuncellemeAyar {
             otomatik_kontrol: true,
-            depo: "avsessisozx/redmi-sunucu".into(),
+            depo: "bengutamga/redmi-sunucu".into(),
             api_adresi: "https://api.github.com".into(),
             magisk: "magisk".into(),
             yeniden_baslat: vec!["svc".into(), "power".into(), "reboot".into()],
@@ -255,6 +255,10 @@ impl Ayar {
         } else {
             Ayar::default()
         };
+        // GitHub kullanıcı adı değişti (2026-12): eski ad dosyada kaldıysa yenisini kullan.
+        if ayar.guncelleme.depo.eq_ignore_ascii_case("avsessisozx/redmi-sunucu") {
+            ayar.guncelleme.depo = GuncellemeAyar::default().depo;
+        }
         ayar.dogrula()?;
         let mut sifre_uretildi = false;
         if ayar.sifre.trim().is_empty() || !yol.exists() {
