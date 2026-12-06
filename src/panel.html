@@ -85,8 +85,8 @@
   .olcu .bilgi b { font-size:20px; display:block; }
   .satirlar { display:grid; gap:3px; margin-top:4px; }
   .satirlar div { display:flex; justify-content:space-between; gap:12px; font-size:13.5px; }
-  .satirlar span:first-child { color:var(--soluk); white-space:nowrap; }
-  .satirlar > div > :last-child { text-align:right; min-width:0; overflow-wrap:anywhere; }
+  .satirlar span:first-child { color:var(--soluk); }
+  .satirlar > div > :last-child { text-align:right; overflow-wrap:break-word; flex-shrink:0; max-width:70%; }
 
   /* Düğmeler */
   button, .dugme { display:inline-flex; align-items:center; gap:7px; background:var(--kart2); color:var(--yazi); border:1px solid var(--cizgi); border-radius:11px; padding:8px 13px; font:inherit; font-size:14px; font-weight:550; cursor:pointer; text-decoration:none; transition:transform .08s, background .15s, border-color .15s; }
