@@ -241,13 +241,12 @@ pub fn uyari_adimi(h: &mut UyariHafiza, kablo: Option<bool>, yuzde: Option<u8>, 
     if kablo.is_some() && kablo == h.aday && kablo != h.kablo {
         if let (Some(eski), Some(yeni)) = (h.kablo, kablo) {
             if eski && !yeni {
-                mesajlar.push(format!(
-                    "🔌 Şarj kablosu çıkarıldı. Pil {yuzde_metni}. Takılmazsa telefon pili bitince kapanır (sunucu da durur)."
+                mesajlar.push(tf!("🔌 Şarj kablosu çıkarıldı. Pil {yuzde_metni}. Takılmazsa telefon pili bitince kapanır (sunucu da durur).", "🔌 Charging cable unplugged. Battery {yuzde_metni}. If it is not plugged in, the phone will turn off when the battery runs out (and so will the server)."
                 ));
             } else if !eski && yeni {
-                let mut m = format!("🔌 Şarj kablosu takıldı. Pil {yuzde_metni}.");
+                let mut m = tf!("🔌 Şarj kablosu takıldı. Pil {yuzde_metni}.", "🔌 Charging cable plugged in. Battery {yuzde_metni}.");
                 if bilgisayar_portu(kaynak) {
-                    m.push_str(" Not: bilgisayarın USB portuna takılı; bilgisayar kapanınca şarj da kesilir. Duvar şarj aleti daha güvenli.");
+                    m.push_str(t!(" Not: bilgisayarın USB portuna takılı; bilgisayar kapanınca şarj da kesilir. Duvar şarj aleti daha güvenli.", " Note: it is plugged into the computer's USB port; charging stops when the computer turns off. A wall charger is safer."));
                 }
                 mesajlar.push(m);
             }
@@ -259,11 +258,11 @@ pub fn uyari_adimi(h: &mut UyariHafiza, kablo: Option<bool>, yuzde: Option<u8>, 
         let seviye = if y <= 10 { 2 } else if y <= 20 { 1 } else { 0 };
         if seviye > h.dusuk {
             let durum = if h.kablo == Some(true) {
-                "Kablo takılı ama pil azalıyor: şarj aleti telefonun harcadığını karşılamıyor (bilgisayar portu zayıf ya da kapalı olabilir)."
+                t!("Kablo takılı ama pil azalıyor: şarj aleti telefonun harcadığını karşılamıyor (bilgisayar portu zayıf ya da kapalı olabilir).", "The cable is plugged in but the battery is dropping: the charger does not cover what the phone uses (the computer port may be weak or off).")
             } else {
-                "Şarj kablosu takılı değil."
+                t!("Şarj kablosu takılı değil.", "The charging cable is not plugged in.")
             };
-            mesajlar.push(format!("🪫 Pil düşük: %{y}. {durum} Pil biterse sunucu kapanır."));
+            mesajlar.push(tf!("🪫 Pil düşük: %{y}. {durum} Pil biterse sunucu kapanır.", "🪫 Battery low: {y}%. {durum} The server will stop if the battery runs out."));
             h.dusuk = seviye;
         } else if y >= 30 {
             h.dusuk = 0;
@@ -375,7 +374,7 @@ impl AkimAyari {
     }
     pub fn ayarla(&self, ma: u32) -> Result<(), String> {
         if ma != 0 && !(100..=10_000).contains(&ma) {
-            return Err("Akım 100 ile 10000 mA arasında olmalı (0 = sınırsız).".into());
+            return Err(t!("Akım 100 ile 10000 mA arasında olmalı (0 = sınırsız).", "Current must be between 100 and 10000 mA (0 = no limit).").into());
         }
         std::fs::write(&self.dosya, serde_json::json!({ "akim_ma": ma }).to_string()).map_err(|e| e.to_string())?;
         *self.deger.lock().unwrap_or_else(|e| e.into_inner()) = ma;
@@ -407,25 +406,25 @@ pub fn karar(
 ) -> (bool, bool, &'static str) {
     if let Some(t) = sicaklik {
         if t >= ayar.max_sicaklik {
-            return (false, true, "sıcaklık sınırı aşıldı, şarj kesildi");
+            return (false, true, t!("sıcaklık sınırı aşıldı, şarj kesildi", "temperature limit exceeded, charging stopped"));
         }
         if sicak_kesti {
             if t > ayar.max_sicaklik - 3.0 {
-                return (false, true, "pil soğuması bekleniyor");
+                return (false, true, t!("pil soğuması bekleniyor", "waiting for the battery to cool down"));
             }
             if yuzde < ayar.ust_sinir {
-                return (true, false, "pil soğudu, şarj yeniden açıldı");
+                return (true, false, t!("pil soğudu, şarj yeniden açıldı", "battery cooled down, charging turned back on"));
             }
         }
     }
     if yuzde >= ayar.ust_sinir {
-        (false, false, "üst sınıra ulaşıldı, şarj kesildi")
+        (false, false, t!("üst sınıra ulaşıldı, şarj kesildi", "upper limit reached, charging stopped"))
     } else if yuzde <= ayar.alt_sinir {
-        (true, false, "alt sınıra inildi, şarj açık")
+        (true, false, t!("alt sınıra inildi, şarj açık", "lower limit reached, charging on"))
     } else if onceki {
-        (true, false, "aralıkta, şarj ediliyor")
+        (true, false, t!("aralıkta, şarj ediliyor", "in range, charging"))
     } else {
-        (false, false, "aralıkta, şarj bekliyor")
+        (false, false, t!("aralıkta, şarj bekliyor", "in range, waiting to charge"))
     }
 }
 
@@ -456,7 +455,7 @@ pub async fn dongu(ayar: PilAyar, akim_ayari: AkimAyari, durum: PaylasilanPil, m
             _ = kapat.changed() => break,
         }
         let mut oku_d = oku_pil(&ayar.sysfs_kok);
-        let mut karar_metni = String::from("koruma pasif");
+        let mut karar_metni = String::from(t!("koruma pasif", "protection inactive"));
         if let (Some(k), Some(yuzde)) = (&kontrol, oku_d.yuzde) {
             let (izin, sicak, neden) = karar(&ayar, yuzde, oku_d.sicaklik, sarj_izni, sicak_kesti);
             sicak_kesti = sicak;
@@ -472,13 +471,13 @@ pub async fn dongu(ayar: PilAyar, akim_ayari: AkimAyari, durum: PaylasilanPil, m
                     }
                     Err(e) => {
                         hata!("Şarj kontrol dosyasına yazılamadı ({}): {e}", k.yol.display());
-                        karar_metni = format!("yazma hatası: {e}");
+                        karar_metni = tf!("yazma hatası: {e}", "write error: {e}");
                     }
                 }
             }
             sarj_izni = izin;
         } else if kontrol.is_some() {
-            karar_metni = "pil yüzdesi okunamadı".into();
+            karar_metni = t!("pil yüzdesi okunamadı", "could not read the battery level").into();
         }
         let sinir = akim_ayari.al();
         if let Some(a) = &akim {

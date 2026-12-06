@@ -329,6 +329,8 @@
           <button id="yenidenBaslat" class="tehlike gizli"><svg class="ik"><use href="#i-yenile"/></svg>Telefonu yeniden başlat</button>
         </div>
         <details id="gunNotlarKap" class="gizli" style="margin-top:10px"><summary class="etiket">Sürüm notları</summary><pre id="gunNotlar" style="margin-top:8px"></pre></details>
+        <div class="araclar" style="margin-top:10px;align-items:center"><label class="etiket" for="dilSec">Dil · Language</label>
+          <select id="dilSec"><option value="otomatik">Otomatik (telefonun dili) · Automatic (phone language)</option><option value="tr">Türkçe</option><option value="en">English</option></select></div>
       </div>
     </div>
     <div class="izgara-2" style="margin-top:14px">
@@ -485,7 +487,7 @@
             <span class="etiket">ya da buraya sürükle · 2 GB'tan büyükler parça parça gider</span>
           </div>
           <div class="cubuk gizli akar" id="tgCubuk"><div style="width:0"></div></div>
-          <div class="etiket" id="tgIlerleme">Telefondaki bir dosyayı göndermek için Dosyalar sekmesinde dosyanın yanındaki <svg class="ik" style="width:14px;height:14px;vertical-align:-2px"><use href="#i-gonder"/></svg> düğmesine bas.</div>
+          <div class="etiket" id="tgIlerleme" data-en-html="To send a file from the phone, press the <svg class=&quot;ik&quot; style=&quot;width:14px;height:14px;vertical-align:-2px&quot;><use href=&quot;#i-gonder&quot;/></svg> button next to the file in the Files tab.">Telefondaki bir dosyayı göndermek için Dosyalar sekmesinde dosyanın yanındaki <svg class="ik" style="width:14px;height:14px;vertical-align:-2px"><use href="#i-gonder"/></svg> düğmesine bas.</div>
         </div>
       </div>
     </div>
@@ -501,10 +503,10 @@
       <details class="katla" id="tgAyarKatla">
         <summary><svg class="ik"><use href="#i-pano"/></svg>Kurulum ve ayarlar</summary>
         <ol class="adimlar">
-          <li>Telegram'da <b>@BotFather</b>'a <code>/newbot</code> yaz, bota bir ad ver. Verdiği <b>anahtarı (token)</b> aşağıya yapıştır.</li>
-          <li>Aynı yerde <code>/setprivacy</code> → botunu seç → <b>Disable</b>. (Yoksa bot gruptaki linkleri göremez.)</li>
-          <li><b>my.telegram.org</b> → telefon numaranla giriş → <b>API development tools</b> → küçük bir form doldur (ad yeter) → çıkan <b>api_id</b> ve <b>api_hash</b>'i aşağıya yapıştır. Bunlar 2 GB'a kadar yükleme için gerekli.</li>
-          <li>Kaydet. Durum "Bağlı" olunca Telegram'da botuna özelden <code>/start</code> yaz: botun sahibi sen olursun.</li>
+          <li data-en-html="In Telegram, send <code>/newbot</code> to <b>@BotFather</b> and give the bot a name. Paste the <b>token</b> it gives you below.">Telegram'da <b>@BotFather</b>'a <code>/newbot</code> yaz, bota bir ad ver. Verdiği <b>anahtarı (token)</b> aşağıya yapıştır.</li>
+          <li data-en-html="In the same place: <code>/setprivacy</code> → choose your bot → <b>Disable</b>. (Otherwise the bot can't see links in groups.)">Aynı yerde <code>/setprivacy</code> → botunu seç → <b>Disable</b>. (Yoksa bot gruptaki linkleri göremez.)</li>
+          <li data-en-html="<b>my.telegram.org</b> → log in with your phone number → <b>API development tools</b> → fill in a short form (a name is enough) → paste the <b>api_id</b> and <b>api_hash</b> you get below. They are needed for uploads up to 2 GB."><b>my.telegram.org</b> → telefon numaranla giriş → <b>API development tools</b> → küçük bir form doldur (ad yeter) → çıkan <b>api_id</b> ve <b>api_hash</b>'i aşağıya yapıştır. Bunlar 2 GB'a kadar yükleme için gerekli.</li>
+          <li data-en-html="Save. When the status is &quot;Connected&quot;, send <code>/start</code> to your bot in a private chat: you become the bot's owner.">Kaydet. Durum "Bağlı" olunca Telegram'da botuna özelden <code>/start</code> yaz: botun sahibi sen olursun.</li>
           <li>Botu istediğin gruba ekle. Gruba link atınca gerisini bot yapar.</li>
         </ol>
         <div class="form">
@@ -533,7 +535,7 @@
       </div>
       <div class="kart">
         <h2><svg class="ik"><use href="#i-link"/></svg>Bu telefonun kimliği</h2>
-        <p class="etiket" style="margin:0 0 8px">Bilgisayardaki ve diğer telefondaki Syncthing'de <b>Uzak cihaz ekle</b> deyip bu kimliği yapıştır.</p>
+        <p class="etiket" style="margin:0 0 8px" data-en-html="In Syncthing on the computer and the other phone, choose <b>Add Remote Device</b> and paste this ID.">Bilgisayardaki ve diğer telefondaki Syncthing'de <b>Uzak cihaz ekle</b> deyip bu kimliği yapıştır.</p>
         <div id="kpKimlik" class="kimlik">-</div>
         <div class="araclar" style="margin-top:10px"><button id="kpKopyala"><svg class="ik"><use href="#i-kopya"/></svg>Kopyala</button></div>
       </div>
@@ -573,13 +575,13 @@
         <summary><svg class="ik"><use href="#i-pano"/></svg>Kurulum ve ayarlar</summary>
         <ol class="adimlar">
           <li>Aşağıdan köprüyü aç ve kaydet. Durum "Çalışıyor" olunca bu telefonun kimliği görünür.</li>
-          <li><b>Bilgisayar:</b> syncthing.net'ten Windows için Syncthing'i kur ve aç. <b>Uzak Cihaz Ekle</b> → bu telefonun kimliğini yapıştır → Kaydet.</li>
-          <li>Bu sayfada "Bağlanmak isteyen cihazlar" altında bilgisayar görünür: <b>Onayla</b>.</li>
-          <li>Bilgisayarda <b>Klasör Ekle</b>: göndermek istediğin klasörü (ör. Resimler) seç. <b>Gelişmiş</b> sekmesinde Klasör Türü: <b>Yalnızca Gönder</b>. <b>Paylaşım</b> sekmesinde <b>Redmi Sunucu</b>'yu işaretle. Telefon klasörü kendiliğinden kabul eder.</li>
-          <li><b>Android telefon:</b> <b>Syncthing-Fork</b> uygulamasını kur (F-Droid ya da GitHub). Aynı adımlar: bu telefonu ekle, burada onayla, Kamera klasörünü (DCIM/Camera) <b>Yalnızca Gönder</b> olarak paylaş.</li>
+          <li data-en-html="<b>Computer:</b> install Syncthing for Windows from syncthing.net and open it. <b>Add Remote Device</b> → paste this phone's ID → Save."><b>Bilgisayar:</b> syncthing.net'ten Windows için Syncthing'i kur ve aç. <b>Uzak Cihaz Ekle</b> → bu telefonun kimliğini yapıştır → Kaydet.</li>
+          <li data-en-html="On this page the computer appears under &quot;Devices that want to connect&quot;: <b>Approve</b>.">Bu sayfada "Bağlanmak isteyen cihazlar" altında bilgisayar görünür: <b>Onayla</b>.</li>
+          <li data-en-html="On the computer, <b>Add Folder</b>: choose the folder you want to send (e.g. Pictures). In the <b>Advanced</b> tab, Folder Type: <b>Send Only</b>. In the <b>Sharing</b> tab, tick <b>Redmi Sunucu</b>. The phone accepts the folder by itself.">Bilgisayarda <b>Klasör Ekle</b>: göndermek istediğin klasörü (ör. Resimler) seç. <b>Gelişmiş</b> sekmesinde Klasör Türü: <b>Yalnızca Gönder</b>. <b>Paylaşım</b> sekmesinde <b>Redmi Sunucu</b>'yu işaretle. Telefon klasörü kendiliğinden kabul eder.</li>
+          <li data-en-html="<b>Android phone:</b> install the <b>Syncthing-Fork</b> app (F-Droid or GitHub). Same steps: add this phone, approve it here, share the camera folder (DCIM/Camera) as <b>Send Only</b>."><b>Android telefon:</b> <b>Syncthing-Fork</b> uygulamasını kur (F-Droid ya da GitHub). Aynı adımlar: bu telefonu ekle, burada onayla, Kamera klasörünü (DCIM/Camera) <b>Yalnızca Gönder</b> olarak paylaş.</li>
           <li>Fotoğraf gönderen cihazlarda Google Fotoğraflar yedeklemesini kapat; yoksa aynı fotoğraf iki kez gider ve o hesabın kotasından yer.</li>
         </ol>
-        <p class="etiket">Gelen dosyalar <code id="kpHedef">DCIM/Kopru</code> altına iner. Google Fotoğraflar DCIM'i varsayılan olarak yedekler. Telefondan silinen dosyalar kaynak cihazda silinmez.</p>
+        <p class="etiket" data-en-html="Incoming files go under <code id=&quot;kpHedef&quot;>DCIM/Kopru</code>. Google Photos backs up DCIM by default. Files deleted from the phone are not deleted on the source device.">Gelen dosyalar <code id="kpHedef">DCIM/Kopru</code> altına iner. Google Fotoğraflar DCIM'i varsayılan olarak yedekler. Telefondan silinen dosyalar kaynak cihazda silinmez.</p>
         <div class="form">
           <label class="anahtar"><input type="checkbox" id="kpAktif"><span class="kol"></span><span>Köprü açık</span></label>
           <label class="alan-ad">Google'a yüklenen dosyaları telefondan sil
@@ -593,7 +595,7 @@
           <label class="alan-ad">Gelen dosya bu kadar dakikada Google'a yüklenmezse Telegram'dan uyar (0: uyarma)<input type="number" id="kpTakilma" min="0" max="10080" inputmode="numeric"></label>
           <label class="alan-ad">İkinci kopya: dosya bu cihaza da gitmeden telefondan silinmesin
             <select class="secim" id="kpKopya"><option value="">Kapalı</option></select></label>
-          <p class="etiket" style="margin:0">Seçilen cihaz (genelde bilgisayar) köprü klasörlerini önerilen klasör olarak görür. Orada <b>Yalnızca Al</b> olarak kabul et ve Gelişmiş'te <b>Silmeleri yok say</b>'ı aç. O cihaz kapalıyken dosyalar telefonda bekler; Google Fotoğraflar'ın "Alanı boşalt"ı bu korumanın dışındadır.</p>
+          <p class="etiket" style="margin:0" data-en-html="The chosen device (usually the computer) sees the bridge folders as suggested folders. Accept them there as <b>Receive Only</b> and turn on <b>Ignore Delete</b> in Advanced. While that device is off, files wait on the phone; Google Photos' &quot;Free up space&quot; is outside this protection.">Seçilen cihaz (genelde bilgisayar) köprü klasörlerini önerilen klasör olarak görür. Orada <b>Yalnızca Al</b> olarak kabul et ve Gelişmiş'te <b>Silmeleri yok say</b>'ı aç. O cihaz kapalıyken dosyalar telefonda bekler; Google Fotoğraflar'ın "Alanı boşalt"ı bu korumanın dışındadır.</p>
           <div class="araclar"><button id="kpKaydet" class="birincil"><svg class="ik"><use href="#i-yenile"/></svg>Kaydet</button></div>
         </div>
       </details>
@@ -624,8 +626,8 @@
           <button id="byAnahtarYenile"><svg class="ik"><use href="#i-yenile"/></svg>Anahtarı yenile</button>
         </div>
         <ol class="adimlar">
-          <li>claude.ai → Ayarlar → <b>Connectors</b> → <b>Add custom connector</b>.</li>
-          <li>Ad: <b>Beyin</b>. URL: yukarıdaki adres. Gelişmiş ayarlarda kimlik doğrulama: <b>Bearer</b> ve anahtarı yapıştır.</li>
+          <li data-en-html="claude.ai → Settings → <b>Connectors</b> → <b>Add custom connector</b>.">claude.ai → Ayarlar → <b>Connectors</b> → <b>Add custom connector</b>.</li>
+          <li data-en-html="Name: <b>Beyin</b>. URL: the address above. Authentication in the advanced settings: <b>Bearer</b>, and paste the key.">Ad: <b>Beyin</b>. URL: yukarıdaki adres. Gelişmiş ayarlarda kimlik doğrulama: <b>Bearer</b> ve anahtarı yapıştır.</li>
           <li>Sohbette "Beyin'de … ara" diye sor. Anahtar sızarsa "Anahtarı yenile" de ve connector'daki anahtarı değiştir.</li>
         </ol>
       </div>
@@ -645,8 +647,8 @@
         <ol class="adimlar">
           <li>Köprü (Syncthing) açık ve bilgisayar köprüde ekli olmalı.</li>
           <li>Aşağıdan bilgisayarı seç, Beyin'i aç, kaydet. Telefon "beyin" klasörünü bilgisayara önerir.</li>
-          <li><b>Bilgisayar:</b> repodaki <code>pc\beyin_senkron.py kur --kasa "KASA_YOLU"</code> komutunu çalıştır (bilgisayarın Syncthing'inde klasörü kasaya bağlar, aynı senkron dışı listeyi yazar). <code>durum</code> komutu çakışmaları listeler.</li>
-          <li><b>Dışarıdan erişim:</b> Tailscale yönetim sayfasında (login.tailscale.com) DNS → <b>HTTPS sertifikaları</b>nı aç; Access controls → bu telefona <b>funnel</b> izni ver. Gerekirse durum kartında izin linki çıkar.</li>
+          <li data-en-html="<b>Computer:</b> run <code>pc\beyin_senkron.py kur --kasa &quot;VAULT_PATH&quot;</code> from the repo (it links the folder to the vault in the computer's Syncthing and writes the same ignore list). The <code>durum</code> command lists conflicts."><b>Bilgisayar:</b> repodaki <code>pc\beyin_senkron.py kur --kasa "KASA_YOLU"</code> komutunu çalıştır (bilgisayarın Syncthing'inde klasörü kasaya bağlar, aynı senkron dışı listeyi yazar). <code>durum</code> komutu çakışmaları listeler.</li>
+          <li data-en-html="<b>Access from outside:</b> on the Tailscale admin page (login.tailscale.com), DNS → turn on <b>HTTPS certificates</b>; Access controls → give this phone the <b>funnel</b> permission. If needed, a permission link appears on the status card."><b>Dışarıdan erişim:</b> Tailscale yönetim sayfasında (login.tailscale.com) DNS → <b>HTTPS sertifikaları</b>nı aç; Access controls → bu telefona <b>funnel</b> izni ver. Gerekirse durum kartında izin linki çıkar.</li>
         </ol>
         <div class="form">
           <label class="anahtar"><input type="checkbox" id="byAktif"><span class="kol"></span><span>Beyin açık</span></label>
@@ -718,15 +720,216 @@
 <div id="mesaj"></div>
 
 <script>
+// ---------- Dil (TR/EN) ----------
+// Dil sunucudan gelir (<html lang>), panelde Ayarlar'dan değişir. L('Türkçe', 'English').
+const EN = document.documentElement.lang === 'en';
+const L = (tr, en) => EN ? en : tr;
+const yuzdeYaz = y => EN ? y + '%' : '%' + y;
+// Sayfadaki sabit HTML metinlerinin İngilizcesi (metin parçası → çeviri).
+const EN_METIN = {
+"Yeni sürüm": "New version",
+"Uzaktan erişim": "Remote access",
+"Durum": "Status",
+"Dosyalar": "Files",
+"İndir": "Download",
+"Köprü": "Bridge",
+"Beyin": "Brain",
+"Telefon": "Phone",
+"Günlük": "Log",
+"Rapor": "Report",
+"Telefonun anlık durumu": "The phone's current status",
+"Pil": "Battery",
+"Sıcaklık": "Temperature",
+"Koruma": "Protection",
+"Şarj aletinden": "From the charger",
+"Şarj akımı sınırı": "Charging current limit",
+"Kaydet": "Save",
+"0 = sınırsız. Telefon hep prizdeyse 1000–1500 mA pili daha az ısıtır.": "0 = no limit. If the phone is always plugged in, 1000–1500 mA heats the battery less.",
+"Depolama": "Storage",
+"boş": "free",
+"Toplam": "Total",
+"Boş bellek": "Free memory",
+"Çalışma süresi": "Uptime",
+"Telefon açık": "Phone on for",
+"Sunucu açık": "Server on for",
+"Servisler": "Services",
+"Tailscale'e giriş yap": "Log in to Tailscale",
+"Güncelleme": "Update",
+"Kontrol et": "Check",
+"Güncelle": "Update",
+"Telefonu yeniden başlat": "Restart the phone",
+"Sürüm notları": "Release notes",
+"Ağ adresleri": "Network addresses",
+"Telefondaki Sunucu klasörü · dosyaları sürükleyip bırakarak da yükleyebilirsin": "The Server folder on the phone · you can also upload by dragging and dropping files",
+"Bu klasörde ve altında ara…": "Search in this folder and below…",
+"Yükle": "Upload",
+"Klasör": "Folder",
+"Yenile": "Refresh",
+"İşlemler": "Jobs",
+"Kapat": "Close",
+"Süren ve biten işler": "Running and finished jobs",
+"Bitenleri listeden kaldır": "Remove finished ones from the list",
+"Bulut": "Cloud",
+"&nbsp;Google Drive ya da başka bir bulut": "&nbsp;Google Drive or another cloud",
+"Paylaşım linkleri": "Share links",
+"Link panel şifresi istemez; süresi dolunca kendiliğinden kapanır. Panelin açıldığı adresle çalışır (ev ağı ya da Tailscale).": "A link does not ask for the panel password; it closes by itself when it expires. It works with the address the panel was opened from (home network or Tailscale).",
+"Linki yapıştır; telefon evdeki internetle indirir, sen dışarıda olsan bile.": "Paste a link; the phone downloads it with the home internet, even when you are out.",
+"YouTube, Instagram, magnet ya da doğrudan dosya linki": "YouTube, Instagram, magnet or direct file link",
+"Panodan yapıştır": "Paste from clipboard",
+"Devam": "Continue",
+".torrent dosyası seç": "Choose a .torrent file",
+"YouTube · Instagram · X · TikTok": "YouTube · Instagram · X · TikTok",
+"Magnet · torrent": "Magnet · torrent",
+"Doğrudan link": "Direct link",
+"Torrent'te önce dosyaları seçeyim": "Let me choose the files of a torrent first",
+"(liste gelince bekler; sen seçip başlatırsın)": "(it waits for the list; you choose and start)",
+"Hepsini seç": "Select all",
+"Hiçbirini": "None",
+"Süz: mkv, S01E03...": "Filter: mkv, S01E03...",
+"Kaydet ve indir": "Save and download",
+"Seçilmeyen dosyalar indirilmez; indirme bitince yarım parçaları da silinir.": "Files not selected are not downloaded; their partial pieces are deleted when the download ends.",
+"Seçenekler getiriliyor...": "Getting the options...",
+"Video sitesine bağlanılıyor, 5-20 saniye sürebilir.": "Connecting to the video site, this can take 5-20 seconds.",
+"Doğrudan dosya olarak indir": "Download as a direct file",
+"Türkçe altyazı da indir": "Also download Turkish subtitles",
+"(varsa; YouTube bazen engelliyor)": "(if available; YouTube sometimes blocks them)",
+"Vazgeç": "Cancel",
+"İndirmeler": "Downloads",
+"İndirilenler klasörünü aç": "Open the Downloads folder",
+"RSS ile otomatik indirme": "Automatic downloads with RSS",
+"Beslemeleri şimdi kontrol et": "Check the feeds now",
+"Dizi ya da torrent sitesinin RSS adresini ekle; filtreye uyan yeni öğeler kendiliğinden İndirmeler'e eklenir. Eklerken beslemede zaten olanlar indirilmez.": "Add the RSS address of a series or torrent site; new items that match the filter are added to Downloads by themselves. Items already in the feed when you add it are not downloaded.",
+"Besleme ekle": "Add a feed",
+"RSS adresi": "RSS address",
+"Ad": "Name",
+"Boş bırakılırsa site adı": "Site name if left empty",
+"Başlıkta geçsin": "Title must contain",
+"(boşlukla ayrılan kelimelerin hepsi; virgülle seçenek: \"dizi 1080p, belgesel\"; boş: hepsi)": "(all words separated by spaces; comma for alternatives: \"series 1080p, documentary\"; empty: all)",
+"Başlıkta geçerse alma": "Skip if the title contains",
+"(virgülle: \"hevc, cam\")": "(comma-separated: \"hevc, cam\")",
+"Önizle": "Preview",
+"Ekle": "Add",
+"Kontrol aralığı": "Check interval",
+"5 dk": "5 min",
+"15 dk": "15 min",
+"30 dk": "30 min",
+"1 saat": "1 hour",
+"3 saat": "3 hours",
+"12 saat": "12 hours",
+"Eklenince Telegram'dan haber ver": "Notify on Telegram when added",
+"Gruba link at: telefon indirir, bot o gruba yükler, telefondaki kopya silinir.": "Post a link in a group: the phone downloads it, the bot uploads it to that group, the copy on the phone is deleted.",
+"Dosya gönder": "Send a file",
+"Bilgisayardan seç": "Choose from the computer",
+"ya da buraya sürükle · 2 GB'tan büyükler parça parça gider": "or drag it here · files over 2 GB are sent in parts",
+"İşler": "Jobs",
+"Bitenleri kaldır": "Remove finished",
+"Gruplar": "Groups",
+"Kurulum ve ayarlar": "Setup and settings",
+"Botu istediğin gruba ekle. Gruba link atınca gerisini bot yapar.": "Add the bot to any group. Post a link in the group and the bot does the rest.",
+"Bot anahtarı (token)": "Bot token",
+"32 karakter": "32 characters",
+"Bot açık": "Bot on",
+"Sahibi sıfırla": "Reset owner",
+"Kayıtlı anahtarlar gizli gösterilir; değiştirmeyeceksen alanları olduğu gibi bırak.": "Saved keys are shown hidden; if you are not changing them, leave the fields as they are.",
+"Fotoğraf köprüsü": "Photo bridge",
+"Bilgisayar ve telefonlardaki fotoğraflar buraya gelir, Google Fotoğraflar sınırsız yedekler, yüklenenler telefondan silinir.": "Photos from your computer and phones come here, Google Photos backs them up without limit, and uploaded ones are deleted from the phone.",
+"Şimdi kontrol et": "Check now",
+"Bu telefonun kimliği": "This phone's ID",
+"Kopyala": "Copy",
+"Bağlanmak isteyen cihazlar": "Devices that want to connect",
+"Cihazlar": "Devices",
+"Kimlikle cihaz ekle": "Add a device by ID",
+"Cihaz kimliği": "Device ID",
+"Bilgisayar": "Computer",
+"Gelen klasörler": "Incoming folders",
+"Şu an geliyor": "Arriving now",
+"Dosya geçmişi": "File history",
+"Her dosya: telefona geldi → Google Fotoğraflar gördü → buluta yüklendi → telefondan silindi (nedeniyle).": "Each file: arrived on the phone → seen by Google Photos → uploaded to the cloud → deleted from the phone (with the reason).",
+"Tümünü göster": "Show all",
+"Aşağıdan köprüyü aç ve kaydet. Durum \"Çalışıyor\" olunca bu telefonun kimliği görünür.": "Turn the bridge on below and save. When the status is \"Running\", this phone's ID appears.",
+"Fotoğraf gönderen cihazlarda Google Fotoğraflar yedeklemesini kapat; yoksa aynı fotoğraf iki kez gider ve o hesabın kotasından yer.": "Turn off Google Photos backup on the devices that send photos; otherwise the same photo goes twice and uses that account's storage.",
+"Köprü açık": "Bridge on",
+"Google'a yüklenen dosyaları telefondan sil": "Delete files from the phone after they are uploaded to Google",
+"Silme": "Delete",
+"1 saat sonra": "after 1 hour",
+"6 saat sonra": "after 6 hours",
+"1 gün sonra": "after 1 day",
+"3 gün sonra": "after 3 days",
+"1 hafta sonra": "after 1 week",
+"Boş yer bu kadar GB'ın altına inerse Telegram'dan uyar (0: uyarma)": "Warn on Telegram if free space drops below this many GB (0: no warning)",
+"Telefonda hep boş kalacak yer, GB (büyük arşivde telefon dolmaz; yer daralınca Google'a yüklenmiş olanlar beklemeden silinir, alma kaldığı yerden sürer)": "Space always kept free on the phone, GB (a big archive won't fill the phone; when space runs low, files already uploaded to Google are deleted without waiting, and receiving continues where it left off)",
+"Dosyalar Google'a yüklenince Telegram'dan haber ver": "Notify on Telegram when files are uploaded to Google",
+"Gelen dosya bu kadar dakikada Google'a yüklenmezse Telegram'dan uyar (0: uyarma)": "Warn on Telegram if an arrived file is not uploaded to Google within this many minutes (0: no warning)",
+"İkinci kopya: dosya bu cihaza da gitmeden telefondan silinmesin": "Second copy: do not delete a file from the phone before it also reaches this device",
+"Kapalı": "Off",
+"Bilgisayardaki not kasasının telefondaki kopyası. Bilgisayar kapalıyken de claude.ai buradan okur ve yazar.": "The phone's copy of the note vault on your computer. claude.ai reads and writes here even when the computer is off.",
+"Dışarıdan erişim": "Access from outside",
+"Senkron": "Sync",
+"Notlar": "Notes",
+"Claude istekleri": "Claude requests",
+"claude.ai bağlantısı": "claude.ai connection",
+"Adres": "Address",
+"Adresi kopyala": "Copy address",
+"Anahtarı kopyala": "Copy key",
+"Anahtarı yenile": "Renew key",
+"Sohbette \"Beyin'de … ara\" diye sor. Anahtar sızarsa \"Anahtarı yenile\" de ve connector'daki anahtarı değiştir.": "In a chat, ask \"search … in Beyin\". If the key leaks, press \"Renew key\" and change the key in the connector.",
+"Çakışmalar": "Conflicts",
+"Aynı not hem bilgisayarda hem telefonda değişmiş. İki kopya da duruyor: içeriği asıl nota birleştir, çakışma dosyasını sil.": "The same note changed both on the computer and on the phone. Both copies are kept: merge the content into the main note and delete the conflict file.",
+"Son işlemler": "Recent actions",
+"Köprü (Syncthing) açık ve bilgisayar köprüde ekli olmalı.": "The bridge (Syncthing) must be on and the computer must be added to the bridge.",
+"Aşağıdan bilgisayarı seç, Beyin'i aç, kaydet. Telefon \"beyin\" klasörünü bilgisayara önerir.": "Choose the computer below, turn Brain on and save. The phone offers the \"beyin\" folder to the computer.",
+"Beyin açık": "Brain on",
+"İnternetten erişim (Tailscale Funnel)": "Access from the internet (Tailscale Funnel)",
+"Bilgisayar (Syncthing cihazı)": "Computer (Syncthing device)",
+"Seçilmedi": "Not chosen",
+"Telefondaki kasa klasörü": "Vault folder on the phone",
+"Sunucunun son olayları": "The server's latest events",
+"Ekranı kırık telefona dokunmadan: bildirimler, SMS ve ekran": "Without touching the broken-screen phone: notifications, SMS and screen",
+"Ekran": "Screen",
+"kapalı": "off",
+"Ekranı göster": "Show the screen",
+"Durdur": "Stop",
+"Düşük (mobil veri)": "Low (mobile data)",
+"Orta": "Medium",
+"Yüksek": "High",
+"◀ Geri": "◀ Back",
+"● Ana ekran": "● Home",
+"■ Son uygulamalar": "■ Recent apps",
+"⏻ Güç (kilit)": "⏻ Power (lock)",
+"Ses −": "Volume −",
+"Ses +": "Volume +",
+"Yazı gönder": "Send text",
+"Gönder": "Send",
+"Yansıtma sürer, telefonun ekran ışığı kapanır": "Mirroring continues, the phone's screen light turns off",
+"Işığı kapat": "Turn the light off",
+"Işığı aç": "Turn the light on",
+"Tıkla = dokun, sürükle = kaydır. Klavyedeki yazı da gönderilebilir.": "Click = tap, drag = swipe. Text from the keyboard can be sent too.",
+"Bildirimler": "Notifications",
+"Telefonda duranlar ve sunucu açıkken görülenler (son 300). Sistem bildirimleri gizli.": "Ones on the phone and ones seen while the server was on (last 300). System notifications are hidden.",
+"Yükleniyor…": "Loading…",
+"Gönderen ya da metinde ara": "Search sender or text",
+"Hata raporu": "Error report",
+"Bir sorun olursa bu metni kopyalayıp Claude'a yapıştır.": "If something goes wrong, copy this text and paste it to Claude.",
+"Telegram'a gönder": "Send to Telegram",
+"Bırak, yükleyeyim": "Drop it, I'll upload it"
+};
+if (EN) {
+  document.querySelectorAll('[data-en-html]').forEach(el => { el.innerHTML = el.dataset.enHtml; });
+  const yuru = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const dugumler = []; while (yuru.nextNode()) dugumler.push(yuru.currentNode);
+  for (const d of dugumler) { const k = d.nodeValue.trim(); if (k && EN_METIN[k] != null) d.nodeValue = d.nodeValue.replace(k, EN_METIN[k]); }
+  for (const a of ['title', 'placeholder', 'aria-label']) document.querySelectorAll('[' + a + ']').forEach(el => { const v = EN_METIN[el.getAttribute(a)]; if (v != null) el.setAttribute(a, v); });
+}
+
 const $ = s => document.querySelector(s);
 const ik = (ad, st) => `<svg class="ik"${st ? ` style="${st}"` : ''}><use href="#i-${ad}"/></svg>`;
 let sekme = 'durum', yol = '';
 
 function mesaj(t) { const m = $('#mesaj'); m.textContent = t; m.classList.add('goster'); clearTimeout(m._z); m._z = setTimeout(() => m.classList.remove('goster'), 3500); }
 function boyut(b) { if (b == null) return '-'; const b2 = ['B','KB','MB','GB','TB']; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return (i ? b.toFixed(b < 10 ? 1 : 0) : b) + ' ' + b2[i]; }
-function sure(s) { if (s == null) return '-'; const g = Math.floor(s/86400), sa = Math.floor(s%86400/3600), dk = Math.floor(s%3600/60); return (g ? g + ' g ' : '') + (sa ? sa + ' sa ' : '') + dk + ' dk'; }
+function sure(s) { if (s == null) return '-'; const g = Math.floor(s/86400), sa = Math.floor(s%86400/3600), dk = Math.floor(s%3600/60); return (g ? g + L(' g ', ' d ') : '') + (sa ? sa + L(' sa ', ' h ') : '') + dk + L(' dk', ' min'); }
 function sureKisa(s) { if (s == null) return ''; s = Math.round(s); const sa = Math.floor(s/3600), dk = Math.floor(s%3600/60), sn = s%60; return (sa ? sa + ':' + String(dk).padStart(2,'0') : dk) + ':' + String(sn).padStart(2,'0'); }
-function kalanMetin(s) { if (s == null || !isFinite(s)) return ''; s = Math.round(s); return s >= 3600 ? Math.floor(s/3600) + ' sa ' + Math.floor(s%3600/60) + ' dk' : s >= 60 ? Math.floor(s/60) + ' dk ' + (s%60) + ' sn' : s + ' sn'; }
+function kalanMetin(s) { if (s == null || !isFinite(s)) return ''; s = Math.round(s); return s >= 3600 ? Math.floor(s/3600) + L(' sa ', ' h ') + Math.floor(s%3600/60) + L(' dk', ' min') : s >= 60 ? Math.floor(s/60) + L(' dk ', ' min ') + (s%60) + L(' sn', ' s') : s + L(' sn', ' s'); }
 function kacis(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 async function api(u, secenek) {
   const r = await fetch(u, secenek);
@@ -737,7 +940,7 @@ const postJson = (u, g) => api(u, { method: 'POST', headers: {'Content-Type': 'a
 function cipAyarla(el, metin, renk) { el.className = 'cip ' + (renk || ''); el.querySelector('span:last-child').textContent = metin; }
 function halka(el, yuzde, renk) { el.style.strokeDashoffset = 263.9 * (1 - Math.max(0, Math.min(100, yuzde)) / 100); if (renk) el.style.stroke = renk; }
 async function kopyala(t) {
-  try { await navigator.clipboard.writeText(t); mesaj('Kopyalandı'); }
+  try { await navigator.clipboard.writeText(t); mesaj(L('Kopyalandı', 'Copied')); }
   catch (e) { prompt('Kopyala:', t); }
 }
 
@@ -754,36 +957,37 @@ function sekmeAc(ad) {
 async function durumYukle() {
   const d = await (await api('/api/durum')).json();
   const p = d.pil || {};
-  const TR = { 'Charging':'Şarj oluyor', 'Discharging':'Pilden çalışıyor', 'Not charging':'Şarj olmuyor', 'Full':'Dolu', 'Unknown':'Bilinmiyor' };
-  $('#pilYuzde').textContent = p.yuzde != null ? '%' + p.yuzde : '-';
+  if (d.dil_ayar && document.activeElement !== $('#dilSec')) $('#dilSec').value = d.dil_ayar;
+  const TR = { 'Charging':L('Şarj oluyor', 'Charging'), 'Discharging':L('Pilden çalışıyor', 'Running on battery'), 'Not charging':L('Şarj olmuyor', 'Not charging'), 'Full':'Dolu', 'Unknown':'Bilinmiyor' };
+  $('#pilYuzde').textContent = p.yuzde != null ? yuzdeYaz(p.yuzde) : '-';
   halka($('#pilHalka'), p.yuzde || 0, p.yuzde <= 20 ? 'var(--hata)' : p.yuzde <= 40 ? 'var(--uyari)' : 'var(--vurgu)');
-  $('#pilSarj').textContent = (TR[p.durum] || p.durum || '-') + (p.kablo === true ? (['USB', 'USB_CDP'].includes(p.kaynak) ? ' · kablo: bilgisayar USB' : ' · kablo takılı') : p.kablo === false ? ' · kablo yok' : '');
+  $('#pilSarj').textContent = (TR[p.durum] || p.durum || '-') + (p.kablo === true ? (['USB', 'USB_CDP'].includes(p.kaynak) ? L(' · kablo: bilgisayar USB', ' · cable: computer USB') : L(' · kablo takılı', ' · cable plugged in')) : p.kablo === false ? L(' · kablo yok', ' · no cable') : '');
   $('#pilSicak').textContent = p.sicaklik != null ? p.sicaklik.toFixed(1) + ' °C' : '-';
   $('#pilSicak').className = p.sicaklik >= 45 ? 'kirmizi' : p.sicaklik >= 40 ? 'sari' : '';
-  $('#pilKoruma').innerHTML = p.koruma_aktif ? (p.sarj_izni ? '<span class="yesil">açık · şarj izinli</span>' : '<span class="yesil">açık · şarj kesik</span>') : '<span class="etiket">kapalı</span>';
+  $('#pilKoruma').innerHTML = p.koruma_aktif ? (p.sarj_izni ? L('<span class="yesil">açık · şarj izinli</span>', '<span class="yesil">on · charging allowed</span>') : L('<span class="yesil">açık · şarj kesik</span>', '<span class="yesil">on · charging cut</span>')) : L('<span class="etiket">kapalı</span>', '<span class="etiket">off</span>');
   $('#pilGiris').textContent = p.giris_akim_ma != null && p.kablo ? (p.giris_akim_ma / 1000).toFixed(2) + ' A' : '-';
-  $('#pilAkimBilgi').textContent = p.akim_dosyasi ? 'Dosya: ' + p.akim_dosyasi + ' · şu an ' + (p.akim_dosya_ma != null ? p.akim_dosya_ma + ' mA' : '?') + (p.akim_siniri_ma ? ' · sınır ' + p.akim_siniri_ma + ' mA' : ' · sınır yok') : 'Bu telefonda yazılabilir akım dosyası bulunamadı; sınır uygulanamaz.';
+  $('#pilAkimBilgi').textContent = p.akim_dosyasi ? L('Dosya: ', 'File: ') + p.akim_dosyasi + L(' · şu an ', ' · now ') + (p.akim_dosya_ma != null ? p.akim_dosya_ma + ' mA' : '?') + (p.akim_siniri_ma ? L(' · sınır ', ' · limit ') + p.akim_siniri_ma + ' mA' : L(' · sınır yok', ' · no limit')) : L('Bu telefonda yazılabilir akım dosyası bulunamadı; sınır uygulanamaz.', 'No writable current file was found on this phone; the limit cannot be applied.');
   if (document.activeElement !== $('#pilAkim')) $('#pilAkim').value = p.akim_siniri_ma || 0;
-  $('#pilKarar').textContent = p.son_karar && p.son_karar !== 'koruma pasif' ? 'Son karar: ' + p.son_karar : '';
-  cipAyarla($('#ustPil'), p.yuzde != null ? '%' + p.yuzde : '-', p.yuzde != null && p.yuzde <= 20 ? 'kirmizi' : '');
-  $('#ustPil').innerHTML = ik('pil', 'width:15px;height:15px') + '<span>' + (p.yuzde != null ? '%' + p.yuzde : '-') + (p.durum === 'Charging' ? ' ⚡' : '') + '</span>';
+  $('#pilKarar').textContent = p.son_karar && !['koruma pasif', 'protection inactive'].includes(p.son_karar) ? L('Son karar: ', 'Last decision: ') + p.son_karar : '';
+  cipAyarla($('#ustPil'), p.yuzde != null ? yuzdeYaz(p.yuzde) : '-', p.yuzde != null && p.yuzde <= 20 ? 'kirmizi' : '');
+  $('#ustPil').innerHTML = ik('pil', 'width:15px;height:15px') + '<span>' + (p.yuzde != null ? yuzdeYaz(p.yuzde) : '-') + (p.durum === 'Charging' ? ' ⚡' : '') + '</span>';
   if (d.disk) {
     const dolu = 100 - d.disk.bos / d.disk.toplam * 100;
     $('#disk').textContent = boyut(d.disk.bos); $('#diskToplam').textContent = boyut(d.disk.toplam);
-    $('#diskYuzde').textContent = '%' + Math.round(dolu);
+    $('#diskYuzde').textContent = yuzdeYaz(Math.round(dolu));
     halka($('#diskHalka'), dolu, dolu > 90 ? 'var(--hata)' : dolu > 75 ? 'var(--uyari)' : 'var(--vurgu2)');
   }
   $('#bellek').textContent = d.bellek && d.bellek.toplam ? boyut(d.bellek.bos) : '-';
   $('#sure').textContent = sure(d.sistem_suresi);
   $('#psure').textContent = sure(d.program_suresi);
-  $('#servisOzet').textContent = d.servisler.length ? d.servisler.filter(s => s.calisiyor).length + ' / ' + d.servisler.length + ' çalışıyor' : 'yok';
+  $('#servisOzet').textContent = d.servisler.length ? d.servisler.filter(s => s.calisiyor).length + ' / ' + d.servisler.length + L(' çalışıyor', ' running') : L('yok', 'none');
   $('#servisler').innerHTML = d.servisler.length ? d.servisler.map(s =>
-    `<div class="satir"><div class="tas">${ik('sunucu')}</div><div class="orta"><div class="ad">${kacis(s.ad)}</div><div class="etiket">${s.yeniden_baslatma} yeniden başlatma</div></div>${s.aktif ? (s.calisiyor ? '<span class="cip yesil"><span class="nokta"></span><span>çalışıyor</span></span>' : '<span class="cip kirmizi"><span class="nokta"></span><span>durdu</span></span>') : '<span class="cip"><span class="nokta"></span><span>kapalı</span></span>'}</div>`).join('')
-    : '<div class="etiket">Henüz ekli servis yok.</div>';
+    `<div class="satir"><div class="tas">${ik('sunucu')}</div><div class="orta"><div class="ad">${kacis(s.ad)}</div><div class="etiket">${s.yeniden_baslatma} ${L('yeniden başlatma', 'restarts')}</div></div>${s.aktif ? (s.calisiyor ? L('<span class="cip yesil"><span class="nokta"></span><span>çalışıyor</span></span>', '<span class="cip yesil"><span class="nokta"></span><span>running</span></span>') : L('<span class="cip kirmizi"><span class="nokta"></span><span>durdu</span></span>', '<span class="cip kirmizi"><span class="nokta"></span><span>stopped</span></span>')) : L('<span class="cip"><span class="nokta"></span><span>kapalı</span></span>', '<span class="cip"><span class="nokta"></span><span>off</span></span>')}</div>`).join('')
+    : L('<div class="etiket">Henüz ekli servis yok.</div>', '<div class="etiket">No services added yet.</div>');
   window._kok = d.dosya_klasoru;
   gunGoster(d.guncelleme || {});
   const u = d.uzak || {};
-  const UR = { bagli:['Bağlı','yesil'], giris_gerekli:['Giriş gerekli','sari'], baslatiliyor:['Başlatılıyor','sari'], durdu:['Durdu','sari'], kapali:['Kapalı',''], hata:['Hata','kirmizi'] };
+  const UR = { bagli:[L('Bağlı', 'Connected'),'yesil'], giris_gerekli:[L('Giriş gerekli', 'Login required'),'sari'], baslatiliyor:[L('Başlatılıyor', 'Starting'),'sari'], durdu:[L('Durdu', 'Stopped'),'sari'], kapali:[L('Kapalı', 'Off'),''], hata:[L('Hata', 'Error'),'kirmizi'] };
   const ur = UR[u.durum] || ['-',''];
   cipAyarla($('#uzakRozet'), ur[0], ur[1]);
   cipAyarla($('#ustUzak'), 'Uzaktan: ' + ur[0].toLowerCase(), ur[1]);
@@ -792,7 +996,7 @@ async function durumYukle() {
   $('#uzakLink').classList.toggle('gizli', !link);
   if (link) { $('#uzakLinkA').href = link; $('#uzakLinkMetin').textContent = link; }
   const adresler = (u.ipler || []).filter(ip => !ip.includes(':')).map(ip => `http://${ip}:${d.port}`).concat(u.ad ? [`http://${u.ad}:${d.port}`] : []);
-  $('#uzakIpler').innerHTML = adresler.map(a => `<div class="adres"><span>${kacis(a)}</span><button class="simge" data-kopyala="${kacis(a)}" title="Kopyala">${ik('kopya')}</button></div>`).join('');
+  $('#uzakIpler').innerHTML = adresler.map(a => `<div class="adres"><span>${kacis(a)}</span><button class="simge" data-kopyala="${kacis(a)}" title="${L('Kopyala', 'Copy')}">${ik('kopya')}</button></div>`).join('');
   $('#adresler').innerHTML = d.adresler.map(a => `<div class="satir"><div class="orta"><div class="ad" style="font-family:ui-monospace,Consolas,monospace;font-size:13.5px">${kacis(a.ip)}</div><div class="etiket">${kacis(a.arayuz)}</div></div><span class="cip">${kacis(a.tur)}</span></div>`).join('') +
     `<p class="etiket" style="margin:8px 0 0">Port ${d.port} (${kacis(d.dinleme)})</p>`;
 }
@@ -800,15 +1004,15 @@ async function durumYukle() {
 let gunZamanlayici = null;
 function gunGoster(g) {
   const calisiyor = g.asama === 'indiriliyor' || g.asama === 'kuruluyor';
-  $('#gunBilgi').innerHTML = 'Kurulu: <b style="color:var(--yazi)">v' + kacis(g.mevcut || '-') + '</b>' + (g.son ? ' · GitHub\'daki son: v' + kacis(g.son) : '') + (g.son_kontrol ? '<br>Son kontrol: ' + kacis(g.son_kontrol) : '');
+  $('#gunBilgi').innerHTML = L('Kurulu: <b style="color:var(--yazi)">v', 'Installed: <b style="color:var(--yazi)">v') + kacis(g.mevcut || '-') + '</b>' + (g.son ? L(' · GitHub\'daki son: v', ' · latest on GitHub: v') + kacis(g.son) : '') + (g.son_kontrol ? L('<br>Son kontrol: ', '<br>Last check: ') + kacis(g.son_kontrol) : '');
   $('#yeniRozet').classList.toggle('gizli', !g.yeni_var || g.asama === 'kuruldu');
   $('#gunKur').classList.toggle('gizli', !g.yeni_var || calisiyor || g.asama === 'kuruldu');
-  $('#gunKur').innerHTML = ik('indir') + (g.son ? 'v' + kacis(g.son) + ' sürümüne güncelle' : 'Güncelle');
+  $('#gunKur').innerHTML = ik('indir') + (g.son ? L('v' + kacis(g.son) + ' sürümüne güncelle', 'Update to v' + kacis(g.son)) : L('Güncelle', 'Update'));
   $('#gunKontrol').disabled = calisiyor;
   $('#yenidenBaslat').classList.toggle('gizli', g.asama !== 'kuruldu');
   $('#gunCubukKap').classList.toggle('gizli', g.ilerleme == null);
   $('#gunCubuk').style.width = (g.ilerleme || 0) + '%';
-  const m = g.mesaj || (g.yeni_var ? 'Yeni sürüm var.' : (g.son ? 'En son sürüm kurulu.' : ''));
+  const m = g.mesaj || (g.yeni_var ? L('Yeni sürüm var.', 'A new version is available.') : (g.son ? L('En son sürüm kurulu.', 'The latest version is installed.') : ''));
   $('#gunMesaj').textContent = m + (g.ilerleme != null ? ' %' + g.ilerleme : '');
   $('#gunMesaj').className = 'etiket ' + (g.asama === 'hata' ? 'kirmizi' : g.asama === 'kuruldu' ? 'yesil' : '');
   $('#gunNotlarKap').classList.toggle('gizli', !(g.yeni_var && g.notlar));
@@ -816,20 +1020,24 @@ function gunGoster(g) {
   clearTimeout(gunZamanlayici);
   if (calisiyor) gunZamanlayici = setTimeout(async () => { try { gunGoster(await (await api('/api/guncelleme')).json()); } catch (e) {} }, 1500);
 }
+$('#dilSec').onchange = async () => {
+  try { await postJson('/api/dil', { dil: $('#dilSec').value }); location.reload(); }
+  catch (e) { mesaj(L('Hata: ', 'Error: ') + e.message); }
+};
 $('#gunKontrol').onclick = async () => {
   $('#gunMesaj').textContent = 'Kontrol ediliyor...';
   try { gunGoster(await (await api('/api/guncelleme/kontrol', { method: 'POST' })).json()); }
   catch (h) { mesaj('Kontrol edilemedi: ' + h.message); try { gunGoster(await (await api('/api/guncelleme')).json()); } catch (e) {} }
 };
 $('#gunKur').onclick = async () => {
-  if (!confirm('Yeni sürüm indirilip Magisk ile kurulsun mu? Etkin olması için sonra telefonu yeniden başlatman gerekecek.')) return;
+  if (!confirm(L('Yeni sürüm indirilip Magisk ile kurulsun mu? Etkin olması için sonra telefonu yeniden başlatman gerekecek.', 'Download the new version and install it with Magisk? You will need to restart the phone afterwards to activate it.'))) return;
   try { await api('/api/guncelleme/kur', { method: 'POST' }); gunGoster(await (await api('/api/guncelleme')).json()); }
-  catch (h) { mesaj('Başlatılamadı: ' + h.message); }
+  catch (h) { mesaj(L('Başlatılamadı: ', 'Could not start: ') + h.message); }
 };
 $('#yenidenBaslat').onclick = async () => {
-  if (!confirm('Telefon yeniden başlatılsın mı? Panel 1-2 dakika açılmaz.')) return;
-  try { await api('/api/yeniden-baslat', { method: 'POST' }); mesaj('Yeniden başlatılıyor. 1-2 dakika sonra sayfayı yenile.'); }
-  catch (h) { mesaj('Yeniden başlatılamadı: ' + h.message); }
+  if (!confirm(L('Telefon yeniden başlatılsın mı? Panel 1-2 dakika açılmaz.', 'Restart the phone? The panel will be unavailable for 1-2 minutes.'))) return;
+  try { await api('/api/yeniden-baslat', { method: 'POST' }); mesaj(L('Yeniden başlatılıyor. 1-2 dakika sonra sayfayı yenile.', 'Restarting. Refresh the page in 1-2 minutes.')); }
+  catch (h) { mesaj(L('Yeniden başlatılamadı: ', 'Could not restart: ') + h.message); }
 };
 
 // ---------- Dosyalar ----------
@@ -851,7 +1059,7 @@ async function oynat(yolu) {
   const el = document.createElement(tur);
   el.controls = true; el.autoplay = true; el.preload = 'metadata'; el.setAttribute('playsinline', '');
   el.src = '/api/indir?gor=1&yol=' + encodeURIComponent(yolu);
-  el.onerror = () => { $('#oynaticiNot').textContent = 'Bu tarayıcı bu dosyayı oynatamıyor (kodek desteklenmiyor olabilir; örn. bazı MKV/H.265/AVI dosyaları). İndirip VLC gibi bir oynatıcıyla açabilir ya da dosyanın işlem menüsünden MP4 yapabilirsin.'; };
+  el.onerror = () => { $('#oynaticiNot').textContent = L('Bu tarayıcı bu dosyayı oynatamıyor (kodek desteklenmiyor olabilir; örn. bazı MKV/H.265/AVI dosyaları). İndirip VLC gibi bir oynatıcıyla açabilir ya da dosyanın işlem menüsünden MP4 yapabilirsin.', 'This browser cannot play this file (the codec may not be supported, e.g. some MKV/H.265/AVI files). You can download it and open it in a player like VLC, or turn it into MP4 from the file\'s action menu.'); };
   $('#oynaticiYer').replaceChildren(el);
   $('#oynaticiAd').textContent = ad;
   $('#oynaticiNot').textContent = '';
@@ -881,13 +1089,13 @@ async function dosyaYukle() {
   if (araYap._acik) { araYap._acik = false; $('#araKutu').value = ''; }
   const d = await (await api('/api/dosyalar?yol=' + encodeURIComponent(yol))).json();
   const parcalar = yol.split('/').filter(Boolean);
-  let h = `<a href="#" data-git="">${ik('ev', 'width:15px;height:15px;vertical-align:-2px')} Sunucu</a>`, acc = '';
+  let h = `<a href="#" data-git="">${ik('ev', 'width:15px;height:15px;vertical-align:-2px')} ${L('Sunucu', 'Server')}</a>`, acc = '';
   parcalar.forEach(p => { acc += (acc ? '/' : '') + p; h += `<span class="ayrac">/</span><a href="#" data-git="${kacis(acc)}">${kacis(p)}</a>`; });
   $('#yolCubugu').innerHTML = h;
   const tam = ad => (yol ? yol + '/' : '') + ad;
-  const ust = parcalar.length ? `<div class="satir"><div class="tas">${ik('geri')}</div><div class="orta"><a href="#" class="ad" style="color:inherit;text-decoration:none" data-git="${kacis(parcalar.slice(0, -1).join('/'))}">Üst klasör</a></div></div>` : '';
+  const ust = parcalar.length ? `<div class="satir"><div class="tas">${ik('geri')}</div><div class="orta"><a href="#" class="ad" style="color:inherit;text-decoration:none" data-git="${kacis(parcalar.slice(0, -1).join('/'))}">${L('Üst klasör', 'Parent folder')}</a></div></div>` : '';
   const sirali = [...d.girdiler].sort((a, b) => (b.klasor - a.klasor) || a.ad.localeCompare(b.ad, 'tr'));
-  $('#liste').innerHTML = ust + (sirali.length ? sirali.map(g => satirHtml(g, tam(g.ad), g.klasor ? 'Klasör' : boyut(g.boyut))).join('') : `<div class="bos">${ik('klasor')}Klasör boş</div>`);
+  $('#liste').innerHTML = ust + (sirali.length ? sirali.map(g => satirHtml(g, tam(g.ad), g.klasor ? L('Klasör', 'Folder') : boyut(g.boyut))).join('') : `<div class="bos">${ik('klasor')}${L('Klasör boş', 'Folder is empty')}</div>`);
   islemYukle().catch(() => {});
   paylasYukle().catch(() => {});
 }
@@ -895,41 +1103,41 @@ function satirHtml(g, t, alt) {
     return `<div class="satir">${tas(g.ad, g.klasor, t)}
       <div class="orta"><div class="ad">${g.klasor ? `<a href="#" data-git="${kacis(t)}">${kacis(g.ad)}</a>` : `<a href="/api/indir?yol=${encodeURIComponent(t)}">${kacis(g.ad)}</a>`}</div>
         <div class="etiket">${alt}</div></div>
-      <div class="islem">${!g.klasor && medyaTuru(g.ad) ? `<button class="simge" data-oynat="${kacis(t)}" title="Oynat">${ik('oynat')}</button>` : ''}${!g.klasor && gosterilir(g.ad) ? `<a class="dugme simge" target="_blank" rel="noopener" title="Aç" href="/api/indir?gor=1&yol=${encodeURIComponent(t)}">${ik('ac')}</a>` : ''}${!g.klasor ? `<a class="dugme simge" title="İndir" href="/api/indir?yol=${encodeURIComponent(t)}">${ik('indir')}</a>` : ''}${!g.klasor && tgHazir() ? `<button class="simge" data-tg-gonder="${kacis(t)}" title="Telegram'a gönder">${ik('gonder')}</button>` : ''}<button class="simge" data-islem="${kacis(t)}" data-klasor="${g.klasor ? 1 : 0}" title="Aç, sıkıştır, dönüştür">${ik('liste')}</button><button class="simge tehlike" data-sil="${kacis(t)}" title="Sil">${ik('cop')}</button></div></div>`;
+      <div class="islem">${!g.klasor && medyaTuru(g.ad) ? `<button class="simge" data-oynat="${kacis(t)}" title="${L('Oynat', 'Play')}">${ik('oynat')}</button>` : ''}${!g.klasor && gosterilir(g.ad) ? `<a class="dugme simge" target="_blank" rel="noopener" title="${L('Aç', 'Open')}" href="/api/indir?gor=1&yol=${encodeURIComponent(t)}">${ik('ac')}</a>` : ''}${!g.klasor ? `<a class="dugme simge" title="${L('İndir', 'Download')}" href="/api/indir?yol=${encodeURIComponent(t)}">${ik('indir')}</a>` : ''}${!g.klasor && tgHazir() ? `<button class="simge" data-tg-gonder="${kacis(t)}" title="${L('Telegram\'a gönder', 'Send to Telegram')}">${ik('gonder')}</button>` : ''}<button class="simge" data-islem="${kacis(t)}" data-klasor="${g.klasor ? 1 : 0}" title="${L('Aç, sıkıştır, dönüştür', 'Extract, compress, convert')}">${ik('liste')}</button><button class="simge tehlike" data-sil="${kacis(t)}" title="${L('Sil', 'Delete')}">${ik('cop')}</button></div></div>`;
 }
 
 // ---------- Arama ----------
 let araZaman = null, araNo = 0;
 async function araYap() {
   const q = $('#araKutu').value.trim();
-  if (q.length < 2) { if (araYap._acik) { araYap._acik = false; dosyaYukle().catch(h => mesaj('Hata: ' + h.message)); } return; }
+  if (q.length < 2) { if (araYap._acik) { araYap._acik = false; dosyaYukle().catch(h => mesaj(L('Hata: ', 'Error: ') + h.message)); } return; }
   const no = ++araNo;
   const r = await (await api('/api/ara?q=' + encodeURIComponent(q) + '&yol=' + encodeURIComponent(yol))).json();
   if (no !== araNo) return;
   araYap._acik = true;
-  const ust = `<div class="satir"><div class="tas">${ik('liste')}</div><div class="orta"><div class="ad">"${kacis(q)}" için ${r.sonuc.length}${r.fazla ? '+' : ''} sonuç</div><div class="etiket">${yol ? kacis(yol) + ' ve altında' : 'Tüm Sunucu klasöründe'}${r.fazla ? ' · çok sonuç var, aramayı daralt' : ''}</div></div><div class="islem"><button class="simge" id="araTemizle" title="Aramayı kapat">${ik('x')}</button></div></div>`;
+  const ust = `<div class="satir"><div class="tas">${ik('liste')}</div><div class="orta"><div class="ad">${L(`"${kacis(q)}" için ${r.sonuc.length}${r.fazla ? '+' : ''} sonuç`, `${r.sonuc.length}${r.fazla ? '+' : ''} results for "${kacis(q)}"`)}</div><div class="etiket">${yol ? kacis(yol) + L(' ve altında', ' and below') : L('Tüm Sunucu klasöründe', 'In the whole Server folder')}${r.fazla ? L(' · çok sonuç var, aramayı daralt', ' · too many results, narrow the search') : ''}</div></div><div class="islem"><button class="simge" id="araTemizle" title="${L('Aramayı kapat', 'Close search')}">${ik('x')}</button></div></div>`;
   $('#liste').innerHTML = ust + (r.sonuc.length ? r.sonuc.map(g => {
     const klasor = g.yol.split('/').slice(0, -1).join('/');
-    return satirHtml(g, g.yol, `${g.klasor ? 'Klasör' : boyut(g.boyut)} · <a href="#" data-git="${kacis(klasor)}">${kacis(klasor || 'Sunucu')}</a>`);
-  }).join('') : `<div class="bos">${ik('liste')}Bulunamadı</div>`);
+    return satirHtml(g, g.yol, `${g.klasor ? L('Klasör', 'Folder') : boyut(g.boyut)} · <a href="#" data-git="${kacis(klasor)}">${kacis(klasor || 'Sunucu')}</a>`);
+  }).join('') : `<div class="bos">${ik('liste')}${L('Bulunamadı', 'Not found')}</div>`);
 }
-$('#araKutu').addEventListener('input', () => { clearTimeout(araZaman); araZaman = setTimeout(() => araYap().catch(h => mesaj('Hata: ' + h.message)), 350); });
+$('#araKutu').addEventListener('input', () => { clearTimeout(araZaman); araZaman = setTimeout(() => araYap().catch(h => mesaj(L('Hata: ', 'Error: ') + h.message)), 350); });
 $('#araKutu').addEventListener('keydown', e => { if (e.key === 'Escape') { $('#araKutu').value = ''; araYap(); } });
 $('#liste').addEventListener('click', e => { if (e.target.closest('#araTemizle')) { $('#araKutu').value = ''; araYap(); } });
 
 // ---------- Paylaşım linkleri ----------
 const paylasLink = a => location.origin + '/p/' + a;
-function kalanSure(bitis) { const s = bitis - Date.now() / 1000; return s > 86400 ? Math.round(s / 86400) + ' gün' : s > 3600 ? Math.round(s / 3600) + ' saat' : Math.max(1, Math.round(s / 60)) + ' dk'; }
+function kalanSure(bitis) { const s = bitis - Date.now() / 1000; return s > 86400 ? Math.round(s / 86400) + L(' gün', ' days') : s > 3600 ? Math.round(s / 3600) + L(' saat', ' h') : Math.max(1, Math.round(s / 60)) + L(' dk', ' min'); }
 async function paylasYukle() {
   const l = (await (await api('/api/paylasimlar')).json()).liste || [];
   $('#paylasKart').classList.toggle('gizli', !l.length);
   $('#paylasListe').innerHTML = l.map(p => `<div class="satir"><div class="tas">${ik('link')}</div><div class="orta"><div class="ad">${kacis(p.yol.split('/').pop())}</div>
-    <div class="etiket">${p.var ? '' : '<span class="kirmizi">dosya artık yok · </span>'}${kalanSure(p.bitis)} kaldı · ${p.indirme} kez açıldı</div></div>
-    <div class="islem"><button class="simge" data-kopyala="${kacis(paylasLink(p.anahtar))}" title="Linki kopyala">${ik('kopya')}</button><button class="simge tehlike" data-paylas-sil="${kacis(p.anahtar)}" title="Linki kapat">${ik('x')}</button></div></div>`).join('');
+    <div class="etiket">${p.var ? '' : L('<span class="kirmizi">dosya artık yok · </span>', '<span class="kirmizi">file no longer exists · </span>')}${L(`${kalanSure(p.bitis)} kaldı · ${p.indirme} kez açıldı`, `${kalanSure(p.bitis)} left · opened ${p.indirme} times`)}</div></div>
+    <div class="islem"><button class="simge" data-kopyala="${kacis(paylasLink(p.anahtar))}" title="${L('Linki kopyala', 'Copy link')}">${ik('kopya')}</button><button class="simge tehlike" data-paylas-sil="${kacis(p.anahtar)}" title="${L('Linki kapat', 'Close link')}">${ik('x')}</button></div></div>`).join('');
 }
 $('#paylasListe').onclick = async e => {
   const b = e.target.closest('[data-paylas-sil]'); if (!b) return;
-  try { await postJson('/api/paylas/sil', { anahtar: b.dataset.paylasSil }); mesaj('Link kapatıldı'); paylasYukle(); } catch (h) { mesaj('Hata: ' + h.message); }
+  try { await postJson('/api/paylas/sil', { anahtar: b.dataset.paylasSil }); mesaj(L('Link kapatıldı', 'Link closed')); paylasYukle(); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
 };
 
 // ---------- Dosya işlemleri (arşiv, dönüştürme) ----------
@@ -941,16 +1149,16 @@ function islemAc(yolu, klasor) {
   const ad = yolu.split('/').pop();
   $('#islemBaslik').textContent = ad;
   let h = '';
-  if (!klasor && arsivMi(ad)) h += `<div class="form" style="margin-bottom:10px"><label class="alan-ad">Şifre <span class="etiket">(şifreli arşivse)</span><input type="password" id="islemSifre" autocomplete="off"></label>
-    <div class="araclar"><button class="birincil" data-islem-tur="ac">${ik('klasor')}Klasöre aç</button></div><p class="etiket" style="margin:0">Yanına "${kacis(ad.replace(/(\.tar)?\.[^.]+$/i, ''))}" klasörü açılır; var olan dosyaların üstüne yazılmaz.</p></div>`;
-  if (!klasor && medyaTuru(ad) === 'video') h += `<div class="araclar" style="margin-bottom:10px"><button data-islem-tur="mp4">${ik('film')}MP4'e çevir (her yerde oynar)</button><button data-islem-tur="720p">${ik('film')}720p'ye küçült</button><button data-islem-tur="mp3">${ik('muzik')}Sesini MP3 yap</button></div>
-    <p class="etiket" style="margin:0 0 10px">Dönüştürme telefonun işlemcisinde yapılır; uzun videolarda sürebilir. Asıl dosya silinmez.</p>`;
-  if (!klasor && medyaTuru(ad) === 'audio' && uzanti(ad) !== 'mp3') h += `<div class="araclar" style="margin-bottom:10px"><button data-islem-tur="mp3">${ik('muzik')}MP3'e çevir</button></div>`;
-  h += `<div class="araclar"><button data-islem-tur="zip">${ik('klasor-arti')}Zip yap</button><button data-islem-tur="7z">${ik('klasor-arti')}7z yap (daha küçük)</button></div>`;
-  if (!klasor) h += `<div class="araclar" style="margin-top:10px"><select class="secim" id="paylasSure" style="width:auto"><option value="1">1 saat</option><option value="24" selected>1 gün</option><option value="168">7 gün</option><option value="720">30 gün</option></select><button data-islem-tur="paylas">${ik('link')}Paylaşım linki oluştur</button></div><div id="paylasSonuc"></div>`;
+  if (!klasor && arsivMi(ad)) h += `<div class="form" style="margin-bottom:10px"><label class="alan-ad">${L('Şifre', 'Password')} <span class="etiket">${L('(şifreli arşivse)', '(if the archive is encrypted)')}</span><input type="password" id="islemSifre" autocomplete="off"></label>
+    <div class="araclar"><button class="birincil" data-islem-tur="ac">${ik('klasor')}${L('Klasöre aç', 'Extract to a folder')}</button></div><p class="etiket" style="margin:0">${L(`Yanına "${kacis(ad.replace(/(\.tar)?\.[^.]+$/i, ''))}" klasörü açılır; var olan dosyaların üstüne yazılmaz.`, `A "${kacis(ad.replace(/(\.tar)?\.[^.]+$/i, ''))}" folder is created next to it; existing files are not overwritten.`)}</p></div>`;
+  if (!klasor && medyaTuru(ad) === 'video') h += `<div class="araclar" style="margin-bottom:10px"><button data-islem-tur="mp4">${ik('film')}${L('MP4\'e çevir (her yerde oynar)', 'Convert to MP4 (plays everywhere)')}</button><button data-islem-tur="720p">${ik('film')}${L('720p\'ye küçült', 'Shrink to 720p')}</button><button data-islem-tur="mp3">${ik('muzik')}${L('Sesini MP3 yap', 'Make its audio MP3')}</button></div>
+    <p class="etiket" style="margin:0 0 10px">${L('Dönüştürme telefonun işlemcisinde yapılır; uzun videolarda sürebilir. Asıl dosya silinmez.', 'Conversion runs on the phone\'s processor; long videos can take a while. The original file is not deleted.')}</p>`;
+  if (!klasor && medyaTuru(ad) === 'audio' && uzanti(ad) !== 'mp3') h += `<div class="araclar" style="margin-bottom:10px"><button data-islem-tur="mp3">${ik('muzik')}${L('MP3\'e çevir', 'Convert to MP3')}</button></div>`;
+  h += `<div class="araclar"><button data-islem-tur="zip">${ik('klasor-arti')}${L('Zip yap', 'Make zip')}</button><button data-islem-tur="7z">${ik('klasor-arti')}${L('7z yap (daha küçük)', 'Make 7z (smaller)')}</button></div>`;
+  if (!klasor) h += `<div class="araclar" style="margin-top:10px"><select class="secim" id="paylasSure" style="width:auto"><option value="1">${L('1 saat', '1 hour')}</option><option value="24" selected>${L('1 gün', '1 day')}</option><option value="168">${L('7 gün', '7 days')}</option><option value="720">${L('30 gün', '30 days')}</option></select><button data-islem-tur="paylas">${ik('link')}${L('Paylaşım linki oluştur', 'Create a share link')}</button></div><div id="paylasSonuc"></div>`;
   h += bulutDurum && bulutDurum.bagli
-    ? `<div class="araclar" style="margin-top:10px"><button data-islem-tur="yukle">${ik('bulut')}Buluta yükle</button><button data-islem-tur="tasi">${ik('bulut')}Buluta taşı (telefondan sil)</button></div><p class="etiket" style="margin:6px 0 0">Gider: bulut/${kacis(bulutDurum.klasor)}/${kacis(ad)} · Taşıda dosya ancak yükleme tamamlanınca silinir.</p>`
-    : `<p class="etiket" style="margin:10px 0 0">Buluta yüklemek için aşağıdaki <b>Bulut</b> kartından hesabını bağla.</p>`;
+    ? `<div class="araclar" style="margin-top:10px"><button data-islem-tur="yukle">${ik('bulut')}${L('Buluta yükle', 'Upload to the cloud')}</button><button data-islem-tur="tasi">${ik('bulut')}${L('Buluta taşı (telefondan sil)', 'Move to the cloud (delete from the phone)')}</button></div><p class="etiket" style="margin:6px 0 0">${L('Gider: bulut/', 'Goes to: cloud/')}${kacis(bulutDurum.klasor)}/${kacis(ad)} ${L('· Taşıda dosya ancak yükleme tamamlanınca silinir.', '· With Move, the file is deleted only after the upload finishes.')}</p>`
+    : `<p class="etiket" style="margin:10px 0 0">${L('Buluta yüklemek için aşağıdaki', 'To upload to the cloud, connect your account in the')} <b>${L('Bulut', 'Cloud')}</b> ${L('kartından hesabını bağla.', 'card below.')}</p>`;
   $('#islemSecenek').innerHTML = h;
   $('#islemKart').classList.remove('gizli');
   $('#islemKart').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -966,15 +1174,15 @@ $('#islemSecenek').onclick = async e => {
     else if (tur === 'paylas') {
       const p = await (await postJson('/api/paylas', { yol: islemYol, saat: +$('#paylasSure').value })).json();
       const link = paylasLink(p.anahtar);
-      $('#paylasSonuc').innerHTML = `<div class="form" style="margin-top:8px"><input type="text" readonly value="${kacis(link)}" onclick="this.select()"><div class="araclar"><button data-kopyala="${kacis(link)}">${ik('kopya')}Kopyala</button></div><p class="etiket" style="margin:0">${kalanSure(p.bitis)} geçerli. Linki alan herkes bu dosyayı şifresiz indirebilir.</p></div>`;
+      $('#paylasSonuc').innerHTML = `<div class="form" style="margin-top:8px"><input type="text" readonly value="${kacis(link)}" onclick="this.select()"><div class="araclar"><button data-kopyala="${kacis(link)}">${ik('kopya')}${L('Kopyala', 'Copy')}</button></div><p class="etiket" style="margin:0">${kalanSure(p.bitis)} ${L('geçerli. Linki alan herkes bu dosyayı şifresiz indirebilir.', 'valid. Anyone with the link can download this file without a password.')}</p></div>`;
       kopyala(link); paylasYukle().catch(() => {});
       return;
     }
     else await postJson('/api/islem/donustur', { yol: islemYol, tur });
-    $('#islemKart').classList.add('gizli'); mesaj('İş başladı'); islemYukle();
-  } catch (h) { mesaj('Hata: ' + h.message); }
+    $('#islemKart').classList.add('gizli'); mesaj(L('İş başladı', 'Job started')); islemYukle();
+  } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
 };
-const ISLEM_DURUM = { sirada: ['Sırada', 'sari'], calisiyor: ['Çalışıyor', 'mavi'], bitti: ['Bitti', 'yesil'], hata: ['Hata', 'kirmizi'], iptal: ['İptal', ''] };
+const ISLEM_DURUM = { sirada: [L('Sırada', 'Queued'), 'sari'], calisiyor: [L('Çalışıyor', 'Running'), 'mavi'], bitti: [L('Bitti', 'Done'), 'yesil'], hata: [L('Hata', 'Error'), 'kirmizi'], iptal: [L('İptal', 'Cancelled'), ''] };
 async function islemYukle() {
   const r = await (await api('/api/islemler')).json();
   const l = r.liste || [];
@@ -984,10 +1192,10 @@ async function islemYukle() {
     const suren = i.durum === 'calisiyor' || i.durum === 'sirada';
     const klasor = i.cikti ? i.cikti.split('/').slice(0, -1).join('/') : '';
     return `<div class="satir" style="display:block"><div class="araclar" style="justify-content:space-between"><div class="ad">${kacis(i.ad)}</div>
-      <span class="araclar"><span class="cip ${st[1]}"><span class="nokta"></span><span>${st[0]}${i.durum === 'calisiyor' && i.yuzde != null ? ' %' + i.yuzde : ''}</span></span>${suren ? `<button class="simge tehlike" data-islem-iptal="${kacis(i.id)}" title="İptal">${ik('x')}</button>` : ''}</span></div>
+      <span class="araclar"><span class="cip ${st[1]}"><span class="nokta"></span><span>${st[0]}${i.durum === 'calisiyor' && i.yuzde != null ? ' %' + i.yuzde : ''}</span></span>${suren ? `<button class="simge tehlike" data-islem-iptal="${kacis(i.id)}" title="${L('İptal', 'Cancel')}">${ik('x')}</button>` : ''}</span></div>
       ${i.durum === 'calisiyor' ? `<div class="cubuk akar"><div style="width:${i.yuzde || 0}%"></div></div>` : ''}
       ${i.hata ? `<div class="etiket kirmizi">${kacis(i.hata)}</div>` : ''}
-      ${i.durum === 'bitti' && i.cikti ? `<div class="etiket">Çıktı: <a href="#" data-git="${kacis(klasor)}">${kacis(i.cikti)}</a></div>` : ''}</div>`;
+      ${i.durum === 'bitti' && i.cikti ? `<div class="etiket">${L('Çıktı', 'Output')}: <a href="#" data-git="${kacis(klasor)}">${kacis(i.cikti)}</a></div>` : ''}</div>`;
   }).join('');
   const suren = l.some(i => i.durum === 'calisiyor' || i.durum === 'sirada');
   clearTimeout(islemZaman);
@@ -997,79 +1205,79 @@ async function islemYukle() {
 }
 $('#islemListe').onclick = async e => {
   const b = e.target.closest('[data-islem-iptal]'); if (!b) return;
-  try { await postJson('/api/islem/iptal', { id: b.dataset.islemIptal }); islemYukle(); } catch (h) { mesaj('Hata: ' + h.message); }
+  try { await postJson('/api/islem/iptal', { id: b.dataset.islemIptal }); islemYukle(); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
 };
 // ---------- Bulut (rclone) ----------
 let bulutDurum = null;
 async function bulutYukle() {
   const b = bulutDurum = await (await api('/api/bulut')).json();
-  const TUR = { drive: 'Google Drive', onedrive: 'OneDrive', mega: 'Mega', webdav: 'WebDAV', dropbox: 'Dropbox', s3: 'S3', local: 'Yerel klasör' };
-  $('#bulutCip').innerHTML = b.bagli ? `<span class="cip yesil"><span class="nokta"></span><span>Bağlı</span></span>` : `<span class="cip"><span class="nokta"></span><span>Bağlı değil</span></span>`;
-  if (!b.program) { $('#bulutIcerik').innerHTML = 'rclone programı modülde yok. Modülü güncelleyip telefonu yeniden başlat.'; return; }
+  const TUR = { drive: 'Google Drive', onedrive: 'OneDrive', mega: 'Mega', webdav: 'WebDAV', dropbox: 'Dropbox', s3: 'S3', local: L('Yerel klasör', 'Local folder') };
+  $('#bulutCip').innerHTML = b.bagli ? `<span class="cip yesil"><span class="nokta"></span><span>${L('Bağlı', 'Connected')}</span></span>` : `<span class="cip"><span class="nokta"></span><span>${L('Bağlı değil', 'Not connected')}</span></span>`;
+  if (!b.program) { $('#bulutIcerik').innerHTML = L('rclone programı modülde yok. Modülü güncelleyip telefonu yeniden başlat.', 'The rclone program is not in the module. Update the module and restart the phone.'); return; }
   if (b.bagli) {
     $('#bulutIcerik').innerHTML = `<div class="form">
-      <div>Bağlı hesap: <b>${kacis(TUR[b.tur] || b.tur)}</b> · <a href="#" id="bulutAlan">kalan alanı göster</a> <span id="bulutAlanMetin"></span></div>
-      <label class="alan-ad">Yüklemeler bu klasöre gider<input type="text" id="bulutKlasor" value="${kacis(b.klasor)}" autocomplete="off"></label>
-      <div class="araclar"><button id="bulutKlasorKaydet">Klasörü kaydet</button><button class="tehlike" id="bulutKopar">${ik('x')}Bağlantıyı kaldır</button></div>
-      <p class="etiket" style="margin:0">Yüklemek için yukarıdaki listede dosyanın yanındaki işlem düğmesine bas → <b>Buluta yükle</b>. Yüklemeler arşiv ve dönüştürme işlerini beklemez, ayrı sırada gider.</p></div>`;
+      <div>${L('Bağlı hesap:', 'Connected account:')} <b>${kacis(TUR[b.tur] || b.tur)}</b> · <a href="#" id="bulutAlan">${L('kalan alanı göster', 'show remaining space')}</a> <span id="bulutAlanMetin"></span></div>
+      <label class="alan-ad">${L('Yüklemeler bu klasöre gider', 'Uploads go to this folder')}<input type="text" id="bulutKlasor" value="${kacis(b.klasor)}" autocomplete="off"></label>
+      <div class="araclar"><button id="bulutKlasorKaydet">${L('Klasörü kaydet', 'Save folder')}</button><button class="tehlike" id="bulutKopar">${ik('x')}${L('Bağlantıyı kaldır', 'Remove connection')}</button></div>
+      <p class="etiket" style="margin:0">${L('Yüklemek için yukarıdaki listede dosyanın yanındaki işlem düğmesine bas →', 'To upload, press the action button next to a file in the list above →')} <b>${L('Buluta yükle', 'Upload to the cloud')}</b>${L('. Yüklemeler arşiv ve dönüştürme işlerini beklemez, ayrı sırada gider.', '. Uploads do not wait for archive and conversion jobs; they go in a separate queue.')}</p></div>`;
     return;
   }
   $('#bulutIcerik').innerHTML = `<div class="form">
-    <div><b>1.</b> <button class="birincil" id="bulutGoogle">${ik('bulut')}Google Drive'ı bağla</button> <span id="bulutBag"></span></div>
-    <div><b>2.</b> Google'da hesabını seçip izin ver. Sonra açılan sayfa <i>"bağlanılamıyor"</i> der; bu normal. O sayfanın <b>adres çubuğundaki adresi</b> (<code>http://127.0.0.1:53682/?state=…</code>) kopyala.</div>
-    <label class="alan-ad"><span><b>3.</b> Buraya yapıştır <span class="etiket">(başka bulut için: bilgisayardaki <code>rclone config</code> bölümünü ya da <code>rclone authorize</code> anahtarını da yapıştırabilirsin)</span></span><textarea id="bulutMetin" rows="3" autocomplete="off" spellcheck="false"></textarea></label>
-    <div class="araclar"><button class="birincil" id="bulutBagla">Bağla</button></div>
-    <p class="etiket" style="margin:0">Hazır araç: rclone. Bağlantı bilgisi yalnız telefonda (veri/rclone.conf) durur.</p></div>`;
+    <div><b>1.</b> <button class="birincil" id="bulutGoogle">${ik('bulut')}${L('Google Drive\'ı bağla', 'Connect Google Drive')}</button> <span id="bulutBag"></span></div>
+    <div><b>2.</b> ${L('Google\'da hesabını seçip izin ver. Sonra açılan sayfa', 'Choose your account in Google and allow access. The page that opens next will say')} <i>${L('"bağlanılamıyor"', '"can\'t connect"')}</i> ${L('der; bu normal. O sayfanın', '; that is normal. Copy the')} <b>${L('adres çubuğundaki adresi', 'address in the address bar')}</b> (<code>http://127.0.0.1:53682/?state=…</code>${L(') kopyala.', ') of that page.')}</div>
+    <label class="alan-ad"><span><b>3.</b> ${L('Buraya yapıştır', 'Paste here')} <span class="etiket">${L('(başka bulut için: bilgisayardaki', '(for another cloud: you can also paste the')} <code>${L('rclone config', 'rclone config')}</code> ${L('bölümünü ya da', 'section from the computer or the')} <code>${L('rclone authorize', 'rclone authorize')}</code> ${L('anahtarını da yapıştırabilirsin)', 'key)')}</span></span><textarea id="bulutMetin" rows="3" autocomplete="off" spellcheck="false"></textarea></label>
+    <div class="araclar"><button class="birincil" id="bulutBagla">${L('Bağla', 'Connect')}</button></div>
+    <p class="etiket" style="margin:0">${L('Hazır araç: rclone. Bağlantı bilgisi yalnız telefonda (veri/rclone.conf) durur.', 'Ready-made tool: rclone. The connection info stays only on the phone (veri/rclone.conf).')}</p></div>`;
 }
 $('#bulutIcerik').onclick = async e => {
   const b = e.target.closest('button, a'); if (!b) return;
   try {
     if (b.id === 'bulutGoogle') {
-      b.disabled = true; $('#bulutBag').textContent = 'hazırlanıyor…';
-      try { const r = await (await postJson('/api/bulut/google')).json(); $('#bulutBag').innerHTML = `→ <a href="${kacis(r.adres)}" target="_blank" rel="noopener noreferrer">Google'da izin ver</a>`; }
+      b.disabled = true; $('#bulutBag').textContent = L('hazırlanıyor…', 'preparing…');
+      try { const r = await (await postJson('/api/bulut/google')).json(); $('#bulutBag').innerHTML = `→ <a href="${kacis(r.adres)}" target="_blank" rel="noopener noreferrer">${L('Google\'da izin ver', 'Allow in Google')}</a>`; }
       finally { b.disabled = false; }
     } else if (b.id === 'bulutBagla') {
-      const metin = $('#bulutMetin').value.trim(); if (!metin) { mesaj('Önce adresi yapıştır'); return; }
+      const metin = $('#bulutMetin').value.trim(); if (!metin) { mesaj(L('Önce adresi yapıştır', 'Paste the address first')); return; }
       b.disabled = true;
-      try { const r = await (await postJson('/api/bulut/bagla', { metin })).json(); mesaj('Bulut bağlandı: ' + r.tur); await bulutYukle(); }
+      try { const r = await (await postJson('/api/bulut/bagla', { metin })).json(); mesaj(L('Bulut bağlandı: ', 'Cloud connected: ') + r.tur); await bulutYukle(); }
       finally { b.disabled = false; }
     } else if (b.id === 'bulutKopar') {
-      if (!confirm('Bulut bağlantısı kaldırılsın mı? Buluttaki dosyalara dokunulmaz.')) return;
+      if (!confirm(L('Bulut bağlantısı kaldırılsın mı? Buluttaki dosyalara dokunulmaz.', 'Remove the cloud connection? Files in the cloud are not touched.'))) return;
       await postJson('/api/bulut/kopar'); await bulutYukle();
     } else if (b.id === 'bulutKlasorKaydet') {
-      const r = await (await postJson('/api/bulut/klasor', { klasor: $('#bulutKlasor').value })).json(); mesaj('Klasör: ' + r.klasor); await bulutYukle();
+      const r = await (await postJson('/api/bulut/klasor', { klasor: $('#bulutKlasor').value })).json(); mesaj(L('Klasör: ', 'Folder: ') + r.klasor); await bulutYukle();
     } else if (b.id === 'bulutAlan') {
-      e.preventDefault(); $('#bulutAlanMetin').textContent = 'soruluyor…';
-      try { const h = await (await api('/api/bulut/hesap')).json(); $('#bulutAlanMetin').textContent = h.bos != null ? `· boş ${boyut(h.bos)}${h.toplam ? ' / ' + boyut(h.toplam) : ''}` : '· bulut alan bilgisi vermiyor'; }
+      e.preventDefault(); $('#bulutAlanMetin').textContent = L('soruluyor…', 'asking…');
+      try { const h = await (await api('/api/bulut/hesap')).json(); $('#bulutAlanMetin').textContent = h.bos != null ? `${L('· boş', '· free')} ${boyut(h.bos)}${h.toplam ? ' / ' + boyut(h.toplam) : ''}` : L('· bulut alan bilgisi vermiyor', '· the cloud does not report space info'); }
       catch (h) { $('#bulutAlanMetin').textContent = '· ' + h.message; }
     }
-  } catch (h) { mesaj('Hata: ' + h.message); }
+  } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
 };
-$('#islemTemizle').onclick = async () => { try { await postJson('/api/islem/temizle'); islemYukle(); } catch (h) { mesaj('Hata: ' + h.message); } };
+$('#islemTemizle').onclick = async () => { try { await postJson('/api/islem/temizle'); islemYukle(); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); } };
 
 document.addEventListener('click', async e => {
   const kp = e.target.closest('[data-kopyala]');
   if (kp) { kopyala(kp.dataset.kopyala); return; }
   const git = e.target.closest('[data-git]');
-  if (git) { e.preventDefault(); yol = git.dataset.git; dosyaYukle().catch(h => mesaj('Hata: ' + h.message)); return; }
+  if (git) { e.preventDefault(); yol = git.dataset.git; dosyaYukle().catch(h => mesaj(L('Hata: ', 'Error: ') + h.message)); return; }
   const oy = e.target.closest('[data-oynat]');
   if (oy) { oynat(oy.dataset.oynat); return; }
   const isl = e.target.closest('[data-islem]');
   if (isl) { islemAc(isl.dataset.islem, isl.dataset.klasor === '1'); return; }
   const sil = e.target.closest('[data-sil]');
   if (sil) {
-    if (!confirm(sil.dataset.sil + ' silinsin mi? Klasörse içindekilerle birlikte silinir.')) return;
+    if (!confirm(sil.dataset.sil + L(' silinsin mi? Klasörse içindekilerle birlikte silinir.', ' — delete it? If it is a folder, everything inside is deleted too.'))) return;
     try { await postJson('/api/sil', { yol: sil.dataset.sil }); mesaj('Silindi'); dosyaYukle(); }
     catch (h) { mesaj('Silinemedi: ' + h.message); }
   }
 });
 
 $('#klasorYap').onclick = async () => {
-  const ad = prompt('Klasör adı:'); if (!ad) return;
+  const ad = prompt(L('Klasör adı:', 'Folder name:')); if (!ad) return;
   try { await postJson('/api/klasor', { yol, ad }); dosyaYukle(); }
-  catch (h) { mesaj('Oluşturulamadı: ' + h.message); }
+  catch (h) { mesaj(L('Oluşturulamadı: ', 'Could not create: ') + h.message); }
 };
-$('#yenile').onclick = () => dosyaYukle().catch(h => mesaj('Hata: ' + h.message));
+$('#yenile').onclick = () => dosyaYukle().catch(h => mesaj(L('Hata: ', 'Error: ') + h.message));
 
 function dosyalariYukle(dosyalar) {
   if (!dosyalar.length) return;
@@ -1078,10 +1286,10 @@ function dosyalariYukle(dosyalar) {
   const cubuk = $('#yuklemeCubuk');
   x.open('POST', '/api/yukle?yol=' + encodeURIComponent(yol));
   cubuk.classList.remove('gizli'); cubuk.classList.add('akar');
-  x.upload.onprogress = p => { if (p.lengthComputable) { const y = Math.round(p.loaded / p.total * 100); cubuk.firstElementChild.style.width = y + '%'; $('#ilerleme').textContent = 'Yükleniyor: %' + y + ' · ' + boyut(p.loaded) + ' / ' + boyut(p.total); } };
+  x.upload.onprogress = p => { if (p.lengthComputable) { const y = Math.round(p.loaded / p.total * 100); cubuk.firstElementChild.style.width = y + '%'; $('#ilerleme').textContent = L('Yükleniyor: %', 'Uploading: %') + y + ' · ' + boyut(p.loaded) + ' / ' + boyut(p.total); } };
   const bitir = () => { cubuk.classList.add('gizli'); cubuk.firstElementChild.style.width = 0; $('#ilerleme').textContent = ''; $('#dosyaSec').value = ''; };
-  x.onload = () => { bitir(); if (x.status === 200) { mesaj('Yüklendi'); dosyaYukle(); } else { let h = x.status; try { h = JSON.parse(x.responseText).hata; } catch (_) {} mesaj('Yüklenemedi: ' + h); } };
-  x.onerror = () => { bitir(); mesaj('Bağlantı koptu'); };
+  x.onload = () => { bitir(); if (x.status === 200) { mesaj(L('Yüklendi', 'Uploaded')); dosyaYukle(); } else { let h = x.status; try { h = JSON.parse(x.responseText).hata; } catch (_) {} mesaj(L('Yüklenemedi: ', 'Could not upload: ') + h); } };
+  x.onerror = () => { bitir(); mesaj(L('Bağlantı koptu', 'Connection lost')); };
   x.send(f);
 }
 $('#dosyaSec').onchange = e => dosyalariYukle(e.target.files);
@@ -1101,7 +1309,7 @@ function videoLinkiMi(l) {
 }
 async function dogrudanEkle(link) {
   await postJson('/api/indirmeler/ekle', { link, secerek: $('#indSecerek').checked });
-  $('#indLink').value = ''; mesaj('İndirme eklendi'); indirYukle();
+  $('#indLink').value = ''; mesaj(L('İndirme eklendi', 'Download added')); indirYukle();
 }
 let vid = null, vidSecim = null, vidLink = '';
 function vidGoster(durum) {
@@ -1143,7 +1351,7 @@ $('#vidIndir').onclick = async () => {
   $('#vidIndir').disabled = true;
   try {
     await postJson('/api/video/indir', { anahtar: vid.anahtar, secenek: vidSecim, altyazi: $('#vidAltyazi').checked });
-    mesaj('Sıraya eklendi'); vidGoster(null); $('#indLink').value = ''; indirYukle();
+    mesaj(L('Sıraya eklendi', 'Added to the queue')); vidGoster(null); $('#indLink').value = ''; indirYukle();
   } catch (h) { mesaj('Eklenemedi: ' + h.message); }
   finally { $('#vidIndir').disabled = false; }
 };
@@ -1157,7 +1365,7 @@ $('#indEkle').onclick = async () => {
 $('#indLink').addEventListener('keydown', e => { if (e.key === 'Enter') $('#indEkle').click(); });
 $('#indYapistir').onclick = async () => {
   try { const t = (await navigator.clipboard.readText()).trim(); if (t) { $('#indLink').value = t; $('#indEkle').click(); } }
-  catch (e) { $('#indLink').focus(); mesaj('Pano okunamadı; linki elle yapıştır'); }
+  catch (e) { $('#indLink').focus(); mesaj(L('Pano okunamadı; linki elle yapıştır', 'Could not read the clipboard; paste the link by hand')); }
 };
 $('#indTorrent').onchange = async e => {
   const f = new FormData(); for (const d of e.target.files) f.append('dosya', d, d.name);
@@ -1167,56 +1375,56 @@ $('#indTorrent').onchange = async e => {
 };
 $('#indTemizle').onclick = async () => {
   try { await postJson('/api/video/temizle'); } catch (e) {}
-  try { await postJson('/api/indirmeler/temizle'); } catch (h) { mesaj('Hata: ' + h.message); }
+  try { await postJson('/api/indirmeler/temizle'); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
   indirYukle();
 };
 $('#indKlasor').onclick = () => { yol = indKlasorYolu; sekmeAc('dosyalar'); };
 
-const DURUM_TR = { aktif:['İniyor','yesil'], sirada:['Sırada',''], duraklatildi:['Duraklatıldı','sari'], bitti:['Bitti','yesil'], hata:['Hata','kirmizi'], iptal:['İptal',''], isleniyor:['İşleniyor','mavi'] };
+const DURUM_TR = { aktif:[L('İniyor', 'Downloading'),'yesil'], sirada:[L('Sırada', 'Queued'),''], duraklatildi:[L('Duraklatıldı', 'Paused'),'sari'], bitti:[L('Bitti', 'Done'),'yesil'], hata:[L('Hata', 'Error'),'kirmizi'], iptal:[L('İptal', 'Cancelled'),''], isleniyor:[L('İşleniyor', 'Processing'),'mavi'] };
 function cip(durum) { const t = DURUM_TR[durum] || [durum, '']; return `<span class="cip ${t[1]}"><span class="nokta"></span><span>${t[0]}</span></span>`; }
 function videoIsHtml(g) {
   const yuzde = g.toplam ? Math.min(100, Math.floor(g.inen / g.toplam * 100)) : 0;
   const surer = ['aktif','sirada','isleniyor'].includes(g.durum);
   const cubukSinif = g.durum === 'isleniyor' || (g.durum === 'aktif' && !g.toplam) ? 'belirsiz' : g.durum === 'aktif' ? 'akar' : g.durum === 'hata' ? 'kirmizi' : '';
   let detay = kacis(g.secenek);
-  if (g.durum === 'aktif') detay += ' · ' + kacis(g.asama) + ' · ' + boyut(g.inen) + (g.toplam ? ' / ' + boyut(g.toplam) + ' (%' + yuzde + ')' : '') + (g.hiz ? ' · ' + boyut(g.hiz) + '/sn' : '') + (g.kalan_sn != null ? ' · kalan ' + kalanMetin(g.kalan_sn) : '');
+  if (g.durum === 'aktif') detay += ' · ' + kacis(g.asama) + ' · ' + boyut(g.inen) + (g.toplam ? ' / ' + boyut(g.toplam) + ' (%' + yuzde + ')' : '') + (g.hiz ? ' · ' + boyut(g.hiz) + L('/sn', '/s') : '') + (g.kalan_sn != null ? L(' · kalan ', ' · left ') + kalanMetin(g.kalan_sn) : '');
   else if (g.durum === 'isleniyor') detay += ' · ' + kacis(g.asama);
   else if (g.durum === 'bitti') detay += ' · ' + boyut(g.toplam);
   return `<div class="is">${g.kucuk_resim ? `<img class="kucuk" src="${kacis(g.kucuk_resim)}" referrerpolicy="no-referrer" loading="lazy" alt="">` : `<div class="tas video">${ik('film')}</div>`}
     <div class="orta"><div class="ust"><div class="ad">${kacis(g.ad)}</div>${cip(g.durum)}</div>
       ${g.durum !== 'bitti' && g.durum !== 'iptal' ? `<div class="cubuk ${cubukSinif}"><div style="width:${g.durum === 'hata' ? 100 : yuzde}%"></div></div>` : ''}
       <div class="etiket">${detay}${g.hata ? ' · <span class="' + (g.durum === 'bitti' ? 'sari' : 'kirmizi') + '">' + kacis(g.hata) + '</span>' : ''}</div>
-      <div class="islem">${g.durum === 'bitti' && g.dosya ? `<button data-oynat="${kacis(g.dosya)}">${ik('oynat')}Oynat</button><a class="dugme" href="/api/indir?yol=${encodeURIComponent(g.dosya)}">${ik('indir')}Bilgisayara indir</a>` : ''}
-        <button class="${surer ? 'tehlike' : ''}" data-vid-iptal="${kacis(g.id)}" data-surer="${surer}">${ik(surer ? 'x' : 'cop')}${surer ? 'İptal' : 'Kaldır'}</button></div>
+      <div class="islem">${g.durum === 'bitti' && g.dosya ? `<button data-oynat="${kacis(g.dosya)}">${ik('oynat')}${L('Oynat', 'Play')}</button><a class="dugme" href="/api/indir?yol=${encodeURIComponent(g.dosya)}">${ik('indir')}${L('Bilgisayara indir', 'Download to computer')}</a>` : ''}
+        <button class="${surer ? 'tehlike' : ''}" data-vid-iptal="${kacis(g.id)}" data-surer="${surer}">${ik(surer ? 'x' : 'cop')}${surer ? L('İptal', 'Cancel') : L('Kaldır', 'Remove')}</button></div>
     </div></div>`;
 }
 function ariaIsHtml(g, kok) {
   const yuzde = g.toplam ? Math.floor(g.inen / g.toplam * 100) : 0;
   const surer = ['aktif','sirada','duraklatildi'].includes(g.durum);
-  const detay = g.metadata ? 'magnet: eşler aranıyor...' : (boyut(g.inen) + (g.toplam ? ' / ' + boyut(g.toplam) + ' (%' + yuzde + ')' : '') + (g.durum === 'aktif' ? ' · ' + boyut(g.hiz) + '/sn' + (g.hiz && g.toplam ? ' · kalan ' + kalanMetin((g.toplam - g.inen) / g.hiz) : '') + (g.tur === 'torrent' ? ' · ' + g.baglanti + ' bağlantı' : '') : ''));
+  const detay = g.metadata ? L('magnet: eşler aranıyor...', 'magnet: looking for peers...') : (boyut(g.inen) + (g.toplam ? ' / ' + boyut(g.toplam) + ' (%' + yuzde + ')' : '') + (g.durum === 'aktif' ? ' · ' + boyut(g.hiz) + L('/sn', '/s') + (g.hiz && g.toplam ? L(' · kalan ', ' · left ') + kalanMetin((g.toplam - g.inen) / g.hiz) : '') + (g.tur === 'torrent' ? ' · ' + g.baglanti + L(' bağlantı', ' connections') : '') : ''));
   const cubukSinif = g.metadata ? 'belirsiz' : g.durum === 'aktif' ? 'akar' : g.durum === 'duraklatildi' ? 'sari' : g.durum === 'hata' ? 'kirmizi' : '';
   const dosya = g.durum === 'bitti' && kok && medyaTuru(g.ad) ? (kok ? kok + '/' : '') + g.ad : '';
   return `<div class="is"><div class="tas ${g.tur === 'torrent' ? 'resim' : 'ses'}">${ik(g.tur === 'torrent' ? 'miknatis' : 'link')}</div>
     <div class="orta"><div class="ust"><div class="ad">${kacis(g.ad)}</div>${cip(g.durum)}</div>
       ${g.durum !== 'bitti' ? `<div class="cubuk ${cubukSinif}"><div style="width:${g.durum === 'hata' ? 100 : yuzde}%"></div></div>` : ''}
       <div class="etiket">${kacis(detay)}${g.hata ? ' · <span class="kirmizi">' + kacis(g.hata) + '</span>' : ''}</div>
-      <div class="islem">${dosya ? `<button data-oynat="${kacis(dosya)}">${ik('oynat')}Oynat</button>` : ''}${g.durum === 'aktif' || g.durum === 'sirada' ? `<button data-ind="duraklat" data-gid="${g.gid}">${ik('durdur')}Duraklat</button>` : ''}${g.durum === 'duraklatildi' ? `<button data-ind="devam" data-gid="${g.gid}">${ik('oynat')}Devam</button>` : ''}${surer && g.tur === 'torrent' && g.dosya_sayisi > 1 ? `<button data-tor="${g.gid}" data-ad="${kacis(g.ad)}">${ik('klasor')}Dosyalar (${g.secili_sayisi}/${g.dosya_sayisi})</button>` : ''}
-        <button class="${surer ? 'tehlike' : ''}" data-ind="iptal" data-gid="${g.gid}" data-surer="${surer}">${ik(surer ? 'x' : 'cop')}${surer ? 'İptal' : 'Kaldır'}</button></div>
+      <div class="islem">${dosya ? `<button data-oynat="${kacis(dosya)}">${ik('oynat')}${L('Oynat', 'Play')}</button>` : ''}${g.durum === 'aktif' || g.durum === 'sirada' ? `<button data-ind="duraklat" data-gid="${g.gid}">${ik('durdur')}${L('Duraklat', 'Pause')}</button>` : ''}${g.durum === 'duraklatildi' ? `<button data-ind="devam" data-gid="${g.gid}">${ik('oynat')}${L('Devam', 'Resume')}</button>` : ''}${surer && g.tur === 'torrent' && g.dosya_sayisi > 1 ? `<button data-tor="${g.gid}" data-ad="${kacis(g.ad)}">${ik('klasor')}${L('Dosyalar (', 'Files (')}${g.secili_sayisi}/${g.dosya_sayisi})</button>` : ''}
+        <button class="${surer ? 'tehlike' : ''}" data-ind="iptal" data-gid="${g.gid}" data-surer="${surer}">${ik(surer ? 'x' : 'cop')}${surer ? L('İptal', 'Cancel') : L('Kaldır', 'Remove')}</button></div>
     </div></div>`;
 }
 async function indirYukle() {
   const d = await (await api('/api/indirmeler')).json();
   const du = d.durum || {};
-  const bos = d.disk ? boyut(d.disk.bos) + ' boş' : '';
-  $('#indBilgi').innerHTML = (du.durum === 'hazir' ? '<span class="yesil">● Hazır</span>' : `<span class="${du.durum === 'hata' ? 'kirmizi' : 'sari'}">● ${kacis(du.aciklama || du.durum)}</span>`) +
-    ` · ${kacis(bos)} · klasör: ${kacis(du.klasor || '-')}` + (du.alan_az ? ' · <span class="kirmizi">Boş alan az, indirmeler duraklatıldı</span>' : '') + (d.hata ? ' · <span class="kirmizi">' + kacis(d.hata) + '</span>' : '');
+  const bos = d.disk ? boyut(d.disk.bos) + L(' boş', ' free') : '';
+  $('#indBilgi').innerHTML = (du.durum === 'hazir' ? L('<span class="yesil">● Hazır</span>', '<span class="yesil">● Ready</span>') : `<span class="${du.durum === 'hata' ? 'kirmizi' : 'sari'}">● ${kacis(du.aciklama || du.durum)}</span>`) +
+    ` · ${kacis(bos)} ${L('· klasör:', '· folder:')} ${kacis(du.klasor || '-')}` + (du.alan_az ? L(' · <span class="kirmizi">Boş alan az, indirmeler duraklatıldı</span>', ' · <span class="kirmizi">Low free space, downloads paused</span>') : '') + (d.hata ? ' · <span class="kirmizi">' + kacis(d.hata) + '</span>' : '');
   if (du.klasor && window._kok) indKlasorYolu = du.klasor.startsWith(window._kok + '/') ? du.klasor.slice(window._kok.length + 1) : '';
   const vd = d.video_durum || {};
-  $('#ytdlpBilgi').innerHTML = `${ik('film', 'width:15px;height:15px')}<span>Video indirici: ${vd.hazir ? '<span class="yesil">hazır</span>' : '<span class="sari">' + kacis(vd.aciklama || '-') + '</span>'}${vd.ytdlp_surum ? ' · yt-dlp ' + kacis(vd.ytdlp_surum) : ''}</span>` +
-    (vd.hazir || vd.ytdlp_surum ? `<button id="ytdlpGuncelle" ${vd.guncelleniyor ? 'disabled' : ''}>${ik('yenile')}${vd.guncelleniyor ? 'Güncelleniyor...' : 'yt-dlp\'yi güncelle'}</button>` : '');
+  $('#ytdlpBilgi').innerHTML = `${ik('film', 'width:15px;height:15px')}<span>${L('Video indirici:', 'Video downloader:')} ${vd.hazir ? L('<span class="yesil">hazır</span>', '<span class="yesil">ready</span>') : '<span class="sari">' + kacis(vd.aciklama || '-') + '</span>'}${vd.ytdlp_surum ? ' · yt-dlp ' + kacis(vd.ytdlp_surum) : ''}</span>` +
+    (vd.hazir || vd.ytdlp_surum ? `<button id="ytdlpGuncelle" ${vd.guncelleniyor ? 'disabled' : ''}>${ik('yenile')}${vd.guncelleniyor ? L('Güncelleniyor...', 'Updating...') : L('yt-dlp\'yi güncelle', 'Update yt-dlp')}</button>` : '');
   const videolar = (d.video || []).slice().reverse();
   const html = videolar.map(videoIsHtml).concat(d.liste.map(g => ariaIsHtml(g, indKlasorYolu)));
-  $('#indListe').innerHTML = html.length ? html.join('') : `<div class="bos">${ik('indir')}Henüz indirme yok. Yukarıya bir link yapıştır.</div>`;
+  $('#indListe').innerHTML = html.length ? html.join('') : `<div class="bos">${ik('indir')}${L('Henüz indirme yok. Yukarıya bir link yapıştır.', 'No downloads yet. Paste a link above.')}</div>`;
   const suren = videolar.filter(g => ['aktif','sirada','isleniyor'].includes(g.durum)).length + d.liste.filter(g => ['aktif','sirada'].includes(g.durum)).length;
   $('#indSay').textContent = suren; $('#indSay').classList.toggle('gizli', !suren);
   // "Önce dosyaları seçeyim" açıkken: dosya listesi gelen ve bekleyen torrent için seçim kartını bir kez aç.
@@ -1233,23 +1441,23 @@ async function rssYukle() {
   const r = await (await api('/api/rss')).json();
   const l = r.beslemeler || [];
   $('#rssListe').innerHTML = l.length ? l.map(b => `<div class="satir"><div class="tas">${ik('liste')}</div><div class="orta">
-      <div class="ad">${kacis(b.ad)}${b.aktif ? '' : ' <span class="etiket">(durduruldu)</span>'}</div>
-      <div class="etiket">${b.filtre ? 'geçsin: ' + kacis(b.filtre) : 'filtre yok (hepsi)'}${b.haric ? ' · alma: ' + kacis(b.haric) : ''}</div>
-      <div class="etiket">Son kontrol ${onceMetin(b.son_kontrol)} · bugüne kadar ${b.eklenen} öğe eklendi${b.son_hata ? ' · <span class="kirmizi">' + kacis(b.son_hata) + '</span>' : ''}</div>
-      ${(b.son_eklenenler || []).length ? `<div class="etiket">Son: ${b.son_eklenenler.slice(0, 3).map(kacis).join(' · ')}</div>` : ''}</div>
-    <div class="islem"><button class="simge" data-rss-dur="${kacis(b.id)}" data-aktif="${b.aktif ? 1 : 0}" title="${b.aktif ? 'Durdur' : 'Sürdür'}">${ik(b.aktif ? 'durdur' : 'oynat')}</button><button class="simge tehlike" data-rss-sil="${kacis(b.id)}" data-ad="${kacis(b.ad)}" title="Kaldır">${ik('cop')}</button></div></div>`).join('')
-    : `<div class="bos">${ik('liste')}Henüz besleme yok.</div>`;
+      <div class="ad">${kacis(b.ad)}${b.aktif ? '' : L(' <span class="etiket">(durduruldu)</span>', ' <span class="etiket">(stopped)</span>')}</div>
+      <div class="etiket">${b.filtre ? L('geçsin: ', 'must contain: ') + kacis(b.filtre) : L('filtre yok (hepsi)', 'no filter (all)')}${b.haric ? L(' · alma: ', ' · skip: ') + kacis(b.haric) : ''}</div>
+      <div class="etiket">${L('Son kontrol', 'Last check')} ${onceMetin(b.son_kontrol)} ${L('· bugüne kadar', '· so far')} ${b.eklenen} ${L('öğe eklendi', 'items added')}${b.son_hata ? ' · <span class="kirmizi">' + kacis(b.son_hata) + '</span>' : ''}</div>
+      ${(b.son_eklenenler || []).length ? `<div class="etiket">${L('Son:', 'Last:')} ${b.son_eklenenler.slice(0, 3).map(kacis).join(' · ')}</div>` : ''}</div>
+    <div class="islem"><button class="simge" data-rss-dur="${kacis(b.id)}" data-aktif="${b.aktif ? 1 : 0}" title="${b.aktif ? 'Durdur' : L('Sürdür', 'Resume')}">${ik(b.aktif ? 'durdur' : 'oynat')}</button><button class="simge tehlike" data-rss-sil="${kacis(b.id)}" data-ad="${kacis(b.ad)}" title="${L('Kaldır', 'Remove')}">${ik('cop')}</button></div></div>`).join('')
+    : `<div class="bos">${ik('liste')}${L('Henüz besleme yok.', 'No feeds yet.')}</div>`;
   if (document.activeElement !== $('#rssAralik')) $('#rssAralik').value = String(r.aralik_dk || 30);
   $('#rssBildir').checked = r.bildir !== false;
 }
 function rssForm() { return { url: $('#rssUrl').value.trim(), ad: $('#rssAd').value.trim(), filtre: $('#rssFiltre').value, haric: $('#rssHaric').value }; }
 $('#rssOnizle').onclick = async () => {
   const f = rssForm(); if (!f.url) { mesaj('RSS adresini yaz'); return; }
-  $('#rssOnizleme').innerHTML = '<div class="etiket">Okunuyor…</div>';
+  $('#rssOnizleme').innerHTML = L('<div class="etiket">Okunuyor…</div>', '<div class="etiket">Reading…</div>');
   try {
     const r = await (await postJson('/api/rss/onizle', f)).json();
     const uyan = r.ogeler.filter(o => o.eslesir).length;
-    $('#rssOnizleme').innerHTML = `<div class="etiket" style="margin:6px 0">${r.toplam} öğe, filtreye uyan ${uyan}. Eklersen bunlar indirilmez; bundan sonra gelen ve filtreye uyanlar indirilir.</div>` +
+    $('#rssOnizleme').innerHTML = `<div class="etiket" style="margin:6px 0">${r.toplam} ${L('öğe, filtreye uyan', 'items, matching the filter')} ${uyan}${L('. Eklersen bunlar indirilmez; bundan sonra gelen ve filtreye uyanlar indirilir.', '. If you add it, these are not downloaded; new items that match the filter from now on are downloaded.')}</div>` +
       r.ogeler.slice(0, 30).map(o => `<div class="etiket" style="padding:2px 0">${o.eslesir ? '<span class="yesil">✓</span>' : '<span style="color:var(--soluk)">✗</span>'} ${kacis(o.baslik || o.link)}</div>`).join('');
   } catch (h) { $('#rssOnizleme').innerHTML = `<div class="kirmizi">${kacis(h.message)}</div>`; }
 };
@@ -1257,31 +1465,31 @@ $('#rssEkle').onclick = async () => {
   const f = rssForm(); if (!f.url) { mesaj('RSS adresini yaz'); return; }
   try {
     const r = await (await postJson('/api/rss/ekle', f)).json();
-    mesaj(`Eklendi (${r.oge_sayisi} mevcut öğe atlandı)`);
+    mesaj(`${L('Eklendi (', 'Added (')}${r.oge_sayisi} ${L('mevcut öğe atlandı)', 'existing items skipped)')}`);
     ['rssUrl', 'rssAd', 'rssFiltre', 'rssHaric'].forEach(i => { $('#' + i).value = ''; });
     $('#rssOnizleme').innerHTML = ''; $('#rssEkleKatla').open = false; rssYukle();
-  } catch (h) { mesaj('Hata: ' + h.message); }
+  } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
 };
-$('#rssKontrol').onclick = async () => { try { await postJson('/api/rss/kontrol'); mesaj('Beslemeler okunuyor'); setTimeout(() => rssYukle().catch(() => {}), 4000); } catch (h) { mesaj('Hata: ' + h.message); } };
-$('#rssAralik').onchange = async () => { try { await postJson('/api/rss/ayar', { aralik_dk: +$('#rssAralik').value }); mesaj('Kaydedildi'); } catch (h) { mesaj('Hata: ' + h.message); } };
-$('#rssBildir').onchange = async () => { try { await postJson('/api/rss/ayar', { bildir: $('#rssBildir').checked }); mesaj('Kaydedildi'); } catch (h) { mesaj('Hata: ' + h.message); } };
+$('#rssKontrol').onclick = async () => { try { await postJson('/api/rss/kontrol'); mesaj('Beslemeler okunuyor'); setTimeout(() => rssYukle().catch(() => {}), 4000); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); } };
+$('#rssAralik').onchange = async () => { try { await postJson('/api/rss/ayar', { aralik_dk: +$('#rssAralik').value }); mesaj('Kaydedildi'); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); } };
+$('#rssBildir').onchange = async () => { try { await postJson('/api/rss/ayar', { bildir: $('#rssBildir').checked }); mesaj('Kaydedildi'); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); } };
 $('#rssListe').onclick = async e => {
   const dur = e.target.closest('[data-rss-dur]'), sil = e.target.closest('[data-rss-sil]');
   try {
     if (dur) { await postJson('/api/rss/duzenle', { id: dur.dataset.rssDur, aktif: dur.dataset.aktif !== '1' }); rssYukle(); }
-    if (sil && confirm(`"${sil.dataset.ad}" beslemesi kaldırılsın mı? (İndirilenler silinmez.)`)) { await postJson('/api/rss/sil', { id: sil.dataset.rssSil }); mesaj('Kaldırıldı'); rssYukle(); }
-  } catch (h) { mesaj('Hata: ' + h.message); }
+    if (sil && confirm(L(`"${sil.dataset.ad}" beslemesi kaldırılsın mı? (İndirilenler silinmez.)`, `Remove the feed "${sil.dataset.ad}"? (Downloaded files are not deleted.)`))) { await postJson('/api/rss/sil', { id: sil.dataset.rssSil }); mesaj(L('Kaldırıldı', 'Removed')); rssYukle(); }
+  } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
 };
 // Torrent dosya seçimi
 let torGid = null, torDosyalar = [];
 function torCiz() {
   const s = $('#torAra').value.trim().toLowerCase();
-  $('#torListe').innerHTML = torDosyalar.map(d => `<label class="${s && !d.yol.toLowerCase().includes(s) ? 'gizli' : ''}"><input type="checkbox" data-sira="${d.sira}" ${d.secili ? 'checked' : ''}><span class="ad">${kacis(d.yol)}</span><span class="boyut">${boyut(d.boyut)}${d.inen && d.inen < d.boyut ? ' · %' + Math.floor(d.inen / d.boyut * 100) : d.inen && d.inen >= d.boyut ? ' · bitti' : ''}</span></label>`).join('') || '<div class="bos">Dosya listesi yok</div>';
+  $('#torListe').innerHTML = torDosyalar.map(d => `<label class="${s && !d.yol.toLowerCase().includes(s) ? 'gizli' : ''}"><input type="checkbox" data-sira="${d.sira}" ${d.secili ? 'checked' : ''}><span class="ad">${kacis(d.yol)}</span><span class="boyut">${boyut(d.boyut)}${d.inen && d.inen < d.boyut ? ' · %' + Math.floor(d.inen / d.boyut * 100) : d.inen && d.inen >= d.boyut ? L(' · bitti', ' · done') : ''}</span></label>`).join('') || L('<div class="bos">Dosya listesi yok</div>', '<div class="bos">No file list</div>');
   torOzet();
 }
 function torOzet() {
   const sec = torDosyalar.filter(d => d.secili);
-  $('#torOzet').textContent = `${sec.length} / ${torDosyalar.length} dosya · ${boyut(sec.reduce((a, d) => a + d.boyut, 0))}`;
+  $('#torOzet').textContent = `${sec.length} / ${torDosyalar.length} ${L('dosya ·', 'files ·')} ${boyut(sec.reduce((a, d) => a + d.boyut, 0))}`;
   $('#torKaydet').disabled = !sec.length;
 }
 async function torAc(gid, ad) {
@@ -1291,7 +1499,7 @@ async function torAc(gid, ad) {
     $('#torBaslik').textContent = ad || 'Dosyalar';
     $('#torKart').classList.remove('gizli'); torCiz();
     $('#torKart').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  } catch (h) { mesaj('Dosya listesi alınamadı: ' + h.message); }
+  } catch (h) { mesaj(L('Dosya listesi alınamadı: ', 'Could not get the file list: ') + h.message); }
 }
 $('#torListe').addEventListener('change', e => {
   const c = e.target.closest('[data-sira]'); if (!c) return;
@@ -1307,7 +1515,7 @@ $('#torKaydet').onclick = async () => {
   $('#torKaydet').disabled = true;
   try {
     await postJson('/api/indirmeler/sec', { gid: torGid, dosyalar: torDosyalar.filter(d => d.secili).map(d => d.sira), baslat: true });
-    mesaj('Seçim kaydedildi'); $('#torKart').classList.add('gizli'); torGid = null; indirYukle();
+    mesaj(L('Seçim kaydedildi', 'Selection saved')); $('#torKart').classList.add('gizli'); torGid = null; indirYukle();
   } catch (h) { mesaj('Kaydedilemedi: ' + h.message); }
   finally { $('#torKaydet').disabled = false; }
 };
@@ -1317,31 +1525,31 @@ document.addEventListener('click', async e => {
   if (tb) { torAc(tb.dataset.tor, tb.dataset.ad); return; }
   const yg = e.target.closest('#ytdlpGuncelle');
   if (yg) {
-    yg.disabled = true; yg.lastChild.textContent = 'Güncelleniyor...';
-    try { mesaj((await (await api('/api/video/guncelle', { method: 'POST' })).json()).mesaj); } catch (h) { mesaj('Güncellenemedi: ' + h.message); }
+    yg.disabled = true; yg.lastChild.textContent = L('Güncelleniyor...', 'Updating...');
+    try { mesaj((await (await api('/api/video/guncelle', { method: 'POST' })).json()).mesaj); } catch (h) { mesaj(L('Güncellenemedi: ', 'Could not update: ') + h.message); }
     indirYukle(); return;
   }
   const v = e.target.closest('[data-vid-iptal]');
   if (v) {
-    if (v.dataset.surer === 'true' && !confirm('Video indirmesi iptal edilsin mi? Yarım inen parçalar silinir.')) return;
-    try { await postJson('/api/video/iptal', { id: v.dataset.vidIptal }); indirYukle(); } catch (h) { mesaj('Hata: ' + h.message); }
+    if (v.dataset.surer === 'true' && !confirm(L('Video indirmesi iptal edilsin mi? Yarım inen parçalar silinir.', 'Cancel the video download? Partly downloaded pieces are deleted.'))) return;
+    try { await postJson('/api/video/iptal', { id: v.dataset.vidIptal }); indirYukle(); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
     return;
   }
   const b = e.target.closest('[data-ind]'); if (!b) return;
   const islem = b.dataset.ind;
-  if (islem === 'iptal' && b.dataset.surer === 'true' && !confirm('İndirme iptal edilsin mi? Yarım inen dosya silinir.')) return;
+  if (islem === 'iptal' && b.dataset.surer === 'true' && !confirm(L('İndirme iptal edilsin mi? Yarım inen dosya silinir.', 'Cancel the download? The partly downloaded file is deleted.'))) return;
   try { await postJson('/api/indirmeler/' + islem, { gid: b.dataset.gid }); indirYukle(); }
-  catch (h) { mesaj('Hata: ' + h.message); }
+  catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
 });
 
 // ---------- Telegram ----------
 let tg = null;
 const tgHazir = () => !!(tg && tg.durum && tg.durum.durum === 'bagli' && ((tg.gruplar || []).length || tg.sahip_id != null));
-const TG_DURUM = { kapali:['Kapalı',''], eksik:['Kurulmadı','sari'], baslatiliyor:['Başlatılıyor','mavi'], bagli:['Bağlı','yesil'], hata:['Hata','kirmizi'] };
-const TG_IS = { inceleniyor:['İnceleniyor','mavi'], secim:['Kalite bekliyor','sari'], sirada:['Sırada',''], indiriliyor:['İniyor','yesil'], yukleniyor:['Yükleniyor','mavi'], bitti:['Yüklendi','yesil'], hata:['Hata','kirmizi'], iptal:['İptal',''] };
+const TG_DURUM = { kapali:[L('Kapalı', 'Off'),''], eksik:[L('Kurulmadı', 'Not set up'),'sari'], baslatiliyor:[L('Başlatılıyor', 'Starting'),'mavi'], bagli:[L('Bağlı', 'Connected'),'yesil'], hata:[L('Hata', 'Error'),'kirmizi'] };
+const TG_IS = { inceleniyor:[L('İnceleniyor', 'Checking'),'mavi'], secim:['Kalite bekliyor','sari'], sirada:[L('Sırada', 'Queued'),''], indiriliyor:[L('İniyor', 'Downloading'),'yesil'], yukleniyor:[L('Yükleniyor', 'Uploading'),'mavi'], bitti:[L('Yüklendi', 'Uploaded'),'yesil'], hata:[L('Hata', 'Error'),'kirmizi'], iptal:[L('İptal', 'Cancelled'),''] };
 function tgSohbetler() {
   const l = (tg && tg.gruplar || []).map(g => ({ id: g.id, ad: g.ad + (g.tur === 'channel' ? ' (kanal)' : '') }));
-  if (tg && tg.sahip_id != null) l.push({ id: tg.sahip_id, ad: 'Bota özel (kendine)' });
+  if (tg && tg.sahip_id != null) l.push({ id: tg.sahip_id, ad: L('Bota özel (kendine)', 'Bot private chat (yourself)') });
   return l;
 }
 async function telegramYukle() {
@@ -1349,11 +1557,11 @@ async function telegramYukle() {
   const d = tg.durum || {}, t = TG_DURUM[d.durum] || [d.durum, ''];
   cipAyarla($('#tgRozet'), t[0], t[1]);
   let h = `<div>${kacis(d.aciklama || '')}</div>`;
-  if (d.kullanici_adi) h += `<div class="satirlar" style="margin-top:8px"><div><span>Bot</span><a href="https://t.me/${encodeURIComponent(d.kullanici_adi)}" target="_blank" rel="noopener noreferrer">@${kacis(d.kullanici_adi)}</a></div><div><span>Sahip</span><span>${tg.sahip ? kacis(tg.sahip) : '<span class="sari">henüz yok, bota özelden /start yaz</span>'}</span></div><div><span>Grup</span><span>${(tg.gruplar || []).length}</span></div></div>`;
-  if (!d.program_var) h += '<div class="kirmizi" style="margin-top:6px">Bot sunucusu programı modülde yok.</div>';
+  if (d.kullanici_adi) h += `<div class="satirlar" style="margin-top:8px"><div><span>Bot</span><a href="https://t.me/${encodeURIComponent(d.kullanici_adi)}" target="_blank" rel="noopener noreferrer">@${kacis(d.kullanici_adi)}</a></div><div><span>${L('Sahip', 'Owner')}</span><span>${tg.sahip ? kacis(tg.sahip) : L('<span class="sari">henüz yok, bota özelden /start yaz</span>', '<span class="sari">none yet, send /start to the bot privately</span>')}</span></div><div><span>${L('Grup', 'Group')}</span><span>${(tg.gruplar || []).length}</span></div></div>`;
+  if (!d.program_var) h += L('<div class="kirmizi" style="margin-top:6px">Bot sunucusu programı modülde yok.</div>', '<div class="kirmizi" style="margin-top:6px">The bot server program is not in the module.</div>');
   $('#tgBot').innerHTML = h;
   $('#tgGizlilik').classList.toggle('gizli', d.grup_mesajlari !== false);
-  $('#tgGizlilik').textContent = 'Bot gruptaki düz mesajları göremiyor: @BotFather → /setprivacy → botunu seç → Disable. Sonra botu gruptan çıkarıp yeniden ekle (ya da botu grupta yönetici yap).';
+  $('#tgGizlilik').textContent = L('Bot gruptaki düz mesajları göremiyor: @BotFather → /setprivacy → botunu seç → Disable. Sonra botu gruptan çıkarıp yeniden ekle (ya da botu grupta yönetici yap).', 'The bot can\'t see plain messages in groups: @BotFather → /setprivacy → choose your bot → Disable. Then remove the bot from the group and add it again (or make the bot a group admin).');
   const a = tg.ayar || {};
   const odak = document.activeElement && document.activeElement.closest && document.activeElement.closest('#tgAyarKatla');
   if (!odak && !$('#tgAyarKatla')._degisti) {
@@ -1362,9 +1570,9 @@ async function telegramYukle() {
   if (!a.bot_anahtari && !$('#tgAyarKatla')._acildi) { $('#tgAyarKatla').open = true; $('#tgAyarKatla')._acildi = true; }
   const secili = $('#tgGrup').value;
   const sohbetler = tgSohbetler();
-  $('#tgGrup').innerHTML = sohbetler.length ? sohbetler.map(g => `<option value="${g.id}">${kacis(g.ad)}</option>`).join('') : '<option value="">Önce botu bir gruba ekle</option>';
+  $('#tgGrup').innerHTML = sohbetler.length ? sohbetler.map(g => `<option value="${g.id}">${kacis(g.ad)}</option>`).join('') : L('<option value="">Önce botu bir gruba ekle</option>', '<option value="">Add the bot to a group first</option>');
   if (secili && [...$('#tgGrup').options].some(o => o.value === secili)) $('#tgGrup').value = secili;
-  $('#tgGruplar').innerHTML = (tg.gruplar || []).length ? tg.gruplar.map(g => `<div class="satir"><div class="tas">${ik(g.tur === 'channel' ? 'dunya' : 'gonder')}</div><div class="orta"><div class="ad">${kacis(g.ad)}</div><div class="etiket">${g.tur === 'channel' ? 'Kanal' : 'Grup'}</div></div><div class="islem"><button class="simge tehlike" data-tg-cik="${g.id}" data-ad="${kacis(g.ad)}" title="Botu gruptan çıkar">${ik('x')}</button></div></div>`).join('') : `<div class="bos">${ik('gonder')}Bot henüz bir gruba eklenmedi.</div>`;
+  $('#tgGruplar').innerHTML = (tg.gruplar || []).length ? tg.gruplar.map(g => `<div class="satir"><div class="tas">${ik(g.tur === 'channel' ? 'dunya' : 'gonder')}</div><div class="orta"><div class="ad">${kacis(g.ad)}</div><div class="etiket">${g.tur === 'channel' ? 'Kanal' : 'Grup'}</div></div><div class="islem"><button class="simge tehlike" data-tg-cik="${g.id}" data-ad="${kacis(g.ad)}" title="${L('Botu gruptan çıkar', 'Remove the bot from the group')}">${ik('x')}</button></div></div>`).join('') : `<div class="bos">${ik('gonder')}${L('Bot henüz bir gruba eklenmedi.', 'The bot has not been added to a group yet.')}</div>`;
   const isler = (tg.isler || []).slice().reverse();
   $('#tgIsler').innerHTML = isler.length ? isler.map(g => {
     const st = TG_IS[g.durum] || [g.durum, ''];
@@ -1374,29 +1582,29 @@ async function telegramYukle() {
     return `<div class="is"><div class="tas">${ik(g.durum === 'yukleniyor' ? 'yukle' : 'indir')}</div><div class="orta"><div class="ust"><div class="ad">${kacis(g.ad)}</div><span class="cip ${st[1]}"><span class="nokta"></span><span>${st[0]}</span></span></div>
       ${surer ? `<div class="cubuk ${cub}"><div style="width:${yuzde}%"></div></div>` : ''}
       <div class="etiket">→ ${kacis(g.sohbet)} · ${kacis(g.asama)}${g.toplam ? ' · ' + (g.durum === 'indiriliyor' ? boyut(g.inen) + ' / ' : '') + boyut(g.toplam) : ''}${g.hata ? ' · <span class="kirmizi">' + kacis(g.hata) + '</span>' : ''}</div>
-      <div class="islem"><button class="${surer ? 'tehlike' : ''}" data-tg-iptal="${kacis(g.id)}" data-surer="${surer}">${ik(surer ? 'x' : 'cop')}${surer ? 'İptal' : 'Kaldır'}</button></div></div></div>`;
-  }).join('') : `<div class="bos">${ik('liste')}Henüz iş yok. Botun olduğu gruba bir link at.</div>`;
+      <div class="islem"><button class="${surer ? 'tehlike' : ''}" data-tg-iptal="${kacis(g.id)}" data-surer="${surer}">${ik(surer ? 'x' : 'cop')}${surer ? L('İptal', 'Cancel') : L('Kaldır', 'Remove')}</button></div></div></div>`;
+  }).join('') : `<div class="bos">${ik('liste')}${L('Henüz iş yok. Botun olduğu gruba bir link at.', 'No jobs yet. Post a link in the group where the bot is.')}</div>`;
   const suren = isler.filter(g => !['bitti','hata','iptal'].includes(g.durum)).length;
   $('#tgSay').textContent = suren; $('#tgSay').classList.toggle('gizli', !suren);
 }
 ['tgAnahtar','tgApiId','tgApiHash','tgAktif'].forEach(i => $('#' + i).addEventListener('input', () => { $('#tgAyarKatla')._degisti = true; }));
 function tgDosyaGonder(dosyalar) {
   if (!dosyalar || !dosyalar.length) return;
-  if (!tgHazir()) { mesaj('Önce botu kur ve bir gruba ekle.'); return; }
-  const sohbet = $('#tgGrup').value; if (!sohbet) { mesaj('Grup seç.'); return; }
-  for (const d of dosyalar) if (d.size > 100 * 1024 * 1024 * 1024) { mesaj(d.name + ': 100 GB\'tan büyük, gönderilemez.'); return; }
+  if (!tgHazir()) { mesaj(L('Önce botu kur ve bir gruba ekle.', 'Set up the bot and add it to a group first.')); return; }
+  const sohbet = $('#tgGrup').value; if (!sohbet) { mesaj(L('Grup seç.', 'Choose a group.')); return; }
+  for (const d of dosyalar) if (d.size > 100 * 1024 * 1024 * 1024) { mesaj(d.name + L(': 100 GB\'tan büyük, gönderilemez.', ': larger than 100 GB, cannot be sent.')); return; }
   const f = new FormData(); for (const d of dosyalar) f.append('dosya', d, d.name);
   const x = new XMLHttpRequest(), cubuk = $('#tgCubuk'), bilgi = $('#tgIlerleme'), eski = bilgi.innerHTML;
   x.open('POST', '/api/telegram/yukle?sohbet=' + encodeURIComponent(sohbet));
   cubuk.classList.remove('gizli');
-  x.upload.onprogress = p => { if (p.lengthComputable) { const y = Math.round(p.loaded / p.total * 100); cubuk.firstElementChild.style.width = y + '%'; bilgi.textContent = 'Telefona aktarılıyor: %' + y + ' · ' + boyut(p.loaded) + ' / ' + boyut(p.total); } };
+  x.upload.onprogress = p => { if (p.lengthComputable) { const y = Math.round(p.loaded / p.total * 100); cubuk.firstElementChild.style.width = y + '%'; bilgi.textContent = L('Telefona aktarılıyor: %', 'Copying to the phone: %') + y + ' · ' + boyut(p.loaded) + ' / ' + boyut(p.total); } };
   const bitir = () => { cubuk.classList.add('gizli'); cubuk.firstElementChild.style.width = 0; bilgi.innerHTML = eski; $('#tgDosya').value = ''; };
-  x.onload = () => { bitir(); if (x.status === 200) { mesaj('Telefona alındı, Telegram\'a yükleniyor'); telegramYukle(); } else { let h = x.status; try { h = JSON.parse(x.responseText).hata; } catch (_) {} mesaj('Gönderilemedi: ' + h); } };
-  x.onerror = () => { bitir(); mesaj('Bağlantı koptu'); };
+  x.onload = () => { bitir(); if (x.status === 200) { mesaj(L('Telefona alındı, Telegram\'a yükleniyor', 'Received on the phone, uploading to Telegram')); telegramYukle(); } else { let h = x.status; try { h = JSON.parse(x.responseText).hata; } catch (_) {} mesaj(L('Gönderilemedi: ', 'Could not send: ') + h); } };
+  x.onerror = () => { bitir(); mesaj(L('Bağlantı koptu', 'Connection lost')); };
   x.send(f);
 }
 $('#tgDosya').onchange = e => tgDosyaGonder(e.target.files);
-$('#tgTemizle').onclick = async () => { try { await api('/api/telegram/temizle', { method: 'POST' }); telegramYukle(); } catch (h) { mesaj('Hata: ' + h.message); } };
+$('#tgTemizle').onclick = async () => { try { await api('/api/telegram/temizle', { method: 'POST' }); telegramYukle(); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); } };
 $('#tgKaydet').onclick = async () => {
   try {
     await postJson('/api/telegram/ayar', { aktif: $('#tgAktif').checked, bot_anahtari: $('#tgAnahtar').value, api_id: $('#tgApiId').value, api_hash: $('#tgApiHash').value });
@@ -1405,8 +1613,8 @@ $('#tgKaydet').onclick = async () => {
   } catch (h) { mesaj(h.message); }
 };
 $('#tgSahipSifirla').onclick = async () => {
-  if (!confirm('Bot sahibi sıfırlansın mı? Bota özelden ilk yazan kişi yeni sahip olur.')) return;
-  try { await api('/api/telegram/sahip-sifirla', { method: 'POST' }); telegramYukle(); } catch (h) { mesaj('Hata: ' + h.message); }
+  if (!confirm(L('Bot sahibi sıfırlansın mı? Bota özelden ilk yazan kişi yeni sahip olur.', 'Reset the bot owner? The first person to message the bot privately becomes the new owner.'))) return;
+  try { await api('/api/telegram/sahip-sifirla', { method: 'POST' }); telegramYukle(); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
 };
 let tgGonderilecek = '';
 $('#grupSecKapat').onclick = () => $('#grupSec').close();
@@ -1421,19 +1629,19 @@ document.addEventListener('click', async e => {
   const hd = e.target.closest('[data-tg-hedef]');
   if (hd) {
     $('#grupSec').close();
-    try { await postJson('/api/telegram/gonder', { yol: tgGonderilecek, sohbet: Number(hd.dataset.tgHedef) }); mesaj('Telegram\'a yükleniyor; ilerlemesi Telegram sekmesinde.'); } catch (h) { mesaj('Gönderilemedi: ' + h.message); }
+    try { await postJson('/api/telegram/gonder', { yol: tgGonderilecek, sohbet: Number(hd.dataset.tgHedef) }); mesaj(L('Telegram\'a yükleniyor; ilerlemesi Telegram sekmesinde.', 'Uploading to Telegram; progress is in the Telegram tab.')); } catch (h) { mesaj(L('Gönderilemedi: ', 'Could not send: ') + h.message); }
     return;
   }
   const ci = e.target.closest('[data-tg-cik]');
   if (ci) {
-    if (!confirm('Bot "' + ci.dataset.ad + '" grubundan çıkarılsın mı?')) return;
-    try { await postJson('/api/telegram/cik', { id: Number(ci.dataset.tgCik) }); telegramYukle(); } catch (h) { mesaj('Hata: ' + h.message); }
+    if (!confirm(L('Bot "' + ci.dataset.ad + '" grubundan çıkarılsın mı?', 'Remove the bot from the group "' + ci.dataset.ad + '"?'))) return;
+    try { await postJson('/api/telegram/cik', { id: Number(ci.dataset.tgCik) }); telegramYukle(); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
     return;
   }
   const ip = e.target.closest('[data-tg-iptal]');
   if (ip) {
-    if (ip.dataset.surer === 'true' && !confirm('Bu iş iptal edilsin mi?')) return;
-    try { await postJson('/api/telegram/iptal', { id: ip.dataset.tgIptal }); telegramYukle(); } catch (h) { mesaj('Hata: ' + h.message); }
+    if (ip.dataset.surer === 'true' && !confirm(L('Bu iş iptal edilsin mi?', 'Cancel this job?'))) return;
+    try { await postJson('/api/telegram/iptal', { id: ip.dataset.tgIptal }); telegramYukle(); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
   }
 });
 
@@ -1453,97 +1661,97 @@ async function raporYukle() { $('#raporMetin').textContent = await (await api('/
 $('#raporYenile').onclick = () => raporYukle();
 $('#raporKopyala').onclick = async () => {
   const t = $('#raporMetin').textContent;
-  try { await navigator.clipboard.writeText(t); mesaj('Kopyalandı'); }
-  catch (e) { const r = document.createRange(); r.selectNodeContents($('#raporMetin')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); mesaj('Metin seçildi, kopyala tuşuna bas'); }
+  try { await navigator.clipboard.writeText(t); mesaj(L('Kopyalandı', 'Copied')); }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($('#raporMetin')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); mesaj(L('Metin seçildi, kopyala tuşuna bas', 'Text selected, press the copy key')); }
 };
 
 // ---------- Köprü ----------
-const KP_DURUM = { kapali: ['Kapalı', ''], baslatiliyor: ['Başlatılıyor', 'sari'], calisiyor: ['Çalışıyor', 'yesil'], hata: ['Hata', 'kirmizi'], 'program-yok': ['Program yok', 'kirmizi'] };
-const KP_KLASOR = { idle: ['Hazır', 'yesil'], syncing: ['Alınıyor', 'mavi'], 'sync-preparing': ['Hazırlanıyor', 'mavi'], scanning: ['Taranıyor', 'sari'], 'scan-waiting': ['Taramayı bekliyor', ''], error: ['Hata', 'kirmizi'] };
+const KP_DURUM = { kapali: [L('Kapalı', 'Off'), ''], baslatiliyor: [L('Başlatılıyor', 'Starting'), 'sari'], calisiyor: [L('Çalışıyor', 'Running'), 'yesil'], hata: [L('Hata', 'Error'), 'kirmizi'], 'program-yok': [L('Program yok', 'Program missing'), 'kirmizi'] };
+const KP_KLASOR = { idle: [L('Hazır', 'Ready'), 'yesil'], syncing: [L('Alınıyor', 'Receiving'), 'mavi'], 'sync-preparing': [L('Hazırlanıyor', 'Preparing'), 'mavi'], scanning: [L('Taranıyor', 'Scanning'), 'sari'], 'scan-waiting': [L('Taramayı bekliyor', 'Waiting to scan'), ''], error: [L('Hata', 'Error'), 'kirmizi'] };
 let kp = null, kpTumu = false;
-function sureKisa(s) { s = Math.max(0, Math.round(s)); if (s < 60) return s + ' sn'; if (s < 3600) { const d = Math.floor(s / 60), k = s % 60; return k && d < 10 ? `${d} dk ${k} sn` : d + ' dk'; } if (s < 86400) { const sa = Math.floor(s / 3600), d = Math.floor(s % 3600 / 60); return d ? `${sa} sa ${d} dk` : sa + ' sa'; } return Math.floor(s / 86400) + ' gün'; }
-function saatMetni(z) { const t = new Date(z * 1000), b = new Date(), ss = t.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }); if (t.toDateString() === b.toDateString()) return ss; const y = new Date(b); y.setDate(b.getDate() + 1); if (t.toDateString() === y.toDateString()) return 'yarın ' + ss; const d = new Date(b); d.setDate(b.getDate() - 1); if (t.toDateString() === d.toDateString()) return 'dün ' + ss; return t.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) + ' ' + ss; }
-function onceMetin(z) { if (!z) return '-'; const s = Math.max(0, Date.now() / 1000 - z); return s < 60 ? 'az önce' : s < 3600 ? Math.floor(s / 60) + ' dk önce' : s < 86400 ? Math.floor(s / 3600) + ' sa önce' : Math.floor(s / 86400) + ' gün önce'; }
+function sureKisa(s) { s = Math.max(0, Math.round(s)); if (s < 60) return s + L(' sn', ' s'); if (s < 3600) { const d = Math.floor(s / 60), k = s % 60; return k && d < 10 ? L(`${d} dk ${k} sn`, `${d} min ${k} s`) : d + L(' dk', ' min'); } if (s < 86400) { const sa = Math.floor(s / 3600), d = Math.floor(s % 3600 / 60); return d ? L(`${sa} sa ${d} dk`, `${sa} h ${d} min`) : sa + L(' sa', ' h'); } return Math.floor(s / 86400) + L(' gün', ' days'); }
+function saatMetni(z) { const t = new Date(z * 1000), b = new Date(), ss = t.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }); if (t.toDateString() === b.toDateString()) return ss; const y = new Date(b); y.setDate(b.getDate() + 1); if (t.toDateString() === y.toDateString()) return L('yarın ', 'tomorrow ') + ss; const d = new Date(b); d.setDate(b.getDate() - 1); if (t.toDateString() === d.toDateString()) return L('dün ', 'yesterday ') + ss; return t.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) + ' ' + ss; }
+function onceMetin(z) { if (!z) return '-'; const s = Math.max(0, Date.now() / 1000 - z); return s < 60 ? L('az önce', 'just now') : s < 3600 ? Math.floor(s / 60) + L(' dk önce', ' min ago') : s < 86400 ? Math.floor(s / 3600) + L(' sa önce', ' h ago') : Math.floor(s / 86400) + L(' gün önce', ' days ago'); }
 async function kopruYukle() {
   kp = await (await api('/api/kopru')).json();
   const d = kp.durum || {}, t = KP_DURUM[d.durum] || [d.durum, ''], s = kp.secenek || {};
   cipAyarla($('#kpRozet'), t[0], t[1]);
   let h = d.aciklama ? `<div class="${d.durum === 'hata' || d.durum === 'program-yok' ? 'kirmizi' : ''}">${kacis(d.aciklama)}</div>` : '';
-  if (d.durum === 'kapali') h += '<div>Köprü kapalı. Açmak için aşağıdaki "Kurulum ve ayarlar" bölümünü kullan.</div>';
+  if (d.durum === 'kapali') h += L('<div>Köprü kapalı. Açmak için aşağıdaki "Kurulum ve ayarlar" bölümünü kullan.</div>', '<div>The bridge is off. Use the "Setup and settings" section below to turn it on.</div>');
   h += `<div class="satirlar" style="margin-top:8px">
-    <div><span>Google'a yüklenmiş</span><span>${d.son_kontrol && !d.kontrol_hatasi ? d.yuklenen + ' dosya' : '-'}</span></div>
-    <div><span>Yüklenmeyi bekleyen</span><span>${d.son_kontrol && !d.kontrol_hatasi ? d.bekleyen + ' dosya' : '-'}</span></div>
-    <div><span>Telefondan silinen</span><span>${d.silinen_toplam || 0} dosya · ${boyut(d.silinen_bayt || 0)}</span></div>
-    <div><span>Silme</span><span>${s.sil_saat ? (s.sil_saat >= 24 ? s.sil_saat / 24 + ' gün' : s.sil_saat + ' saat') + ' sonra' : 'kapalı'}</span></div>
-    <div><span>Son kontrol</span><span>${onceMetin(d.son_kontrol)}</span></div>
-    <div><span>Boş yer</span><span>${kp.disk ? boyut(kp.disk.bos) : '-'}</span></div>
-    ${d.kota ? `<div><span>Sınırsız yedekleme</span><span class="${d.kota.ucretli_7g ? 'kirmizi' : 'yesil'}">${d.kota.ucretli_7g ? 'kapanmış olabilir: son 7 günde ' + d.kota.ucretli_7g + ' dosya kotadan düşüldü (' + boyut(d.kota.ucretli_bayt_7g) + ')' : 'çalışıyor' + (d.kota.yuklenen_7g ? ' · son 7 günde ' + d.kota.yuklenen_7g + ' dosya, kotaya 0 B' : '')}</span></div>` : ''}
-    ${d.kota && d.kota.hesap_limit ? `<div><span>Google hesabı</span><span>${boyut(d.kota.hesap_kullanim || 0)} / ${boyut(d.kota.hesap_limit)}${d.kota.fotograf_kullanim != null ? ' · Fotoğraflar ' + boyut(d.kota.fotograf_kullanim) : ''}</span></div>` : ''}
-    ${d.kopya ? `<div><span>İkinci kopya</span><span class="${d.kopya.hata ? 'kirmizi' : d.kopya.bekleyen ? 'sari' : 'yesil'}">${kacis(((kp.cihazlar || []).find(c => c.id === s.kopya_cihaz) || {}).ad || d.kopya.cihaz)} · ${d.kopya.hata ? 'durum okunamadı, hiçbir şey silinmiyor: ' + kacis(d.kopya.hata) : d.kopya.bekleyen ? d.kopya.bekleyen + ' dosya (' + boyut(d.kopya.bekleyen_bayt) + ') kopyalanmayı bekliyor' : 'hepsi kopyalandı'}</span></div>` : ''}
+    <div><span>${L('Google\'a yüklenmiş', 'Uploaded to Google')}</span><span>${d.son_kontrol && !d.kontrol_hatasi ? d.yuklenen + L(' dosya', ' files') : '-'}</span></div>
+    <div><span>${L('Yüklenmeyi bekleyen', 'Waiting to be uploaded')}</span><span>${d.son_kontrol && !d.kontrol_hatasi ? d.bekleyen + L(' dosya', ' files') : '-'}</span></div>
+    <div><span>${L('Telefondan silinen', 'Deleted from the phone')}</span><span>${d.silinen_toplam || 0} ${L('dosya ·', 'files ·')} ${boyut(d.silinen_bayt || 0)}</span></div>
+    <div><span>${L('Silme', 'Delete')}</span><span>${s.sil_saat ? (s.sil_saat >= 24 ? s.sil_saat / 24 + L(' gün', ' days') : s.sil_saat + L(' saat', ' h')) + L(' sonra', ' later') : L('kapalı', 'off')}</span></div>
+    <div><span>${L('Son kontrol', 'Last check')}</span><span>${onceMetin(d.son_kontrol)}</span></div>
+    <div><span>${L('Boş yer', 'Free space')}</span><span>${kp.disk ? boyut(kp.disk.bos) : '-'}</span></div>
+    ${d.kota ? `<div><span>${L('Sınırsız yedekleme', 'Unlimited backup')}</span><span class="${d.kota.ucretli_7g ? 'kirmizi' : 'yesil'}">${d.kota.ucretli_7g ? L('kapanmış olabilir: son 7 günde ', 'may have ended: in the last 7 days ') + d.kota.ucretli_7g + L(' dosya kotadan düşüldü (', ' files counted against storage (') + boyut(d.kota.ucretli_bayt_7g) + ')' : L('çalışıyor', 'working') + (d.kota.yuklenen_7g ? L(' · son 7 günde ', ' · in the last 7 days ') + d.kota.yuklenen_7g + L(' dosya, kotaya 0 B', ' files, 0 B counted against storage') : '')}</span></div>` : ''}
+    ${d.kota && d.kota.hesap_limit ? `<div><span>${L('Google hesabı', 'Google account')}</span><span>${boyut(d.kota.hesap_kullanim || 0)} / ${boyut(d.kota.hesap_limit)}${d.kota.fotograf_kullanim != null ? L(' · Fotoğraflar ', ' · Photos ') + boyut(d.kota.fotograf_kullanim) : ''}</span></div>` : ''}
+    ${d.kopya ? `<div><span>${L('İkinci kopya', 'Second copy')}</span><span class="${d.kopya.hata ? 'kirmizi' : d.kopya.bekleyen ? 'sari' : 'yesil'}">${kacis(((kp.cihazlar || []).find(c => c.id === s.kopya_cihaz) || {}).ad || d.kopya.cihaz)} · ${d.kopya.hata ? L('durum okunamadı, hiçbir şey silinmiyor: ', 'status unreadable, nothing is deleted: ') + kacis(d.kopya.hata) : d.kopya.bekleyen ? d.kopya.bekleyen + L(' dosya (', ' files (') + boyut(d.kopya.bekleyen_bayt) + L(') kopyalanmayı bekliyor', ') waiting to be copied') : L('hepsi kopyalandı', 'all copied')}</span></div>` : ''}
     ${d.surum ? `<div><span>Syncthing</span><span>${kacis(d.surum)}</span></div>` : ''}
   </div>`;
-  if (d.kontrol_hatasi) h += `<div class="sari" style="margin-top:6px">Yükleme durumu okunamadı, hiçbir şey silinmiyor: ${kacis(d.kontrol_hatasi)}</div>`;
-  if (!kp.program_var) h += '<div class="kirmizi" style="margin-top:6px">Syncthing programı modülde yok.</div>';
+  if (d.kontrol_hatasi) h += `<div class="sari" style="margin-top:6px">${L('Yükleme durumu okunamadı, hiçbir şey silinmiyor:', 'Upload status unreadable, nothing is deleted:')} ${kacis(d.kontrol_hatasi)}</div>`;
+  if (!kp.program_var) h += L('<div class="kirmizi" style="margin-top:6px">Syncthing programı modülde yok.</div>', '<div class="kirmizi" style="margin-top:6px">The Syncthing program is not in the module.</div>');
   $('#kpDurum').innerHTML = h;
-  $('#kpKimlik').textContent = d.cihaz_id || (d.durum === 'calisiyor' ? '-' : 'Köprü çalışınca görünür');
+  $('#kpKimlik').textContent = d.cihaz_id || (d.durum === 'calisiyor' ? '-' : L('Köprü çalışınca görünür', 'Appears when the bridge is running'));
   $('#kpHedef').textContent = kp.hedef || 'DCIM/Kopru';
   const bek = kp.bekleyen_cihazlar || [];
   $('#kpBekleyenKart').classList.toggle('gizli', !bek.length);
-  $('#kpBekleyen').innerHTML = bek.map(b => `<div class="satir"><div class="tas">${ik('sunucu')}</div><div class="orta"><div class="ad">${kacis(b.ad || 'Adsız cihaz')}</div><div class="etiket">${kacis(String(b.id).slice(0, 7))}… · ${kacis(b.adres || '')}</div></div>
-    <div class="islem"><button class="birincil" data-kp-onay="${kacis(b.id)}" data-ad="${kacis(b.ad || '')}">Onayla</button><button class="simge tehlike" data-kp-red="${kacis(b.id)}" title="Reddet">${ik('x')}</button></div></div>`).join('');
+  $('#kpBekleyen').innerHTML = bek.map(b => `<div class="satir"><div class="tas">${ik('sunucu')}</div><div class="orta"><div class="ad">${kacis(b.ad || L('Adsız cihaz', 'Unnamed device'))}</div><div class="etiket">${kacis(String(b.id).slice(0, 7))}… · ${kacis(b.adres || '')}</div></div>
+    <div class="islem"><button class="birincil" data-kp-onay="${kacis(b.id)}" data-ad="${kacis(b.ad || '')}">${L('Onayla', 'Approve')}</button><button class="simge tehlike" data-kp-red="${kacis(b.id)}" title="${L('Reddet', 'Reject')}">${ik('x')}</button></div></div>`).join('');
   const cl = kp.cihazlar || [];
-  $('#kpCihazlar').innerHTML = cl.length ? cl.map(c => `<div class="satir"><div class="tas">${ik('sunucu')}</div><div class="orta"><div class="ad">${kacis(c.ad || c.id.slice(0, 7))}</div><div class="etiket">${c.bagli ? '<span class="yesil">bağlı</span> · ' + kacis(c.adres) : 'bağlı değil'} · ${kacis(c.id.slice(0, 7))}…</div></div>
-    <div class="islem"><button class="simge tehlike" data-kp-sil="${kacis(c.id)}" data-ad="${kacis(c.ad || '')}" title="Cihazı kaldır">${ik('cop')}</button></div></div>`).join('')
-    : `<div class="bos">${ik('sunucu')}Henüz cihaz yok. Kurulum adımlarına bak.</div>`;
+  $('#kpCihazlar').innerHTML = cl.length ? cl.map(c => `<div class="satir"><div class="tas">${ik('sunucu')}</div><div class="orta"><div class="ad">${kacis(c.ad || c.id.slice(0, 7))}</div><div class="etiket">${c.bagli ? L('<span class="yesil">bağlı</span> · ', '<span class="yesil">connected</span> · ') + kacis(c.adres) : L('bağlı değil', 'not connected')} · ${kacis(c.id.slice(0, 7))}…</div></div>
+    <div class="islem"><button class="simge tehlike" data-kp-sil="${kacis(c.id)}" data-ad="${kacis(c.ad || '')}" title="${L('Cihazı kaldır', 'Remove device')}">${ik('cop')}</button></div></div>`).join('')
+    : `<div class="bos">${ik('sunucu')}${L('Henüz cihaz yok. Kurulum adımlarına bak.', 'No devices yet. See the setup steps.')}</div>`;
   const kl = kp.klasorler || [];
   $('#kpKlasorler').innerHTML = kl.length ? kl.map(k => {
     const st = KP_KLASOR[k.durum] || [k.durum || '-', ''];
     return `<div class="satir"><div class="tas klasor">${ik('klasor')}</div><div class="orta"><div class="ad">${kacis(k.etiket || k.id)}</div>
-      <div class="etiket">${(k.kimden || []).map(kacis).join(', ')} · ${k.dosya ?? 0} dosya · ${boyut(k.bayt || 0)}${k.eksik ? ' · gelecek: ' + k.eksik + ' dosya, ' + boyut(k.eksik_bayt) : ''}${k.eksik_bayt && k.toplam_bayt ? `<div class="cubuk" style="margin:6px 0 2px"><div style="width:${Math.max(1, Math.round((1 - k.eksik_bayt / k.toplam_bayt) * 100))}%"></div></div>${boyut(k.toplam_bayt)}'ın ${boyut(k.toplam_bayt - k.eksik_bayt)}'ı geldi, kalan ${boyut(k.eksik_bayt)}` : ''}${k.yerel_degisen ? ' · telefondan silinen: ' + k.yerel_degisen : ''}${k.yer_bekliyor ? ' · <span class="sari">telefonda ayrılan boş yere gelindi; Google’a yüklenenler silindikçe sürecek</span>' : ''}${k.hata ? ' · <span class="kirmizi">' + kacis(k.hata) + '</span>' : ''}</div></div>
+      <div class="etiket">${(k.kimden || []).map(kacis).join(', ')} · ${k.dosya ?? 0} ${L('dosya ·', 'files ·')} ${boyut(k.bayt || 0)}${k.eksik ? L(' · gelecek: ', ' · incoming: ') + k.eksik + L(' dosya, ', ' files, ') + boyut(k.eksik_bayt) : ''}${k.eksik_bayt && k.toplam_bayt ? `<div class="cubuk" style="margin:6px 0 2px"><div style="width:${Math.max(1, Math.round((1 - k.eksik_bayt / k.toplam_bayt) * 100))}%"></div></div>${L(`${boyut(k.toplam_bayt)}'ın ${boyut(k.toplam_bayt - k.eksik_bayt)}'ı geldi, kalan ${boyut(k.eksik_bayt)}`, `${boyut(k.toplam_bayt - k.eksik_bayt)} of ${boyut(k.toplam_bayt)} arrived, ${boyut(k.eksik_bayt)} left`)}` : ''}${k.yerel_degisen ? L(' · telefondan silinen: ', ' · deleted from the phone: ') + k.yerel_degisen : ''}${k.yer_bekliyor ? L(' · <span class="sari">telefonda ayrılan boş yere gelindi; Google’a yüklenenler silindikçe sürecek</span>', ' · <span class="sari">reached the free space reserved on the phone; it continues as uploaded files are deleted from Google’s side</span>') : ''}${k.hata ? ' · <span class="kirmizi">' + kacis(k.hata) + '</span>' : ''}</div></div>
       <span class="cip ${st[1]}"><span class="nokta"></span><span>${st[0]}</span></span></div>`;
-  }).join('') : `<div class="bos">${ik('klasor')}Henüz klasör yok. Bir cihazdan klasör paylaşınca burada görünür.</div>`;
+  }).join('') : `<div class="bos">${ik('klasor')}${L('Henüz klasör yok. Bir cihazdan klasör paylaşınca burada görünür.', 'No folders yet. They appear here when a device shares a folder.')}</div>`;
   // Şu an gelenler
   const ak = d.aktarim || [];
   $('#kpAktarimKart').classList.toggle('gizli', !ak.length);
   const hizT = ak.reduce((t, a) => t + (a.hiz || 0), 0);
-  $('#kpHiz').textContent = hizT ? boyut(hizT) + '/sn' : '';
+  $('#kpHiz').textContent = hizT ? boyut(hizT) + L('/sn', '/s') : '';
   $('#kpAktarim').innerHTML = ak.map(a => {
     const yuzde = a.toplam ? Math.min(100, Math.round(a.inen * 100 / a.toplam)) : 0;
-    const kalan = a.hiz ? sureKisa((a.toplam - a.inen) / a.hiz) + ' kaldı' : '';
+    const kalan = a.hiz ? sureKisa((a.toplam - a.inen) / a.hiz) + L(' kaldı', ' left') : '';
     return `<div class="satir" style="display:block"><div class="ad">${kacis(a.ad)}</div>
       <div class="cubuk akar"><div style="width:${yuzde}%"></div></div>
-      <div class="etiket">${kacis((kl.find(k => k.id === a.klasor) || {}).etiket || a.klasor)} · %${yuzde} · ${boyut(a.inen)} / ${boyut(a.toplam)}${a.hiz ? ' · ' + boyut(a.hiz) + '/sn' : ''}${kalan ? ' · ' + kalan : ''}</div></div>`;
+      <div class="etiket">${kacis((kl.find(k => k.id === a.klasor) || {}).etiket || a.klasor)} · %${yuzde} · ${boyut(a.inen)} / ${boyut(a.toplam)}${a.hiz ? ' · ' + boyut(a.hiz) + L('/sn', '/s') : ''}${kalan ? ' · ' + kalan : ''}</div></div>`;
   }).join('');
   // Dosya geçmişi
   const ge = kp.gecmis || [];
   const takilan = ge.filter(g => g.takildi).length;
-  $('#kpGecmisOzet').innerHTML = takilan ? `<span class="kirmizi">${takilan} dosya takıldı</span>` : '';
+  $('#kpGecmisOzet').innerHTML = takilan ? `<span class="kirmizi">${takilan} ${L('dosya takıldı', 'files stuck')}</span>` : '';
   const goster = kpTumu ? ge : ge.slice(0, 30);
   $('#kpGecmisDahaKap').classList.toggle('gizli', ge.length <= 30);
-  $('#kpGecmisDaha').textContent = kpTumu ? 'Daha az göster' : `Tümünü göster (${ge.length})`;
+  $('#kpGecmisDaha').textContent = kpTumu ? L('Daha az göster', 'Show less') : `${L('Tümünü göster (', 'Show all (')}${ge.length})`;
   $('#kpGecmis').innerHTML = goster.length ? goster.map(g => {
     let cip, not = '';
     if (g.silindi) { cip = ['Silindi', '']; not = g.neden_metni || 'Telefondan silindi'; }
-    else if (g.yuklendi) { cip = ['Yüklendi', 'yesil']; not = g.sil_zamani ? 'Telefondan silinecek: ' + saatMetni(g.sil_zamani) : 'Telefonda duruyor'; }
-    else if (g.takildi) { cip = ['Takıldı', 'kirmizi']; not = g.gordu ? 'Google gördü ama yüklemedi' : 'Google henüz görmedi'; }
-    else if (g.gordu) { cip = ['Yükleniyor', 'mavi']; }
+    else if (g.yuklendi) { cip = [L('Yüklendi', 'Uploaded'), 'yesil']; not = g.sil_zamani ? 'Telefondan silinecek: ' + saatMetni(g.sil_zamani) : 'Telefonda duruyor'; }
+    else if (g.takildi) { cip = [L('Takıldı', 'Stuck'), 'kirmizi']; not = g.gordu ? L('Google gördü ama yüklemedi', 'Google saw it but did not upload') : L('Google henüz görmedi', 'Google has not seen it yet'); }
+    else if (g.gordu) { cip = [L('Yükleniyor', 'Uploading'), 'mavi']; }
     else { cip = ['Google bekliyor', 'sari']; }
-    const adim = [`Geldi ${saatMetni(g.geldi)}`];
-    if (g.gordu) adim.push(`Google gördü +${sureKisa(g.gordu - g.geldi)}`);
-    if (g.yuklendi) adim.push(`<span class="yesil">Yüklendi +${sureKisa(g.yuklendi - g.geldi)}</span>`);
-    if (g.silindi) adim.push(`Silindi ${saatMetni(g.silindi)}`);
+    const adim = [`${L('Geldi', 'Arrived')} ${saatMetni(g.geldi)}`];
+    if (g.gordu) adim.push(`${L('Google gördü +', 'Google saw +')}${sureKisa(g.gordu - g.geldi)}`);
+    if (g.yuklendi) adim.push(`<span class="yesil">${L('Yüklendi +', 'Uploaded +')}${sureKisa(g.yuklendi - g.geldi)}</span>`);
+    if (g.silindi) adim.push(`${L('Silindi', 'Deleted')} ${saatMetni(g.silindi)}`);
     const tur = /\.(mp4|mov|m4v|3gp|3g2|mkv|webm|avi|mts|m2ts|ts|wmv|mpe?g)$/i.test(g.ad) ? 'film' : 'resim';
     return `<div class="satir"><div class="tas resim">${ik(tur)}</div><div class="orta"><div class="ad">${kacis(g.ad)}</div>
       <div class="etiket">${kacis(g.klasor)} · ${boyut(g.boyut)}</div>
       <div class="etiket">${adim.join(' → ')}</div>${not ? `<div class="etiket">${kacis(not)}</div>` : ''}</div>
       <span class="cip ${cip[1]}"><span class="nokta"></span><span>${cip[0]}</span></span></div>`;
-  }).join('') : `<div class="bos">${ik('resim')}Henüz dosya gelmedi.</div>`;
+  }).join('') : `<div class="bos">${ik('resim')}${L('Henüz dosya gelmedi.', 'No files have arrived yet.')}</div>`;
   const odak = document.activeElement && document.activeElement.closest && document.activeElement.closest('#kpAyarKatla');
   if (!odak && !$('#kpAyarKatla')._degisti) {
     $('#kpAktif').checked = !!s.aktif; $('#kpSil').value = String(s.sil_saat ?? 24); $('#kpUyari').value = s.uyari_gb ?? 5; $('#kpYedek').value = s.yedek_gb ?? 10;
     $('#kpBildir').checked = s.bildir_yuklendi !== false; $('#kpTakilma').value = s.takilma_dk ?? 30;
-    const sec = [['', 'Kapalı'], ...cl.map(c => [c.id, c.ad || c.id.slice(0, 7)])];
-    if (s.kopya_cihaz && !cl.some(c => c.id === s.kopya_cihaz)) sec.push([s.kopya_cihaz, s.kopya_cihaz.slice(0, 7) + '… (listede yok)']);
+    const sec = [['', L('Kapalı', 'Off')], ...cl.map(c => [c.id, c.ad || c.id.slice(0, 7)])];
+    if (s.kopya_cihaz && !cl.some(c => c.id === s.kopya_cihaz)) sec.push([s.kopya_cihaz, s.kopya_cihaz.slice(0, 7) + L('… (listede yok)', '… (not in the list)')]);
     $('#kpKopya').innerHTML = sec.map(([v, a]) => `<option value="${kacis(v)}">${kacis(a)}</option>`).join('');
     $('#kpKopya').value = s.kopya_cihaz || '';
   }
@@ -1556,28 +1764,28 @@ $('#kpKaydet').onclick = async () => {
   try {
     await postJson('/api/kopru/ayar', { aktif: $('#kpAktif').checked, sil_saat: +$('#kpSil').value, uyari_gb: Math.max(0, +$('#kpUyari').value || 0), yedek_gb: Math.max(0, +$('#kpYedek').value || 0), bildir_yuklendi: $('#kpBildir').checked, takilma_dk: Math.max(0, +$('#kpTakilma').value || 0), kopya_cihaz: $('#kpKopya').value });
     $('#kpAyarKatla')._degisti = false; mesaj('Kaydedildi'); kopruYukle();
-  } catch (h) { mesaj('Hata: ' + h.message); }
+  } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
 };
 $('#kpKopyala').onclick = () => { if (kp && kp.durum && kp.durum.cihaz_id) kopyala(kp.durum.cihaz_id); };
-$('#kpKontrol').onclick = async () => { try { await postJson('/api/kopru/kontrol'); mesaj('Kontrol başladı; birkaç saniye sonra güncellenir.'); setTimeout(() => kopruYukle().catch(() => {}), 4000); } catch (h) { mesaj('Hata: ' + h.message); } };
+$('#kpKontrol').onclick = async () => { try { await postJson('/api/kopru/kontrol'); mesaj(L('Kontrol başladı; birkaç saniye sonra güncellenir.', 'Check started; it updates in a few seconds.')); setTimeout(() => kopruYukle().catch(() => {}), 4000); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); } };
 $('#kpEkle').onclick = async () => {
   try { await postJson('/api/kopru/cihaz', { id: $('#kpYeniId').value, ad: $('#kpYeniAd').value }); $('#kpYeniId').value = ''; $('#kpYeniAd').value = ''; mesaj('Cihaz eklendi'); kopruYukle(); }
-  catch (h) { mesaj('Hata: ' + h.message); }
+  catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
 };
 $('#kopru').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   try {
     if (b.dataset.kpOnay) {
-      const ad = prompt('Bu cihaza bir ad ver:', b.dataset.ad || 'Bilgisayar'); if (ad === null) return;
-      await postJson('/api/kopru/cihaz', { id: b.dataset.kpOnay, ad }); mesaj('Onaylandı. Şimdi o cihazda klasörü Redmi Sunucu ile paylaş.');
+      const ad = prompt(L('Bu cihaza bir ad ver:', 'Name this device:'), b.dataset.ad || L('Bilgisayar', 'Computer')); if (ad === null) return;
+      await postJson('/api/kopru/cihaz', { id: b.dataset.kpOnay, ad }); mesaj(L('Onaylandı. Şimdi o cihazda klasörü Redmi Sunucu ile paylaş.', 'Approved. Now share the folder with Redmi Sunucu on that device.'));
     } else if (b.dataset.kpRed) {
       await postJson('/api/kopru/reddet', { id: b.dataset.kpRed }); mesaj('Reddedildi');
     } else if (b.dataset.kpSil) {
-      if (!confirm((b.dataset.ad || 'Bu cihaz') + ' kaldırılsın mı? Telefona gelmiş dosyalar silinmez.')) return;
-      await postJson('/api/kopru/cihaz-sil', { id: b.dataset.kpSil }); mesaj('Kaldırıldı');
+      if (!confirm((b.dataset.ad || 'Bu cihaz') + L(' kaldırılsın mı? Telefona gelmiş dosyalar silinmez.', ' — remove it? Files already on the phone are not deleted.'))) return;
+      await postJson('/api/kopru/cihaz-sil', { id: b.dataset.kpSil }); mesaj(L('Kaldırıldı', 'Removed'));
     } else return;
     kopruYukle();
-  } catch (h) { mesaj('Hata: ' + h.message); }
+  } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
 });
 
 // ---------- Telefon ----------
@@ -1586,27 +1794,27 @@ let smsVeri = [];
 function smsCiz() {
   const q = ($('#smsAra').value || '').toLocaleLowerCase('tr');
   const l = smsVeri.filter(m => !q || (m.adres + ' ' + m.metin).toLocaleLowerCase('tr').includes(q));
-  $('#smsListe').innerHTML = l.length ? l.map(m => `<div class="satir" style="display:block"><div class="araclar" style="justify-content:space-between"><b>${m.tur === 2 ? '→ ' : ''}${kacis(m.adres)}</b><span class="etiket">${zamanMetni(m.tarih)}${m.okundu ? '' : ' · <span class="sari">okunmadı</span>'}</span></div><div style="white-space:pre-wrap;word-break:break-word;margin-top:4px">${kacis(m.metin)}</div></div>`).join('') : '<div class="bos">SMS yok</div>';
+  $('#smsListe').innerHTML = l.length ? l.map(m => `<div class="satir" style="display:block"><div class="araclar" style="justify-content:space-between"><b>${m.tur === 2 ? '→ ' : ''}${kacis(m.adres)}</b><span class="etiket">${zamanMetni(m.tarih)}${m.okundu ? '' : L(' · <span class="sari">okunmadı</span>', ' · <span class="sari">unread</span>')}</span></div><div style="white-space:pre-wrap;word-break:break-word;margin-top:4px">${kacis(m.metin)}</div></div>`).join('') : L('<div class="bos">SMS yok</div>', '<div class="bos">No SMS</div>');
 }
 async function smsYukle() { smsVeri = (await (await api('/api/sms?sinir=300')).json()).sms || []; smsCiz(); }
 async function bildirimYukle() {
   const r = await (await api('/api/bildirimler')).json();
   const l = r.bildirimler || [];
-  $('#bilListe').innerHTML = (r.hata ? `<p class="kirmizi">${kacis(r.hata)}</p>` : '') + (l.length ? l.map(b => `<div class="satir" style="display:block${b.duruyor ? '' : ';opacity:.65'}"><div class="araclar" style="justify-content:space-between"><b>${kacis(b.baslik || b.paket)}</b><span class="etiket">${zamanMetni(b.zaman)}${b.duruyor ? '' : ' · kapandı'}</span></div>${b.metin ? `<div style="white-space:pre-wrap;word-break:break-word;margin-top:4px">${kacis(b.metin)}</div>` : ''}<div class="etiket" style="font-size:12px">${kacis(b.paket)}</div></div>`).join('') : '<div class="bos">Bildirim yok</div>');
+  $('#bilListe').innerHTML = (r.hata ? `<p class="kirmizi">${kacis(r.hata)}</p>` : '') + (l.length ? l.map(b => `<div class="satir" style="display:block${b.duruyor ? '' : ';opacity:.65'}"><div class="araclar" style="justify-content:space-between"><b>${kacis(b.baslik || b.paket)}</b><span class="etiket">${zamanMetni(b.zaman)}${b.duruyor ? '' : L(' · kapandı', ' · closed')}</span></div>${b.metin ? `<div style="white-space:pre-wrap;word-break:break-word;margin-top:4px">${kacis(b.metin)}</div>` : ''}<div class="etiket" style="font-size:12px">${kacis(b.paket)}</div></div>`).join('') : L('<div class="bos">Bildirim yok</div>', '<div class="bos">No notifications</div>'));
 }
 let ekranJm = null, ekranAbort = null, ekranCanli = null;
-function jmuxerYukle() { return window.JMuxer ? Promise.resolve() : new Promise((tamam, hata) => { const e = document.createElement('script'); e.src = '/jmuxer.js'; e.onload = tamam; e.onerror = () => hata(new Error('jmuxer yüklenemedi')); document.head.appendChild(e); }); }
+function jmuxerYukle() { return window.JMuxer ? Promise.resolve() : new Promise((tamam, hata) => { const e = document.createElement('script'); e.src = '/jmuxer.js'; e.onload = tamam; e.onerror = () => hata(new Error(L('jmuxer yüklenemedi', 'could not load jmuxer'))); document.head.appendChild(e); }); }
 async function ekranHazirla() {
   const r = await (await api('/api/ekran')).json();
-  if (!r.hazir) { $('#ekranNot').textContent = 'scrcpy-server bu kurulumda yok (yeni sürümle gelir).'; $('#ekranBaslat').disabled = true; }
-  cipAyarla($('#ekranRozet'), ekranAbort ? 'açık' : r.acik ? 'başka pencerede açık' : 'kapalı', ekranAbort ? 'yesil' : '');
+  if (!r.hazir) { $('#ekranNot').textContent = L('scrcpy-server bu kurulumda yok (yeni sürümle gelir).', 'scrcpy-server is not in this install (it comes with the new version).'); $('#ekranBaslat').disabled = true; }
+  cipAyarla($('#ekranRozet'), ekranAbort ? L('açık', 'on') : r.acik ? L('başka pencerede açık', 'open in another window') : L('kapalı', 'off'), ekranAbort ? 'yesil' : '');
 }
 function ekranDurdur() {
   if (ekranAbort) { ekranAbort.abort(); ekranAbort = null; }
   if (ekranJm) { try { ekranJm.destroy(); } catch (e) {} ekranJm = null; }
   clearInterval(ekranCanli);
   $('#ekranAlan').classList.add('gizli'); $('#ekranDurdur').classList.add('gizli'); $('#ekranBaslat').classList.remove('gizli');
-  cipAyarla($('#ekranRozet'), 'kapalı', '');
+  cipAyarla($('#ekranRozet'), L('kapalı', 'off'), '');
 }
 async function ekranBaslat() {
   ekranDurdur();
@@ -1616,16 +1824,16 @@ async function ekranBaslat() {
   ekranJm = new JMuxer({ node: v, mode: 'video', fps: +fps, flushingTime: 0, clearBuffer: true, maxDelay: 300, debug: false });
   ekranAbort = new AbortController();
   $('#ekranAlan').classList.remove('gizli'); $('#ekranDurdur').classList.remove('gizli'); $('#ekranBaslat').classList.add('gizli');
-  cipAyarla($('#ekranRozet'), 'bağlanıyor', 'sari'); $('#ekranNot').textContent = '';
+  cipAyarla($('#ekranRozet'), L('bağlanıyor', 'connecting'), 'sari'); $('#ekranNot').textContent = '';
   // Canlıda kal: arabellek birikirse en sona atla.
   ekranCanli = setInterval(() => { const b = v.buffered; if (b.length) { const son = b.end(b.length - 1); if (son - v.currentTime > 0.5) v.currentTime = son - 0.05; } if (v.paused) v.play().catch(() => {}); }, 500);
   const jm = ekranJm, sinyal = ekranAbort.signal;
   try {
     const r = await api(`/api/ekran/akis?boyut=${boyut}&kbps=${kbps}&fps=${fps}`, { signal: sinyal });
-    cipAyarla($('#ekranRozet'), 'açık', 'yesil');
+    cipAyarla($('#ekranRozet'), L('açık', 'on'), 'yesil');
     const okur = r.body.getReader();
     for (;;) { const { value, done } = await okur.read(); if (done) break; jm.feed({ video: value }); }
-    if (ekranJm === jm) { $('#ekranNot').textContent = 'Akış bitti (başka pencere açılmış ya da telefon bağlantısı koptu).'; ekranDurdur(); }
+    if (ekranJm === jm) { $('#ekranNot').textContent = L('Akış bitti (başka pencere açılmış ya da telefon bağlantısı koptu).', 'The stream ended (another window was opened or the phone connection dropped).'); ekranDurdur(); }
   } catch (h) { if (!sinyal.aborted) { mesaj('Ekran: ' + h.message); $('#ekranNot').textContent = h.message; ekranDurdur(); } }
 }
 function ekranKonum(e) {
@@ -1647,46 +1855,46 @@ $('#ekranVideo').addEventListener('contextmenu', e => { e.preventDefault(); ekra
 document.querySelectorAll('[data-tus]').forEach(b => b.onclick = () => ekranGonder('/api/ekran/tus', { kod: +b.dataset.tus }));
 $('#ekranBaslat').onclick = ekranBaslat;
 $('#ekranDurdur').onclick = () => { ekranDurdur(); postJson('/api/ekran/kapat').catch(() => {}); };
-$('#ekranMetinGonder').onclick = async () => { const m = $('#ekranMetin').value; if (!m) return; try { await postJson('/api/ekran/metin', { metin: m }); $('#ekranMetin').value = ''; } catch (h) { mesaj('Hata: ' + h.message); } };
+$('#ekranMetinGonder').onclick = async () => { const m = $('#ekranMetin').value; if (!m) return; try { await postJson('/api/ekran/metin', { metin: m }); $('#ekranMetin').value = ''; } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); } };
 $('#ekranMetin').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if ($('#ekranMetin').value) $('#ekranMetinGonder').click(); else postJson('/api/ekran/tus', { kod: 66 }).catch(() => {}); } };
-$('#ekranIsikKapat').onclick = () => postJson('/api/ekran/isik', { acik: false }).then(() => mesaj('Telefonun ekran ışığı kapandı')).catch(h => mesaj('Hata: ' + h.message));
-$('#ekranIsikAc').onclick = () => postJson('/api/ekran/isik', { acik: true }).catch(h => mesaj('Hata: ' + h.message));
+$('#ekranIsikKapat').onclick = () => postJson('/api/ekran/isik', { acik: false }).then(() => mesaj(L('Telefonun ekran ışığı kapandı', 'The phone\'s screen light is off'))).catch(h => mesaj(L('Hata: ', 'Error: ') + h.message));
+$('#ekranIsikAc').onclick = () => postJson('/api/ekran/isik', { acik: true }).catch(h => mesaj(L('Hata: ', 'Error: ') + h.message));
 async function telefonYukle() { await Promise.all([bildirimYukle(), smsVeri.length ? Promise.resolve() : smsYukle(), typeof ekranHazirla === 'function' ? ekranHazirla() : null]); }
 $('#smsAra').oninput = smsCiz;
-$('#smsYenile').onclick = () => smsYukle().catch(h => mesaj('Hata: ' + h.message));
-$('#bilYenile').onclick = () => bildirimYukle().catch(h => mesaj('Hata: ' + h.message));
-$('#pilAkimKaydet').onclick = async () => { try { await postJson('/api/pil/akim', { ma: parseInt($('#pilAkim').value || '0', 10) }); mesaj('Kaydedildi'); durumYukle(); } catch (h) { mesaj('Hata: ' + h.message); } };
+$('#smsYenile').onclick = () => smsYukle().catch(h => mesaj(L('Hata: ', 'Error: ') + h.message));
+$('#bilYenile').onclick = () => bildirimYukle().catch(h => mesaj(L('Hata: ', 'Error: ') + h.message));
+$('#pilAkimKaydet').onclick = async () => { try { await postJson('/api/pil/akim', { ma: parseInt($('#pilAkim').value || '0', 10) }); mesaj('Kaydedildi'); durumYukle(); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); } };
 
 // ---------- Beyin ----------
 let by = null, byCihazlar = null;
-const BY_FUNNEL = { acik: ['Açık', 'yesil'], kapali: ['Kapalı', ''], izin_gerekli: ['İzin gerekli', 'sari'], hata: ['Hata', 'kirmizi'], tailscale_kapali: ['Tailscale kapalı', 'sari'], bekliyor: ['Bekliyor', 'sari'] };
-const BY_SENKRON = { idle: 'Eşit', scanning: 'Taranıyor', syncing: 'Eşleniyor', 'sync-preparing': 'Hazırlanıyor', error: 'Hata', 'scan-waiting': 'Tarama sırasında', 'sync-waiting': 'Sırada' };
+const BY_FUNNEL = { acik: [L('Açık', 'On'), 'yesil'], kapali: [L('Kapalı', 'Off'), ''], izin_gerekli: [L('İzin gerekli', 'Permission needed'), 'sari'], hata: [L('Hata', 'Error'), 'kirmizi'], tailscale_kapali: [L('Tailscale kapalı', 'Tailscale off'), 'sari'], bekliyor: [L('Bekliyor', 'Waiting'), 'sari'] };
+const BY_SENKRON = { idle: L('Eşit', 'In sync'), scanning: L('Taranıyor', 'Scanning'), syncing: L('Eşleniyor', 'Syncing'), 'sync-preparing': L('Hazırlanıyor', 'Preparing'), error: L('Hata', 'Error'), 'scan-waiting': L('Tarama sırasında', 'Waiting to scan'), 'sync-waiting': L('Sırada', 'Queued') };
 async function beyinYukle() {
   by = await (await api('/api/beyin')).json();
   if (!byCihazlar) { try { byCihazlar = ((await (await api('/api/kopru')).json()).cihazlar) || []; } catch (e) { byCihazlar = []; } }
   const sk = by.senkron || {};
-  cipAyarla($('#byRozet'), by.aktif ? 'Açık' : 'Kapalı', by.aktif ? 'yesil' : '');
+  cipAyarla($('#byRozet'), by.aktif ? L('Açık', 'On') : L('Kapalı', 'Off'), by.aktif ? 'yesil' : '');
   const f = BY_FUNNEL[by.funnel_durum] || [by.funnel_durum || '-', ''];
   $('#byFunnel').innerHTML = `<span class="${f[1]}">${kacis(f[0])}</span>`;
-  $('#bySenkron').textContent = by.senkron_hata ? by.senkron_hata : (BY_SENKRON[sk.durum] || sk.durum || '-') + (sk.eksik_dosya ? ` · ${sk.eksik_dosya} dosya bekliyor` : '');
-  $('#byPc').textContent = !by.cihaz ? 'Seçilmedi' : sk.pc_bagli === true ? 'Bağlı' + (sk.pc_tamamlanma != null ? ` · %${Math.floor(sk.pc_tamamlanma)}` : '') : sk.pc_bagli === false ? 'Bağlı değil (kapalı olabilir)' : '-';
+  $('#bySenkron').textContent = by.senkron_hata ? by.senkron_hata : (BY_SENKRON[sk.durum] || sk.durum || '-') + (sk.eksik_dosya ? ` · ${sk.eksik_dosya} ${L('dosya bekliyor', 'files waiting')}` : '');
+  $('#byPc').textContent = !by.cihaz ? L('Seçilmedi', 'Not chosen') : sk.pc_bagli === true ? L('Bağlı', 'Connected') + (sk.pc_tamamlanma != null ? ` · %${Math.floor(sk.pc_tamamlanma)}` : '') : sk.pc_bagli === false ? L('Bağlı değil (kapalı olabilir)', 'Not connected (may be off)') : '-';
   $('#byNot').textContent = (by.not_sayisi ?? '-') + ' not' + (sk.bayt != null ? ' · ' + boyut(sk.bayt) : '');
-  $('#byIstek').textContent = (by.istek_sayisi || 0) + (by.hatali_giris ? ` · reddedilen: ${by.hatali_giris}` : '');
-  $('#byAdres').innerHTML = by.adres ? `<code>${kacis(by.adres)}</code>` : '<span class="etiket">Henüz yok</span>';
+  $('#byIstek').textContent = (by.istek_sayisi || 0) + (by.hatali_giris ? ` ${L('· reddedilen:', '· rejected:')} ${by.hatali_giris}` : '');
+  $('#byAdres').innerHTML = by.adres ? `<code>${kacis(by.adres)}</code>` : L('<span class="etiket">Henüz yok</span>', '<span class="etiket">None yet</span>');
   let u = '';
-  if (by.funnel_link) u += `<div class="sari">Tailscale'de Funnel izni gerekli: <a href="${kacis(by.funnel_link)}" target="_blank" rel="noopener">izin sayfasını aç</a>, sonra birkaç dakika bekle.</div>`;
+  if (by.funnel_link) u += `<div class="sari">${L('Tailscale\'de Funnel izni gerekli:', 'Funnel permission is needed in Tailscale:')} <a href="${kacis(by.funnel_link)}" target="_blank" rel="noopener">${L('izin sayfasını aç', 'open the permission page')}</a>${L(', sonra birkaç dakika bekle.', ', then wait a few minutes.')}</div>`;
   if (by.funnel_hata) u += `<div class="kirmizi">${kacis(by.funnel_hata)}</div>`;
   $('#byUyari').innerHTML = u;
   const cak = by.cakismalar || [];
   $('#byCakKart').classList.toggle('gizli', !cak.length);
   $('#byCak').innerHTML = cak.map(c => `<div>${kacis(c)}</div>`).join('');
   $('#byCakSay').textContent = cak.length; $('#byCakSay').classList.toggle('gizli', !cak.length);
-  $('#byIslem').innerHTML = (by.son_islemler || []).length ? by.son_islemler.map(x => { const i = x.indexOf(' '); return `<div>${saatMetni(+x.slice(0, i))} · ${kacis(x.slice(i + 1))}</div>`; }).join('') : 'Henüz yok.';
+  $('#byIslem').innerHTML = (by.son_islemler || []).length ? by.son_islemler.map(x => { const i = x.indexOf(' '); return `<div>${saatMetni(+x.slice(0, i))} · ${kacis(x.slice(i + 1))}</div>`; }).join('') : L('Henüz yok.', 'None yet.');
   const odak = document.activeElement && document.activeElement.closest && document.activeElement.closest('#byAyarKatla');
   if (!odak && !$('#byAyarKatla')._degisti) {
     $('#byAktif').checked = !!by.aktif; $('#byFunnelAc').checked = by.funnel !== false; $('#byKok').value = by.kok || '';
-    const sec = [['', 'Seçilmedi'], ...byCihazlar.map(c => [c.id, c.ad || c.id.slice(0, 7)])];
-    if (by.cihaz && !byCihazlar.some(c => c.id === by.cihaz)) sec.push([by.cihaz, by.cihaz.slice(0, 7) + '… (köprüde yok)']);
+    const sec = [['', L('Seçilmedi', 'Not chosen')], ...byCihazlar.map(c => [c.id, c.ad || c.id.slice(0, 7)])];
+    if (by.cihaz && !byCihazlar.some(c => c.id === by.cihaz)) sec.push([by.cihaz, by.cihaz.slice(0, 7) + L('… (köprüde yok)', '… (not in the bridge)')]);
     $('#byCihaz').innerHTML = sec.map(([v, a]) => `<option value="${kacis(v)}">${kacis(a)}</option>`).join('');
     $('#byCihaz').value = by.cihaz || '';
   }
@@ -1697,22 +1905,22 @@ $('#byKaydet').onclick = async () => {
   try {
     await postJson('/api/beyin', { aktif: $('#byAktif').checked, funnel: $('#byFunnelAc').checked, cihaz: $('#byCihaz').value, kok: $('#byKok').value });
     $('#byAyarKatla')._degisti = false; mesaj('Kaydedildi'); setTimeout(() => beyinYukle().catch(() => {}), 1500); beyinYukle();
-  } catch (h) { mesaj('Hata: ' + h.message); }
+  } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
 };
-$('#byAdresKopyala').onclick = () => { if (by && by.adres) kopyala(by.adres); else mesaj('Adres henüz yok'); };
-$('#byAnahtarKopyala').onclick = async () => { try { kopyala((await (await api('/api/beyin/anahtar')).json()).anahtar); } catch (h) { mesaj('Hata: ' + h.message); } };
+$('#byAdresKopyala').onclick = () => { if (by && by.adres) kopyala(by.adres); else mesaj(L('Adres henüz yok', 'No address yet')); };
+$('#byAnahtarKopyala').onclick = async () => { try { kopyala((await (await api('/api/beyin/anahtar')).json()).anahtar); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); } };
 $('#byAnahtarYenile').onclick = async () => {
-  if (!confirm('Yeni anahtar üretilsin mi? Eski anahtar hemen geçersiz olur; claude.ai connector ayarındaki anahtarı da değiştirmen gerekir.')) return;
-  try { kopyala((await (await postJson('/api/beyin/anahtar')).json()).anahtar); mesaj('Yeni anahtar kopyalandı'); } catch (h) { mesaj('Hata: ' + h.message); }
+  if (!confirm(L('Yeni anahtar üretilsin mi? Eski anahtar hemen geçersiz olur; claude.ai connector ayarındaki anahtarı da değiştirmen gerekir.', 'Create a new key? The old key stops working right away; you also need to change the key in the claude.ai connector settings.'))) return;
+  try { kopyala((await (await postJson('/api/beyin/anahtar')).json()).anahtar); mesaj(L('Yeni anahtar kopyalandı', 'New key copied')); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
 };
 
 function yukle() {
   const f = { durum: durumYukle, dosyalar: async () => { if (!tg) await telegramYukle().catch(() => {}); bulutYukle().catch(() => {}); return dosyaYukle(); }, indir: indirYukle, telegram: telegramYukle, kopru: kopruYukle, beyin: beyinYukle, gunluk: gunlukYukle, telefon: telefonYukle, rapor: raporYukle }[sekme];
-  f().catch(h => mesaj('Hata: ' + h.message));
+  f().catch(h => mesaj(L('Hata: ', 'Error: ') + h.message));
 }
 let ilkSekme = 'durum'; try { ilkSekme = sessionStorage.getItem('sekme') || 'durum'; } catch (e) {}
 if (ilkSekme !== 'durum' && document.getElementById(ilkSekme)) sekmeAc(ilkSekme);
-else { durumYukle().catch(h => mesaj('Hata: ' + h.message)); }
+else { durumYukle().catch(h => mesaj(L('Hata: ', 'Error: ') + h.message)); }
 if (sekme !== 'durum') durumYukle().catch(() => {});
 setInterval(() => { if (sekme === 'durum' || sekme === 'gunluk') yukle(); }, 5000);
 setInterval(() => { if (sekme === 'indir' || sekme === 'telegram') yukle(); }, 2000);

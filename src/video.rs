@@ -178,7 +178,7 @@ impl Video {
             .join("video");
         let veri = a.durum_klasoru.parent().map(|p| p.join("video")).unwrap_or_else(|| PathBuf::from("video"));
         Video {
-            durum: Arc::new(Mutex::new(VideoDurum { aciklama: "Hazırlanıyor...".into(), ..Default::default() })),
+            durum: Arc::new(Mutex::new(VideoDurum { aciklama: t!("Hazırlanıyor...", "Preparing...").into(), ..Default::default() })),
             isler: Default::default(),
             durdurucular: Default::default(),
             onbellek: Default::default(),
@@ -362,11 +362,11 @@ impl Video {
             d.ytdlp_surum = s;
         };
         if !self.aktif {
-            ayarla(false, "İndirme ayarlarda kapalı.".into(), None);
+            ayarla(false, t!("İndirme ayarlarda kapalı.", "Downloading is turned off in the settings.").into(), None);
             return;
         }
         if let Some(e) = self.eksik_dosya() {
-            ayarla(false, format!("Video indirme araçları eksik ({})", e.display()), None);
+            ayarla(false, tf!("Video indirme araçları eksik ({})", "Video download tools are missing ({})", e.display()), None);
             uyari!("Video indirme kapalı: {} yok.", e.display());
             return;
         }
@@ -403,11 +403,11 @@ impl Video {
         match s {
             Some(s) => {
                 bilgi!("Video indirme hazır (yt-dlp {s}).");
-                ayarla(true, "Hazır.".into(), Some(s));
+                ayarla(true, t!("Hazır.", "Ready.").into(), Some(s));
             }
             None => {
                 hata!("Video: yt-dlp çalışmadı.");
-                ayarla(false, "yt-dlp çalışmadı (hata raporuna bak).".into(), None);
+                ayarla(false, t!("yt-dlp çalışmadı (hata raporuna bak).", "yt-dlp did not run (see the error report).").into(), None);
             }
         }
     }
@@ -417,7 +417,7 @@ impl Video {
         {
             let mut d = kilit(&self.durum);
             if d.guncelleniyor {
-                return Err("güncelleme zaten sürüyor".into());
+                return Err(t!("güncelleme zaten sürüyor", "an update is already running").into());
             }
             d.guncelleniyor = true;
         }
@@ -434,8 +434,8 @@ impl Video {
         d.guncelleniyor = false;
         let cikti = match sonuc {
             Ok(Ok(c)) => format!("{}{}", String::from_utf8_lossy(&c.stdout), String::from_utf8_lossy(&c.stderr)),
-            Ok(Err(e)) => return Err(format!("çalıştırılamadı: {e}")),
-            Err(_) => return Err("zaman aşımı".into()),
+            Ok(Err(e)) => return Err(tf!("çalıştırılamadı: {e}", "could not run: {e}")),
+            Err(_) => return Err(t!("zaman aşımı", "timed out").into()),
         };
         if let Some(s) = &s {
             d.ytdlp_surum = Some(s.clone());
@@ -466,8 +466,8 @@ impl Video {
             async move {
                 tokio::time::timeout(BILGI_SURESI, k.output())
                     .await
-                    .map_err(|_| "zaman aşımı: site yanıt vermedi".to_string())?
-                    .map_err(|e| format!("yt-dlp çalıştırılamadı: {e}"))
+                    .map_err(|_| t!("zaman aşımı: site yanıt vermedi", "timed out: the site did not answer").to_string())?
+                    .map_err(|e| tf!("yt-dlp çalıştırılamadı: {e}", "could not run yt-dlp: {e}"))
             }
         };
         let mut c = calistir(None).await?;
@@ -485,13 +485,13 @@ impl Video {
                 return Err(hata_turkce(if hata2.is_empty() { &hata } else { &hata2 }));
             }
         }
-        let mut v: Value = serde_json::from_slice(&c.stdout).map_err(|e| format!("yanıt okunamadı: {e}"))?;
+        let mut v: Value = serde_json::from_slice(&c.stdout).map_err(|e| tf!("yanıt okunamadı: {e}", "could not read the reply: {e}"))?;
         if v.get("_type").and_then(|t| t.as_str()) == Some("playlist") {
-            return Err("Bu bir oynatma listesi. Tek bir videonun linkini yapıştır.".into());
+            return Err(t!("Bu bir oynatma listesi. Tek bir videonun linkini yapıştır.", "This is a playlist. Paste the link of a single video.").into());
         }
         let secenekler = secenekleri_cikar(&v);
         if secenekler.is_empty() {
-            return Err("Bu linkte indirilebilir video ya da ses bulunamadı.".into());
+            return Err(t!("Bu linkte indirilebilir video ya da ses bulunamadı.", "No downloadable video or audio was found at this link.").into());
         }
         let anahtar = anahtar_uret(link);
         // Sayfası olmayan akış linkinde (IDM) başlık ve kimlik linkin kendisidir
@@ -502,8 +502,8 @@ impl Video {
         }
         let json_yolu = self.veri.join("bilgi").join(format!("{anahtar}.json"));
         let _ = std::fs::create_dir_all(self.veri.join("bilgi"));
-        let metin = serde_json::to_vec(&v).map_err(|e| format!("bilgi yazılamadı: {e}"))?;
-        std::fs::write(&json_yolu, metin).map_err(|e| format!("bilgi kaydedilemedi: {e}"))?;
+        let metin = serde_json::to_vec(&v).map_err(|e| tf!("bilgi yazılamadı: {e}", "could not write the info: {e}"))?;
+        std::fs::write(&json_yolu, metin).map_err(|e| tf!("bilgi kaydedilemedi: {e}", "could not save the info: {e}"))?;
         let s = |k: &str| v.get(k).and_then(|x| x.as_str()).map(str::to_string);
         let baslik = s("title").unwrap_or_else(|| "video".into());
         let kucuk_resim = s("thumbnail").filter(|t| t.starts_with("https://"));
@@ -552,8 +552,8 @@ impl Video {
             let b = o
                 .iter()
                 .find(|x| x.anahtar == anahtar)
-                .ok_or("Seçeneklerin süresi doldu; linki yeniden yapıştır.")?;
-            let sec = b.secenekler.iter().find(|x| x.id == secenek).ok_or("geçersiz seçenek")?.clone();
+                .ok_or(t!("Seçeneklerin süresi doldu; linki yeniden yapıştır.", "The options have expired; paste the link again."))?;
+            let sec = b.secenekler.iter().find(|x| x.id == secenek).ok_or(t!("geçersiz seçenek", "invalid option"))?.clone();
             // YouTube her istekte aynı çeviri listesini vermiyor; bulunamazsa yaygın kodları dene.
             let a = altyazi.then(|| b.altyazi_dili.clone().unwrap_or_else(|| "tr,tr-orig,tr-en".into()));
             (b.link.clone(), b.video_kimligi.clone(), b.baslik.clone(), b.kucuk_resim.clone(), b.site.clone(), b.json_yolu.clone(), sec, a)
@@ -566,7 +566,7 @@ impl Video {
             site,
             secenek: format!("{} {}", sec.ad, sec.ayrinti).trim().to_string(),
             durum: "sirada".into(),
-            asama: "Sırada".into(),
+            asama: t!("Sırada", "Queued").into(),
             inen: 0,
             toplam: sec.boyut.unwrap_or(0),
             hiz: 0,
@@ -596,7 +596,7 @@ impl Video {
         }
         self.dns_yaz();
         let klasor = self.klasor.join(format!(".oto-{:x}", simdi_ns()));
-        std::fs::create_dir_all(&klasor).map_err(|e| format!("klasör açılamadı: {e}"))?;
+        std::fs::create_dir_all(&klasor).map_err(|e| tf!("klasör açılamadı: {e}", "could not open the folder: {e}"))?;
         let k = link.to_ascii_lowercase();
         let instagram = k.contains("instagram.com") || k.contains("instagr.am");
         // Çerez varsa Instagram'da gallery-dl hem fotoğrafı hem videoyu tek seferde alır.
@@ -618,7 +618,7 @@ impl Video {
                     bilgi!("Sormadan indirildi ({arac}): {} dosya", dosyalar.len());
                     return Ok(OtoSonuc { baslik: baslik.unwrap_or_else(|| "video".into()), klasor, dosyalar });
                 }
-                Ok(_) => hatalar.push("Bu linkte indirilebilir video ya da fotoğraf bulunamadı.".into()),
+                Ok(_) => hatalar.push(t!("Bu linkte indirilebilir video ya da fotoğraf bulunamadı.", "No downloadable video or photo was found at this link.").into()),
                 Err(e) => hatalar.push(e),
             }
             // Yarım kalanları sil, sonraki araç temiz klasörle başlasın.
@@ -641,7 +641,7 @@ impl Video {
     /// Komutu çalıştırır; iptal ya da süre dolunca bütün süreç grubunu durdurur.
     async fn bekle_calistir(&self, mut k: Command, durdur: &Notify, sure: Duration) -> Result<(bool, String, String), String> {
         k.stdout(Stdio::piped()).stderr(Stdio::piped());
-        let cocuk = k.spawn().map_err(|e| format!("başlatılamadı: {e}"))?;
+        let cocuk = k.spawn().map_err(|e| tf!("başlatılamadı: {e}", "could not start: {e}"))?;
         let pid = cocuk.id();
         let durdur_grup = || {
             #[cfg(unix)]
@@ -654,10 +654,10 @@ impl Video {
         tokio::select! {
             c = tokio::time::timeout(sure, cocuk.wait_with_output()) => match c {
                 Ok(Ok(c)) => Ok((c.status.success(), String::from_utf8_lossy(&c.stdout).to_string(), String::from_utf8_lossy(&c.stderr).to_string())),
-                Ok(Err(e)) => Err(format!("çalıştırılamadı: {e}")),
+                Ok(Err(e)) => Err(tf!("çalıştırılamadı: {e}", "could not run: {e}")),
                 Err(_) => {
                     durdur_grup();
-                    Err("zaman aşımı: indirme çok uzun sürdü".into())
+                    Err(t!("zaman aşımı: indirme çok uzun sürdü", "timed out: the download took too long").into())
                 }
             },
             _ = durdur.notified() => {
@@ -718,7 +718,7 @@ impl Video {
         self.dns_yaz();
         self.is_guncelle(id, |x| {
             x.durum = "aktif".into();
-            x.asama = "Başlıyor...".into();
+            x.asama = t!("Başlıyor...", "Starting...").into();
         });
         // Kalite dosya adında olsun; yoksa aynı videonun başka kalitesi "zaten indirilmiş" sayılır.
         let etiket: String = if sec.tur == "ses" { "ses".to_string() } else { sec.ad.chars().filter(|c| c.is_ascii_alphanumeric()).collect() };
@@ -775,7 +775,7 @@ impl Video {
                 Err(e) => {
                     self.is_guncelle(id, |x| {
                         x.durum = "hata".into();
-                        x.hata = Some(format!("yt-dlp başlatılamadı: {e}"));
+                        x.hata = Some(tf!("yt-dlp başlatılamadı: {e}", "could not start yt-dlp: {e}"));
                     });
                     return;
                 }
@@ -834,9 +834,9 @@ impl Video {
                         }
                         onceki = Some((simdi, inen));
                         let asama = if parca > 1 {
-                            format!("{} indiriliyor ({}/{parca})", if biten == 0 { "Görüntü" } else { "Ses" }, (biten + 1).min(parca))
+                            tf!("{} indiriliyor ({}/{parca})", "Downloading {} ({}/{parca})", if biten == 0 { t!("Görüntü", "Video") } else { t!("Ses", "Audio") }, (biten + 1).min(parca))
                         } else {
-                            "İndiriliyor".to_string()
+                            t!("İndiriliyor", "Downloading").to_string()
                         };
                         let hiz = hiz_ort as u64;
                         self.is_guncelle(id, |x| {
@@ -858,11 +858,11 @@ impl Video {
                                 biten += 1;
                             }
                             let asama = if bitti && biten >= parca {
-                                if sec.tur == "ses" { "Dönüştürülüyor..." } else { "Birleştiriliyor..." }.to_string()
+                                if sec.tur == "ses" { t!("Dönüştürülüyor...", "Converting...") } else { t!("Birleştiriliyor...", "Merging...") }.to_string()
                             } else if parca > 1 {
-                                format!("{} indiriliyor ({}/{parca})", if biten == 0 { "Görüntü" } else { "Ses" }, (biten + 1).min(parca))
+                                tf!("{} indiriliyor ({}/{parca})", "Downloading {} ({}/{parca})", if biten == 0 { t!("Görüntü", "Video") } else { t!("Ses", "Audio") }, (biten + 1).min(parca))
                             } else {
-                                "İndiriliyor".to_string()
+                                t!("İndiriliyor", "Downloading").to_string()
                             };
                             let (inen, toplam, tahmin, hiz, kalan) = (sayi(1), sayi(2), sayi(3), sayi(4), sayi(5));
                             self.is_guncelle(id, |x| {
@@ -898,7 +898,7 @@ impl Video {
                 self.yarim_dosyalari_sil(id);
                 self.is_guncelle(id, |x| {
                     x.durum = "iptal".into();
-                    x.asama = "İptal edildi".into();
+                    x.asama = t!("İptal edildi", "Cancelled").into();
                     x.hiz = 0;
                     x.kalan_sn = None;
                 });
@@ -908,10 +908,10 @@ impl Video {
             let basarili = cocuk.wait().await.map(|s| s.success()).unwrap_or(false);
             let dosya_var = dosya.as_ref().map(|d| d.is_file()).unwrap_or(false);
             if hizli && !basarili && !dosya_var {
-                uyari!("Video: çoklu bağlantıyla inmedi ({}); tek bağlantıyla yeniden deneniyor.", son_hata.as_deref().unwrap_or("bilinmeyen hata"));
+                uyari!("Video: çoklu bağlantıyla inmedi ({}); tek bağlantıyla yeniden deneniyor.", son_hata.as_deref().unwrap_or(t!("bilinmeyen hata", "unknown error")));
                 self.yarim_dosyalari_sil(id);
                 self.is_guncelle(id, |x| {
-                    x.asama = "Yeniden deneniyor...".into();
+                    x.asama = t!("Yeniden deneniyor...", "Retrying...").into();
                     x.inen = 0;
                     x.hiz = 0;
                     x.kalan_sn = None;
@@ -939,7 +939,7 @@ impl Video {
             self.is_guncelle(id, |x| {
                 x.hata = not;
                 x.durum = "bitti".into();
-                x.asama = "Bitti".into();
+                x.asama = t!("Bitti", "Done").into();
                 x.dosya = goreli;
                 if let Some(b) = boyut {
                     x.inen = b;
@@ -949,12 +949,12 @@ impl Video {
                 x.kalan_sn = None;
             });
         } else {
-            let h = son_hata.unwrap_or_else(|| "indirme başarısız oldu".into());
+            let h = son_hata.unwrap_or_else(|| t!("indirme başarısız oldu", "the download failed").into());
             uyari!("Video indirilemedi: {h}");
             self.yarim_dosyalari_sil(id);
             self.is_guncelle(id, |x| {
                 x.durum = "hata".into();
-                x.asama = "Hata".into();
+                x.asama = t!("Hata", "Error").into();
                 x.hata = Some(h);
                 x.hiz = 0;
                 x.kalan_sn = None;
@@ -998,13 +998,13 @@ impl Video {
 
     /// Sıradaki ya da süren işi iptal eder; bitmiş işi listeden kaldırır.
     pub fn iptal(&self, id: &str) -> Result<(), String> {
-        let durum = self.is_durumu(id).ok_or("indirme bulunamadı")?;
+        let durum = self.is_durumu(id).ok_or(t!("indirme bulunamadı", "download not found"))?;
         match durum.as_str() {
             "sirada" | "aktif" | "isleniyor" => {
                 if durum == "sirada" {
                     self.is_guncelle(id, |x| {
                         x.durum = "iptal".into();
-                        x.asama = "İptal edildi".into();
+                        x.asama = t!("İptal edildi", "Cancelled").into();
                     });
                 }
                 if let Some((_, n)) = kilit(&self.durdurucular).iter().find(|(x, _)| x == id) {
@@ -1153,7 +1153,7 @@ fn genel_ad(v: &Value, link: &str, anahtar: &str) -> Option<String> {
         .unwrap_or_else(|| "video".into());
     let kisa: String = anahtar.chars().take(8).collect();
     if cirkin(baslik) {
-        Some(format!("{host} videosu {kisa}"))
+        Some(tf!("{host} videosu {kisa}", "{host} video {kisa}"))
     } else {
         Some(baslik.chars().take(80).collect())
     }
@@ -1277,13 +1277,13 @@ pub fn secenekleri_cikar(v: &Value) -> Vec<Secenek> {
     }
     let goruntu_yok = sonuc.is_empty();
     if goruntu_yok && (bicimler.iter().any(|f| !kodek_var(f.get("acodec").and_then(|x| x.as_str())) || kodek_var(f.get("vcodec").and_then(|x| x.as_str()))) || v.get("url").is_some()) {
-        sonuc.push(Secenek { id: "en_iyi".into(), ad: "En iyi kalite".into(), ayrinti: String::new(), boyut: None, tur: "video".into() });
+        sonuc.push(Secenek { id: "en_iyi".into(), ad: t!("En iyi kalite", "Best quality").into(), ayrinti: String::new(), boyut: None, tur: "video".into() });
     }
     if !sesler.is_empty() || bicimler.iter().any(|f| kodek_var(f.get("acodec").and_then(|x| x.as_str()))) {
-        sonuc.push(Secenek { id: "ses_m4a".into(), ad: "Sadece ses".into(), ayrinti: "M4A".into(), boyut: ses_boyut, tur: "ses".into() });
+        sonuc.push(Secenek { id: "ses_m4a".into(), ad: t!("Sadece ses", "Audio only").into(), ayrinti: "M4A".into(), boyut: ses_boyut, tur: "ses".into() });
         sonuc.push(Secenek {
             id: "ses_mp3".into(),
-            ad: "Sadece ses".into(),
+            ad: t!("Sadece ses", "Audio only").into(),
             ayrinti: "MP3".into(),
             boyut: (sure > 0.0).then_some((sure * 192.0 * 125.0) as u64),
             tur: "ses".into(),
@@ -1315,39 +1315,39 @@ pub fn hata_turkce(ham: &str) -> String {
         .rev()
         .find(|l| l.starts_with("ERROR:"))
         .or_else(|| ham.lines().rev().find(|l| !l.trim().is_empty()))
-        .unwrap_or("bilinmeyen hata")
+        .unwrap_or(t!("bilinmeyen hata", "unknown error"))
         .trim();
     let k = satir.to_lowercase();
     let t = if k.contains("unsupported url") || k.contains("no suitable extractor") {
-        "Bu link desteklenmiyor (video sitesi değil)."
+        t!("Bu link desteklenmiyor (video sitesi değil).", "This link is not supported (not a video site).")
     } else if k.contains("not a bot") || k.contains("sign in to confirm") {
-        "YouTube bot doğrulaması istedi. Biraz sonra tekrar dene."
+        t!("YouTube bot doğrulaması istedi. Biraz sonra tekrar dene.", "YouTube asked for a bot check. Try again a bit later.")
     } else if k.contains("there is no video in this post") {
-        "Bu gönderide video yok (fotoğraf). Fotoğrafları almak için Instagram girişi gerekiyor: bota cookies.txt dosyasını gönder."
+        t!("Bu gönderide video yok (fotoğraf). Fotoğrafları almak için Instagram girişi gerekiyor: bota cookies.txt dosyasını gönder.", "There is no video in this post (photo). An Instagram login is needed for photos: send the cookies.txt file to the bot.")
     } else if k.contains("ip address is blocked") || k.contains("blocked by network security") {
-        "Site bu içeriği telefonun internet bağlantısına kapatmış."
+        t!("Site bu içeriği telefonun internet bağlantısına kapatmış.", "The site has blocked this content for the phone's internet connection.")
     } else if k.contains("private video") || k.contains("video unavailable") || k.contains("video is unavailable") || k.contains("has been removed") {
-        "Video erişilemez (özel ya da kaldırılmış)."
+        t!("Video erişilemez (özel ya da kaldırılmış).", "The video is not available (private or removed).")
     } else if k.contains("age") && k.contains("restrict") || k.contains("confirm your age") {
-        "Yaş sınırlı video; giriş yapmadan indirilemiyor."
+        t!("Yaş sınırlı video; giriş yapmadan indirilemiyor.", "Age-restricted video; it cannot be downloaded without a login.")
     } else if k.contains("instagram") && (k.contains("login") || k.contains("cookies") || k.contains("rate-limit") || k.contains("no video formats")) {
-        "Instagram giriş istiyor. Tarayıcından cookies.txt dosyasını alıp bota gönderirsen inebilir."
+        t!("Instagram giriş istiyor. Tarayıcından cookies.txt dosyasını alıp bota gönderirsen inebilir.", "Instagram wants a login. Get the cookies.txt file from your browser and send it to the bot, then it can download.")
     } else if k.contains("login") || k.contains("log in") || k.contains("cookies") {
-        "Bu içerik giriş istiyor. Sitenin cookies.txt dosyasını bota gönderirsen inebilir."
+        t!("Bu içerik giriş istiyor. Sitenin cookies.txt dosyasını bota gönderirsen inebilir.", "This content needs a login. Send the site's cookies.txt file to the bot, then it can download.")
     } else if k.contains("http error 403") || k.contains("status=403") || k.contains("403 forbidden") {
-        "Site erişimi reddetti (403). Link süreli ya da korumalı: IDM'den yeniden kopyalayıp hemen at ya da videonun sayfa linkini gönder."
+        t!("Site erişimi reddetti (403). Link süreli ya da korumalı: IDM'den yeniden kopyalayıp hemen at ya da videonun sayfa linkini gönder.", "The site refused access (403). The link is time-limited or protected: copy it again from IDM and send it right away, or send the video's page link.")
     } else if k.contains("http error 404") || k.contains("status=404") {
-        "Bulunamadı (404). Link süresi dolmuş olabilir."
+        t!("Bulunamadı (404). Link süresi dolmuş olabilir.", "Not found (404). The link may have expired.")
     } else if k.contains("http error 410") || k.contains("status=410") || k.contains("expired") {
-        "Linkin süresi dolmuş. IDM'den yeniden kopyalayıp at."
+        t!("Linkin süresi dolmuş. IDM'den yeniden kopyalayıp at.", "The link has expired. Copy it again from IDM and send it.")
     } else if k.contains("http error 400") || k.contains("status=400") {
-        "Site isteği reddetti (400). Link eksik ya da bozuk kopyalanmış olabilir."
+        t!("Site isteği reddetti (400). Link eksik ya da bozuk kopyalanmış olabilir.", "The site rejected the request (400). The link may have been copied incomplete or broken.")
     } else if k.contains("filename too long") {
-        "Dosya adı çok uzun."
+        t!("Dosya adı çok uzun.", "File name too long.")
     } else if k.contains("name or service not known") || k.contains("errno -3") || k.contains("try again") {
-        "İnternete ulaşılamadı (DNS)."
+        t!("İnternete ulaşılamadı (DNS).", "Could not reach the internet (DNS).")
     } else if k.contains("live event") || k.contains("is live") {
-        "Canlı yayınlar indirilemez."
+        t!("Canlı yayınlar indirilemez.", "Live streams cannot be downloaded.")
     } else {
         ""
     };

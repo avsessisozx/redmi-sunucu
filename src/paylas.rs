@@ -64,12 +64,12 @@ impl Paylasimlar {
 
     pub fn ekle(&self, yol: &str, saat: u64) -> Result<Paylasim, String> {
         if !(1..=24 * 30).contains(&saat) {
-            return Err("Süre 1 saat ile 30 gün arasında olmalı.".into());
+            return Err(t!("Süre 1 saat ile 30 gün arasında olmalı.", "The duration must be between 1 hour and 30 days.").into());
         }
         let mut l = kilit(&self.liste);
         self.temizle(&mut l);
         if l.len() >= EN_COK {
-            return Err(format!("En çok {EN_COK} paylaşım olabilir; eskileri sil."));
+            return Err(tf!("En çok {EN_COK} paylaşım olabilir; eskileri sil.", "At most {EN_COK} shares are allowed; delete old ones."));
         }
         let anahtar = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(rand::random::<[u8; 16]>());
         let s = simdi();

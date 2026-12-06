@@ -24,7 +24,7 @@ pub fn dinleyici(port: u16) -> std::io::Result<(tokio::net::TcpListener, &'stati
         Err(_) => {
             let l = std::net::TcpListener::bind(("0.0.0.0", port))?;
             l.set_nonblocking(true)?;
-            Ok((tokio::net::TcpListener::from_std(l)?, "sadece IPv4"))
+            Ok((tokio::net::TcpListener::from_std(l)?, t!("sadece IPv4", "IPv4 only")))
         }
     }
 }
@@ -50,12 +50,12 @@ pub fn adresler() -> Vec<Adres> {
         .map(|a| {
             let ip = a.ip();
             let tur = match ip {
-                std::net::IpAddr::V4(v4) if v4.is_private() => "IPv4 yerel",
+                std::net::IpAddr::V4(v4) if v4.is_private() => t!("IPv4 yerel", "IPv4 local"),
                 std::net::IpAddr::V4(v4) if (v4.octets()[0] == 100 && (64..128).contains(&v4.octets()[1])) => "IPv4 CGNAT",
-                std::net::IpAddr::V4(_) => "IPv4 genel",
-                std::net::IpAddr::V6(v6) if (v6.segments()[0] & 0xffc0) == 0xfe80 => "IPv6 yerel-bağ",
-                std::net::IpAddr::V6(v6) if (v6.segments()[0] & 0xfe00) == 0xfc00 => "IPv6 yerel",
-                std::net::IpAddr::V6(_) => "IPv6 genel",
+                std::net::IpAddr::V4(_) => t!("IPv4 genel", "IPv4 public"),
+                std::net::IpAddr::V6(v6) if (v6.segments()[0] & 0xffc0) == 0xfe80 => t!("IPv6 yerel-bağ", "IPv6 link-local"),
+                std::net::IpAddr::V6(v6) if (v6.segments()[0] & 0xfe00) == 0xfc00 => t!("IPv6 yerel", "IPv6 local"),
+                std::net::IpAddr::V6(_) => t!("IPv6 genel", "IPv6 public"),
             };
             Adres { arayuz: a.name, ip: ip.to_string(), tur }
         })

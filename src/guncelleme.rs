@@ -55,10 +55,10 @@ pub struct Surum {
 }
 
 pub fn surum_bilgisi_coz(json: &str) -> Result<Surum, String> {
-    let v: serde_json::Value = serde_json::from_str(json).map_err(|e| format!("GitHub yanıtı okunamadı: {e}"))?;
-    let etiket = v.get("tag_name").and_then(|x| x.as_str()).ok_or("sürüm etiketi yok")?;
-    surum_coz(etiket).ok_or_else(|| format!("sürüm anlaşılamadı: {etiket}"))?;
-    let varliklar = v.get("assets").and_then(|x| x.as_array()).ok_or("sürüm dosyası yok")?;
+    let v: serde_json::Value = serde_json::from_str(json).map_err(|e| tf!("GitHub yanıtı okunamadı: {e}", "Could not read GitHub's reply: {e}"))?;
+    let etiket = v.get("tag_name").and_then(|x| x.as_str()).ok_or(t!("sürüm etiketi yok", "no version tag"))?;
+    surum_coz(etiket).ok_or_else(|| tf!("sürüm anlaşılamadı: {etiket}", "could not understand the version: {etiket}"))?;
+    let varliklar = v.get("assets").and_then(|x| x.as_array()).ok_or(t!("sürüm dosyası yok", "no version file"))?;
     let zip = varliklar
         .iter()
         .find(|a| {
@@ -67,13 +67,13 @@ pub fn surum_bilgisi_coz(json: &str) -> Result<Surum, String> {
                 .map(|n| n.starts_with("redmi-sunucu-v") && n.ends_with(".zip"))
                 .unwrap_or(false)
         })
-        .ok_or("sürümde modül zip'i yok")?;
+        .ok_or(t!("sürümde modül zip'i yok", "the release has no module zip"))?;
     let al = |k: &str| zip.get(k).and_then(|x| x.as_str()).map(String::from);
     Ok(Surum {
         surum: etiket.trim_start_matches('v').to_string(),
         notlar: v.get("body").and_then(|x| x.as_str()).unwrap_or("").to_string(),
         zip_adi: al("name").unwrap_or_default(),
-        zip_url: al("browser_download_url").ok_or("indirme linki yok")?,
+        zip_url: al("browser_download_url").ok_or(t!("indirme linki yok", "no download link"))?,
         boyut: zip.get("size").and_then(|x| x.as_u64()).unwrap_or(0),
         sha256: al("digest").and_then(|d| d.strip_prefix("sha256:").map(|s| s.to_lowercase())),
     })
@@ -94,13 +94,13 @@ fn son_surum_al(api: &str, depo: &str) -> Result<Surum, String> {
         .get(&url)
         .header("Accept", "application/vnd.github+json")
         .call()
-        .map_err(|e| format!("GitHub'a ulaşılamadı: {e}"))?;
+        .map_err(|e| tf!("GitHub'a ulaşılamadı: {e}", "Could not reach GitHub: {e}"))?;
     let metin = y
         .body_mut()
         .with_config()
         .limit(2 * 1024 * 1024)
         .read_to_string()
-        .map_err(|e| format!("GitHub yanıtı okunamadı: {e}"))?;
+        .map_err(|e| tf!("GitHub yanıtı okunamadı: {e}", "Could not read GitHub's reply: {e}"))?;
     surum_bilgisi_coz(&metin)
 }
 
@@ -171,7 +171,7 @@ pub async fn kur(a: GuncellemeAyar, d: PaylasilanGuncelleme) {
         Ok(None) => {
             guncelle(&d, |x| {
                 x.asama = "bos".into();
-                x.mesaj = Some("Zaten en son sürüm kurulu.".into());
+                x.mesaj = Some(t!("Zaten en son sürüm kurulu.", "The latest version is already installed.").into());
             });
             return;
         }
@@ -181,18 +181,18 @@ pub async fn kur(a: GuncellemeAyar, d: PaylasilanGuncelleme) {
     guncelle(&d, |x| {
         x.asama = "indiriliyor".into();
         x.ilerleme = Some(0);
-        x.mesaj = Some(format!("v{} indiriliyor...", s.surum));
+        x.mesaj = Some(tf!("v{} indiriliyor...", "Downloading v{}...", s.surum));
     });
 
     let d2 = d.clone();
     let s2 = s.clone();
     let indirilen = tokio::task::spawn_blocking(move || -> Result<Vec<u8>, String> {
-        let mut y = ajan().get(&s2.zip_url).call().map_err(|e| format!("indirilemedi: {e}"))?;
+        let mut y = ajan().get(&s2.zip_url).call().map_err(|e| tf!("indirilemedi: {e}", "could not download: {e}"))?;
         let mut okuyucu = y.body_mut().with_config().limit(200 * 1024 * 1024).reader();
         let mut veri = Vec::with_capacity(s2.boyut as usize);
         let mut tampon = [0u8; 64 * 1024];
         loop {
-            let n = okuyucu.read(&mut tampon).map_err(|e| format!("indirme yarıda kaldı: {e}"))?;
+            let n = okuyucu.read(&mut tampon).map_err(|e| tf!("indirme yarıda kaldı: {e}", "the download stopped halfway: {e}"))?;
             if n == 0 {
                 break;
             }
@@ -212,35 +212,35 @@ pub async fn kur(a: GuncellemeAyar, d: PaylasilanGuncelleme) {
 
     // Doğrulama: boyut, sha256 (GitHub verdiyse), zip imzası ve içinde modül dosyaları.
     if s.boyut > 0 && veri.len() as u64 != s.boyut {
-        return hata(&d, format!("indirilen boyut yanlış ({} / {})", veri.len(), s.boyut));
+        return hata(&d, tf!("indirilen boyut yanlış ({} / {})", "downloaded size is wrong ({} / {})", veri.len(), s.boyut));
     }
     if let Some(beklenen) = &s.sha256 {
         let gercek = sha256_hex(&veri);
         if &gercek != beklenen {
-            return hata(&d, "dosya bozuk (sha256 uyuşmuyor)".into());
+            return hata(&d, t!("dosya bozuk (sha256 uyuşmuyor)", "the file is corrupt (sha256 does not match)").into());
         }
     }
     if !veri.starts_with(b"PK\x03\x04") {
-        return hata(&d, "indirilen dosya zip değil".into());
+        return hata(&d, t!("indirilen dosya zip değil", "the downloaded file is not a zip").into());
     }
     let icerik = String::from_utf8_lossy(&veri);
     for gerekli in ["module.prop", "service.sh", "redmi-sunucu"] {
         if !icerik.contains(gerekli) {
-            return hata(&d, format!("zip içinde {gerekli} yok"));
+            return hata(&d, tf!("zip içinde {gerekli} yok", "{gerekli} is missing in the zip"));
         }
     }
 
     let _ = std::fs::create_dir_all(&a.gecici_klasor);
     let yol: PathBuf = a.gecici_klasor.join(&s.zip_adi);
     if let Err(e) = tokio::fs::write(&yol, &veri).await {
-        return hata(&d, format!("zip kaydedilemedi: {e}"));
+        return hata(&d, tf!("zip kaydedilemedi: {e}", "could not save the zip: {e}"));
     }
     drop(veri);
 
     guncelle(&d, |x| {
         x.asama = "kuruluyor".into();
         x.ilerleme = None;
-        x.mesaj = Some(format!("v{} Magisk ile kuruluyor...", s.surum));
+        x.mesaj = Some(tf!("v{} Magisk ile kuruluyor...", "Installing v{} with Magisk...", s.surum));
     });
     let cikti = tokio::time::timeout(
         Duration::from_secs(180),
@@ -257,20 +257,19 @@ pub async fn kur(a: GuncellemeAyar, d: PaylasilanGuncelleme) {
             bilgi!("Güncelleme: v{} kuruldu, yeniden başlatınca etkin olacak.", s.surum);
             guncelle(&d, |x| {
                 x.asama = "kuruldu".into();
-                x.mesaj = Some(format!("v{} kuruldu. Etkin olması için telefonu yeniden başlat.", s.surum));
+                x.mesaj = Some(tf!("v{} kuruldu. Etkin olması için telefonu yeniden başlat.", "v{} installed. Restart the phone to activate it.", s.surum));
             });
         }
         Ok(Ok(o)) => {
-            let m = format!(
-                "Magisk kuramadı (kod {:?}): {} {}",
+            let m = tf!("Magisk kuramadı (kod {:?}): {} {}", "Magisk could not install it (code {:?}): {} {}",
                 o.status.code(),
                 String::from_utf8_lossy(&o.stdout).trim(),
                 String::from_utf8_lossy(&o.stderr).trim()
             );
             hata(&d, m.chars().take(800).collect())
         }
-        Ok(Err(e)) => hata(&d, format!("magisk çalıştırılamadı: {e}")),
-        Err(_) => hata(&d, "Magisk kurulumu 3 dakikada bitmedi".into()),
+        Ok(Err(e)) => hata(&d, tf!("magisk çalıştırılamadı: {e}", "could not run magisk: {e}")),
+        Err(_) => hata(&d, t!("Magisk kurulumu 3 dakikada bitmedi", "The Magisk install did not finish in 3 minutes").into()),
     }
 }
 

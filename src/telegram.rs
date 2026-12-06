@@ -240,7 +240,7 @@ pub fn cerez_dosyasi_ozet(metin: &str) -> Result<(usize, Vec<String>), String> {
         }
     }
     if adet == 0 {
-        return Err("Bu bir cookies.txt dosyası değil (Netscape biçiminde çerez bulunamadı). Tarayıcıdaki \"Get cookies.txt LOCALLY\" eklentisiyle dışa aktar.".into());
+        return Err(t!("Bu bir cookies.txt dosyası değil (Netscape biçiminde çerez bulunamadı). Tarayıcıdaki \"Get cookies.txt LOCALLY\" eklentisiyle dışa aktar.", "This is not a cookies.txt file (no Netscape-format cookies found). Export it with the \"Get cookies.txt LOCALLY\" browser extension.").into());
     }
     siteler.sort();
     siteler.truncate(8);
@@ -339,14 +339,14 @@ fn api_engelli(taban: &str, anahtar: &str, yontem: &str, govde: &Value, sure: Du
             .post(&format!("{taban}/bot{anahtar}/{yontem}"))
             .header("Content-Type", "application/json")
             .send(govde.to_string())
-            .map_err(|e| format!("Telegram'a ulaşılamadı: {}", e.to_string().replace(anahtar, "***")))?;
+            .map_err(|e| tf!("Telegram'a ulaşılamadı: {}", "Could not reach Telegram: {}", e.to_string().replace(anahtar, "***")))?;
         let metin = y
             .body_mut()
             .with_config()
             .limit(32 * 1024 * 1024)
             .read_to_string()
-            .map_err(|e| format!("Telegram yanıtı okunamadı: {e}"))?;
-        let v: Value = serde_json::from_str(&metin).map_err(|_| format!("Telegram yanıtı anlaşılamadı: {}", kisalt(&metin, 200)))?;
+            .map_err(|e| tf!("Telegram yanıtı okunamadı: {e}", "Could not read Telegram's reply: {e}"))?;
+        let v: Value = serde_json::from_str(&metin).map_err(|_| tf!("Telegram yanıtı anlaşılamadı: {}", "Could not understand Telegram's reply: {}", kisalt(&metin, 200)))?;
         if v.get("ok").and_then(|o| o.as_bool()) == Some(true) {
             return Ok(v.get("result").cloned().unwrap_or(Value::Null));
         }
@@ -355,27 +355,27 @@ fn api_engelli(taban: &str, anahtar: &str, yontem: &str, govde: &Value, sure: Du
             continue;
         }
         let kod = v.get("error_code").and_then(|c| c.as_i64()).unwrap_or(0);
-        let aciklama = v.get("description").and_then(|d| d.as_str()).unwrap_or("bilinmeyen hata");
+        let aciklama = v.get("description").and_then(|d| d.as_str()).unwrap_or(t!("bilinmeyen hata", "unknown error"));
         return Err(format!("{kod}: {aciklama}"));
     }
-    Err("Telegram çok fazla istek dedi, sonra tekrar dene".into())
+    Err(t!("Telegram çok fazla istek dedi, sonra tekrar dene", "Telegram says too many requests, try again later").into())
 }
 
 fn yardim_metni(grup_mesajlari: Option<bool>) -> String {
     let mut s = String::from(
-        "<b>Redmi Sunucu botu</b>\n\
+        t!("<b>Redmi Sunucu botu</b>\n\
          Beni bir gruba ekle, gruba link at: telefon indirir, ben dosyayı o gruba yüklerim, telefondaki kopya silinir.\n\n\
          • Instagram, TikTok, X, Facebook, YouTube Shorts: sormadan indirip yüklerim (fotoğraf ve albüm de).\n\
          • YouTube, ok.ru gibi uzun videolarda kalite seçtiririm.\n\
          • Doğrudan dosya ve IDM'den kopyalanan akış linki, torrent ve magnet de olur.\n\
          • Instagram fotoğrafları giriş ister: tarayıcından aldığın cookies.txt dosyasını bana özelden gönder.\n\
          • 2 GB'tan büyük dosyalar parça parça (.001, .002…) gelir; hepsini indirip 7-Zip ile .001'i açınca birleşir.\n\n\
-         /durum – telefonun durumu\n/isler – süren işler\n/cerezsil – kayıtlı çerezleri sil\n/yardim – bu mesaj",
+         /durum – telefonun durumu\n/isler – süren işler\n/cerezsil – kayıtlı çerezleri sil\n/yardim – bu mesaj", "<b>Redmi Sunucu bot</b>\nAdd me to a group and post a link there: the phone downloads it, I upload the file to that group, and the copy on the phone is deleted.\n\n• Instagram, TikTok, X, Facebook, YouTube Shorts: I download and upload without asking (photos and albums too).\n• For long videos (YouTube, ok.ru…) I let you pick the quality.\n• Direct file links, stream links copied from IDM, torrents and magnets also work.\n• Instagram photos need a login: send me the cookies.txt file from your browser in a private chat.\n• Files over 2 GB arrive in parts (.001, .002…); download them all and open .001 with 7-Zip to join them.\n\n/status – phone status\n/jobs – running jobs\n/clearcookies – delete saved cookies\n/help – this message"),
     );
     if grup_mesajlari == Some(false) {
         s.push_str(
-            "\n\n⚠️ Gruplarda düz mesajları görebilmem için @BotFather'da /setprivacy → botu seç → <b>Disable</b> yap \
-             (ya da beni grupta yönetici yap). Sonra beni gruptan çıkarıp yeniden ekle.",
+            t!("\n\n⚠️ Gruplarda düz mesajları görebilmem için @BotFather'da /setprivacy → botu seç → <b>Disable</b> yap \
+             (ya da beni grupta yönetici yap). Sonra beni gruptan çıkarıp yeniden ekle.", "\n\n⚠️ To see plain messages in groups, go to @BotFather → /setprivacy → choose the bot → <b>Disable</b> (or make me a group admin). Then remove me from the group and add me again."),
         );
     }
     s
@@ -471,7 +471,7 @@ impl Telegram {
         let (bot_anahtari, api_id, api_hash) = (bot_anahtari.trim(), api_id.trim(), api_hash.trim());
         if !bot_anahtari.is_empty() && !bot_anahtari.contains('•') {
             if !anahtar_gecerli(bot_anahtari) {
-                return Err("Bot anahtarı hatalı görünüyor. @BotFather'ın verdiği 123456:ABC... biçimindeki metnin tamamını yapıştır.".into());
+                return Err(t!("Bot anahtarı hatalı görünüyor. @BotFather'ın verdiği 123456:ABC... biçimindeki metnin tamamını yapıştır.", "The bot token looks wrong. Paste the whole 123456:ABC... text that @BotFather gave you.").into());
             }
             if bot_kimligi(bot_anahtari) != bot_kimligi(&a.bot_anahtari) {
                 // Başka bot: eski sahip ve gruplar geçersiz.
@@ -482,19 +482,19 @@ impl Telegram {
         }
         if !api_id.is_empty() {
             if !api_id.chars().all(|c| c.is_ascii_digit()) || api_id.len() > 12 {
-                return Err("api_id yalnız rakamlardan oluşur.".into());
+                return Err(t!("api_id yalnız rakamlardan oluşur.", "api_id contains only digits.").into());
             }
             a.api_id = api_id.to_string();
         }
         if !api_hash.is_empty() && !api_hash.contains('•') {
             if api_hash.len() != 32 || !api_hash.chars().all(|c| c.is_ascii_hexdigit()) {
-                return Err("api_hash 32 karakterlik (0-9, a-f) bir metindir.".into());
+                return Err(t!("api_hash 32 karakterlik (0-9, a-f) bir metindir.", "api_hash is a 32-character text (0-9, a-f).").into());
             }
             a.api_hash = api_hash.to_lowercase();
         }
         a.aktif = aktif;
         if aktif && (a.bot_anahtari.is_empty() || a.api_id.is_empty() || a.api_hash.is_empty()) {
-            return Err("Açmak için bot anahtarı, api_id ve api_hash üçü de gerekli.".into());
+            return Err(t!("Açmak için bot anahtarı, api_id ve api_hash üçü de gerekli.", "The bot token, api_id and api_hash are all needed to turn it on.").into());
         }
         json_yaz(&self.klasor.join("ayar.json"), &a);
         *kilit(&self.ayar) = a;
@@ -523,18 +523,18 @@ impl Telegram {
     /// Telefondaki bir dosyayı gruba gönderir. `sil`: yüklendikten sonra silinsin mi.
     pub fn dosya_gonder(&self, sohbet: i64, yol: PathBuf, sil: bool) -> Result<String, String> {
         if !self.bagli() {
-            return Err("Telegram botu bağlı değil.".into());
+            return Err(t!("Telegram botu bağlı değil.", "The Telegram bot is not connected.").into());
         }
         let grup = kilit(&self.kayit).gruplar.iter().find(|g| g.id == sohbet).cloned();
         let sahip = kilit(&self.kayit).sahip;
         let sohbet_adi = match grup {
             Some(g) => g.ad,
-            None if sahip == Some(sohbet) => "Özel sohbet".into(),
-            None => return Err("Bu grup botun listesinde yok.".into()),
+            None if sahip == Some(sohbet) => t!("Özel sohbet", "Private chat").into(),
+            None => return Err(t!("Bu grup botun listesinde yok.", "This group is not in the bot's list.").into()),
         };
-        let boyut = std::fs::metadata(&yol).map_err(|e| format!("dosya okunamadı: {e}"))?.len();
+        let boyut = std::fs::metadata(&yol).map_err(|e| tf!("dosya okunamadı: {e}", "could not read the file: {e}"))?.len();
         if boyut > BOLME_SINIRI {
-            return Err(format!("Dosya {}; en çok {} gönderilebilir.", boyut_yaz(boyut), boyut_yaz(BOLME_SINIRI)));
+            return Err(tf!("Dosya {}; en çok {} gönderilebilir.", "The file is {}; at most {} can be sent.", boyut_yaz(boyut), boyut_yaz(BOLME_SINIRI)));
         }
         let ad = yol.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
         let id = yeni_id("t");
@@ -543,7 +543,7 @@ impl Telegram {
             ad: ad.clone(),
             sohbet: sohbet_adi,
             durum: "yukleniyor".into(),
-            asama: "Sırada".into(),
+            asama: t!("Sırada", "Queued").into(),
             inen: 0,
             toplam: boyut,
             hata: None,
@@ -551,7 +551,7 @@ impl Telegram {
         let ben = self.clone();
         let id2 = id.clone();
         tokio::spawn(async move {
-            ben.is_guncelle(&id2, |x| x.asama = "Telegram'a yükleniyor".into());
+            ben.is_guncelle(&id2, |x| x.asama = t!("Telegram'a yükleniyor", "Uploading to Telegram").into());
             let sonuc = ben.gonder(&id2, sohbet, None, None, &yol, &ad).await;
             if sil {
                 let _ = tokio::fs::remove_file(&yol).await;
@@ -563,8 +563,8 @@ impl Telegram {
                 }
             }
             match sonuc {
-                Ok(()) => ben.is_bitir(&id2, "bitti", "Yüklendi", None),
-                Err(e) => ben.is_bitir(&id2, "hata", "Hata", Some(e)),
+                Ok(()) => ben.is_bitir(&id2, "bitti", t!("Yüklendi", "Uploaded"), None),
+                Err(e) => ben.is_bitir(&id2, "hata", t!("Hata", "Error"), Some(e)),
             }
         });
         Ok(id)
@@ -588,7 +588,7 @@ impl Telegram {
             ad: ad.into(),
             sohbet: sohbet.into(),
             durum: "inceleniyor".into(),
-            asama: "Link inceleniyor".into(),
+            asama: t!("Link inceleniyor", "Checking the link").into(),
             inen: 0,
             toplam: 0,
             hata: None,
@@ -626,7 +626,7 @@ impl Telegram {
 
     /// Süren işi durdurur (panelden ya da Telegram'daki düğmeyle).
     pub async fn iptal(&self, id: &str) -> Result<(), String> {
-        let durum = kilit(&self.isler).iter().find(|x| x.id == id).map(|x| x.durum.clone()).ok_or("iş bulunamadı")?;
+        let durum = kilit(&self.isler).iter().find(|x| x.id == id).map(|x| x.durum.clone()).ok_or(t!("iş bulunamadı", "job not found"))?;
         if matches!(durum.as_str(), "bitti" | "hata" | "iptal") {
             kilit(&self.isler).retain(|x| x.id != id);
             return Ok(());
@@ -646,7 +646,7 @@ impl Telegram {
         // Seçim bekleyen bir video ise.
         kilit(&self.bekleyen).retain(|_, b| b.is_id != id);
         if durum == "secim" || durum == "inceleniyor" {
-            self.is_bitir(id, "iptal", "İptal edildi", None);
+            self.is_bitir(id, "iptal", t!("İptal edildi", "Cancelled"), None);
         }
         Ok(())
     }
@@ -722,11 +722,11 @@ impl Telegram {
             let a = kilit(&self.ayar).clone();
             kilit(&self.durum).program_var = self.prog.is_file();
             let bekle_neden: Option<(&str, String)> = if !a.aktif {
-                Some(("kapali", "Telegram botu kapalı.".into()))
+                Some(("kapali", t!("Telegram botu kapalı.", "The Telegram bot is off.").into()))
             } else if a.bot_anahtari.is_empty() || a.api_id.is_empty() || a.api_hash.is_empty() {
-                Some(("eksik", "Bot anahtarı, api_id ve api_hash girilmeli.".into()))
+                Some(("eksik", t!("Bot anahtarı, api_id ve api_hash girilmeli.", "Enter the bot token, api_id and api_hash.").into()))
             } else if !self.prog.is_file() {
-                Some(("hata", format!("telegram-bot-api bulunamadı ({})", self.prog.display())))
+                Some(("hata", tf!("telegram-bot-api bulunamadı ({})", "telegram-bot-api not found ({})", self.prog.display())))
             } else {
                 None
             };
@@ -745,7 +745,7 @@ impl Telegram {
                 }
                 Calisma::Hata(h) => {
                     uyari!("Telegram: {h}");
-                    self.durum_ayarla("hata", format!("{h} ({bekleme} sn sonra yeniden denenecek)"));
+                    self.durum_ayarla("hata", tf!("{h} ({bekleme} sn sonra yeniden denenecek)", "{h} (retrying in {bekleme} s)"));
                 }
                 Calisma::AyarHatasi(h) => {
                     uyari!("Telegram: {h}");
@@ -780,7 +780,7 @@ impl Telegram {
         match s {
             Ok(_) => {}
             Err(e) if e.starts_with("401") => {
-                return Err(Calisma::AyarHatasi("Bot anahtarı geçersiz (Telegram reddetti). @BotFather'dan anahtarı yeniden kopyala.".into()));
+                return Err(Calisma::AyarHatasi(t!("Bot anahtarı geçersiz (Telegram reddetti). @BotFather'dan anahtarı yeniden kopyala.", "Invalid bot token (Telegram rejected it). Copy the token from @BotFather again.").into()));
             }
             // Daha önce çıkış yapılmışsa da hata döner; sorun değil.
             Err(e) if e.starts_with("400") => {}
@@ -795,7 +795,7 @@ impl Telegram {
     }
 
     async fn calistir(&self, a: &TgAyar, kapat: &mut tokio::sync::watch::Receiver<bool>) -> Calisma {
-        self.durum_ayarla("baslatiliyor", "Telegram sunucusu başlatılıyor...");
+        self.durum_ayarla("baslatiliyor", t!("Telegram sunucusu başlatılıyor...", "Starting the Telegram server..."));
         self.dns_yaz();
         if let Err(c) = self.buluttan_cik(&a.bot_anahtari).await {
             return c;
@@ -823,7 +823,7 @@ impl Telegram {
             .kill_on_drop(true);
         let mut cocuk = match k.spawn() {
             Ok(c) => c,
-            Err(e) => return Calisma::Hata(format!("telegram-bot-api başlatılamadı: {e}")),
+            Err(e) => return Calisma::Hata(tf!("telegram-bot-api başlatılamadı: {e}", "could not start telegram-bot-api: {e}")),
         };
         // Hazır olmasını bekle.
         let mut ben_bilgisi = None;
@@ -835,7 +835,7 @@ impl Telegram {
                         use tokio::io::AsyncReadExt;
                         let _ = e.read_to_string(&mut hata).await;
                     }
-                    return Calisma::Hata(format!("telegram-bot-api kapandı ({}): {}", s.map(|s| s.to_string()).unwrap_or_default(), kisalt(hata.trim(), 300)));
+                    return Calisma::Hata(tf!("telegram-bot-api kapandı ({}): {}", "telegram-bot-api closed ({}): {}", s.map(|s| s.to_string()).unwrap_or_default(), kisalt(hata.trim(), 300)));
                 }
                 _ = kapat.changed() => return Calisma::Kapat,
                 _ = tokio::time::sleep(Duration::from_secs(1)) => {}
@@ -846,13 +846,13 @@ impl Telegram {
                     break;
                 }
                 Err(e) if e.starts_with("401") => {
-                    return Calisma::AyarHatasi("Bot anahtarı geçersiz (Telegram reddetti).".into());
+                    return Calisma::AyarHatasi(t!("Bot anahtarı geçersiz (Telegram reddetti).", "Invalid bot token (Telegram rejected it).").into());
                 }
                 Err(_) => {}
             }
         }
         let Some(ben) = ben_bilgisi else {
-            return Calisma::Hata("Telegram sunucusu yanıt vermedi (api_id/api_hash doğru mu, internet var mı?)".into());
+            return Calisma::Hata(t!("Telegram sunucusu yanıt vermedi (api_id/api_hash doğru mu, internet var mı?)", "The Telegram server did not answer (are api_id/api_hash correct, is there internet?)").into());
         };
         let s = |k: &str| ben.get(k).and_then(|x| x.as_str()).map(str::to_string);
         {
@@ -862,16 +862,16 @@ impl Telegram {
             d.grup_mesajlari = ben.get("can_read_all_group_messages").and_then(|x| x.as_bool());
             d.durum = "bagli".into();
             d.aciklama = match kilit(&self.kayit).sahip {
-                Some(_) => "Bağlı.".into(),
-                None => format!("Bağlı. Sahip olmak için Telegram'da @{} botuna özelden /start yaz.", s("username").unwrap_or_default()),
+                Some(_) => t!("Bağlı.", "Connected.").into(),
+                None => tf!("Bağlı. Sahip olmak için Telegram'da @{} botuna özelden /start yaz.", "Connected. To become the owner, send /start to @{} in a private chat on Telegram.", s("username").unwrap_or_default()),
             };
         }
         bilgi!("Telegram botu bağlandı: @{}", s("username").unwrap_or_default());
         let _ = self
             .api("setMyCommands", json!({ "commands": [
-                { "command": "durum", "description": "Telefonun durumu" },
-                { "command": "isler", "description": "Süren işler" },
-                { "command": "yardim", "description": "Nasıl kullanılır" },
+                { "command": t!("durum", "status"), "description": t!("Telefonun durumu", "Phone status") },
+                { "command": t!("isler", "jobs"), "description": t!("Süren işler", "Running jobs") },
+                { "command": t!("yardim", "help"), "description": t!("Nasıl kullanılır", "How to use") },
             ]}))
             .await;
 
@@ -884,11 +884,11 @@ impl Telegram {
             );
             tokio::select! {
                 s = cocuk.wait() => {
-                    return Calisma::Hata(format!("telegram-bot-api beklenmedik şekilde kapandı ({})", s.map(|s| s.to_string()).unwrap_or_default()));
+                    return Calisma::Hata(tf!("telegram-bot-api beklenmedik şekilde kapandı ({})", "telegram-bot-api closed unexpectedly ({})", s.map(|s| s.to_string()).unwrap_or_default()));
                 }
                 _ = self.yeniden.notified() => {
                     bilgi!("Telegram yeniden başlatılıyor (ayar değişti).");
-                    self.durum_ayarla("baslatiliyor", "Yeniden başlatılıyor...");
+                    self.durum_ayarla("baslatiliyor", t!("Yeniden başlatılıyor...", "Restarting..."));
                     return Calisma::Yeniden;
                 }
                 _ = kapat.changed() => return Calisma::Kapat,
@@ -904,7 +904,7 @@ impl Telegram {
                     }
                     Ok(_) => {}
                     Err(e) if e.starts_with("401") => {
-                        return Calisma::AyarHatasi("Bot anahtarı geçersiz (Telegram reddetti).".into());
+                        return Calisma::AyarHatasi(t!("Bot anahtarı geçersiz (Telegram reddetti).", "Invalid bot token (Telegram rejected it).").into());
                     }
                     Err(e) => {
                         uyari!("Telegram güncellemeleri alınamadı: {e}");
@@ -941,7 +941,7 @@ impl Telegram {
         if tur == "private" {
             return;
         }
-        let ad = sohbet["title"].as_str().unwrap_or("Grup").to_string();
+        let ad = sohbet["title"].as_str().unwrap_or(t!("Grup", "Group")).to_string();
         let ekleyen = m["from"]["id"].as_i64();
         let yeni = m["new_chat_member"]["status"].as_str().unwrap_or("");
         if matches!(yeni, "member" | "administrator") {
@@ -962,9 +962,9 @@ impl Telegram {
                 bilgi!("Telegram: '{ad}' grubuna eklendi.");
                 if tur != "channel" {
                     let gm = kilit(&self.durum).grup_mesajlari;
-                    let mut metin = String::from("Hazırım. Bu gruba link atınca dosyayı indirip buraya yüklerim.");
+                    let mut metin = String::from(t!("Hazırım. Bu gruba link atınca dosyayı indirip buraya yüklerim.", "Ready. Post a link in this group and I'll download the file and upload it here."));
                     if gm == Some(false) && yeni != "administrator" {
-                        metin.push_str("\n\n⚠️ Şu an gruptaki düz mesajları göremiyorum. @BotFather'da /setprivacy → Disable yap ya da beni yönetici yap.");
+                        metin.push_str(t!("\n\n⚠️ Şu an gruptaki düz mesajları göremiyorum. @BotFather'da /setprivacy → Disable yap ya da beni yönetici yap.", "\n\n⚠️ Right now I can't see plain messages in this group. Go to @BotFather → /setprivacy → Disable, or make me an admin."));
                     }
                     self.mesaj(id, &metin, None, None).await;
                 }
@@ -1003,10 +1003,10 @@ impl Telegram {
                         kk.sahip_ad = ad.clone();
                     }
                     self.kayit_kaydet();
-                    kilit(&self.durum).aciklama = "Bağlı.".into();
+                    kilit(&self.durum).aciklama = t!("Bağlı.", "Connected.").into();
                     bilgi!("Telegram: bot sahibi kaydedildi: {ad}");
                     let gm = kilit(&self.durum).grup_mesajlari;
-                    let metin = format!("✅ Artık bu botun sahibisin.\n\n{}", yardim_metni(gm));
+                    let metin = tf!("✅ Artık bu botun sahibisin.\n\n{}", "✅ You are now the owner of this bot.\n\n{}", yardim_metni(gm));
                     self.mesaj(sohbet, &metin, None, None).await;
                     return;
                 }
@@ -1023,7 +1023,7 @@ impl Telegram {
                 return;
             }
             // Bot sahibinden önce eklendiyse grup listede olmayabilir.
-            let ad = m["chat"]["title"].as_str().unwrap_or("Grup").to_string();
+            let ad = m["chat"]["title"].as_str().unwrap_or(t!("Grup", "Group")).to_string();
             let eklendi = {
                 let mut k = kilit(&self.kayit);
                 if k.gruplar.iter().any(|g| g.id == sohbet) {
@@ -1045,19 +1045,19 @@ impl Telegram {
                 self.mesaj(sohbet, &yardim_metni(gm), Some(mesaj_id), None).await;
                 return;
             }
-            "/durum" => {
+            "/durum" | "/status" => {
                 let t = self.durum_metni();
                 self.mesaj(sohbet, &t, Some(mesaj_id), None).await;
                 return;
             }
-            "/isler" => {
+            "/isler" | "/jobs" => {
                 let t = self.isler_metni();
                 self.mesaj(sohbet, &t, Some(mesaj_id), None).await;
                 return;
             }
-            "/cerezsil" => {
+            "/cerezsil" | "/clearcookies" => {
                 let var = std::fs::remove_file(self.video.cerez_yolu()).is_ok();
-                let t = if var { "🍪 Kayıtlı çerezler silindi." } else { "Kayıtlı çerez yok." };
+                let t = if var { t!("🍪 Kayıtlı çerezler silindi.", "🍪 Saved cookies deleted.") } else { t!("Kayıtlı çerez yok.", "No saved cookies.") };
                 self.mesaj(sohbet, t, Some(mesaj_id), None).await;
                 return;
             }
@@ -1105,7 +1105,7 @@ impl Telegram {
     }
 
     fn sohbet_adi(&self, sohbet: i64) -> String {
-        kilit(&self.kayit).gruplar.iter().find(|g| g.id == sohbet).map(|g| g.ad.clone()).unwrap_or_else(|| "Özel sohbet".into())
+        kilit(&self.kayit).gruplar.iter().find(|g| g.id == sohbet).map(|g| g.ad.clone()).unwrap_or_else(|| t!("Özel sohbet", "Private chat").into())
     }
 
     fn durum_metni(&self) -> String {
@@ -1114,7 +1114,7 @@ impl Telegram {
         let disk = crate::web::disk_bilgisi(&self.kok);
         let mut s = String::from("<b>Redmi Sunucu</b>\n");
         if let Some(y) = p.yuzde {
-            s.push_str(&format!("🔋 Pil: %{y}"));
+            s.push_str(&tf!("🔋 Pil: %{y}", "🔋 Battery: {y}%"));
             if let Some(t) = p.sicaklik {
                 s.push_str(&format!(" · {t:.1} °C"));
             }
@@ -1124,11 +1124,11 @@ impl Telegram {
             s.push('\n');
         }
         if let Some(d) = disk {
-            s.push_str(&format!("💾 Boş alan: {} / {}\n", boyut_yaz(d.bos), boyut_yaz(d.toplam)));
+            s.push_str(&tf!("💾 Boş alan: {} / {}\n", "💾 Free space: {} / {}\n", boyut_yaz(d.bos), boyut_yaz(d.toplam)));
         }
-        s.push_str(&format!("🌐 Uzaktan erişim: {}\n", kacis(&u.aciklama)));
+        s.push_str(&tf!("🌐 Uzaktan erişim: {}\n", "🌐 Remote access: {}\n", kacis(&u.aciklama)));
         let aktif = kilit(&self.isler).iter().filter(|x| !matches!(x.durum.as_str(), "bitti" | "hata" | "iptal")).count();
-        s.push_str(&format!("📦 Süren iş: {aktif}\n🧩 Sürüm: {}", crate::web::SURUM));
+        s.push_str(&tf!("📦 Süren iş: {aktif}\n🧩 Sürüm: {}", "📦 Running jobs: {aktif}\n🧩 Version: {}", crate::web::SURUM));
         s
     }
 
@@ -1136,7 +1136,7 @@ impl Telegram {
         let l = kilit(&self.isler).clone();
         let aktif: Vec<_> = l.iter().filter(|x| !matches!(x.durum.as_str(), "bitti" | "hata" | "iptal")).collect();
         if aktif.is_empty() {
-            return "Süren iş yok.".into();
+            return t!("Süren iş yok.", "No running jobs.").into();
         }
         aktif
             .iter()
@@ -1149,8 +1149,8 @@ impl Telegram {
 
     async fn link_isi(&self, sohbet: i64, yanit: i64, link: String, sohbet_adi: String) {
         let is_id = self.is_ekle(&kisalt(&link, 80), &sohbet_adi);
-        let Some(dm) = self.mesaj(sohbet, "🔎 Link inceleniyor…", Some(yanit), None).await else {
-            self.is_bitir(&is_id, "hata", "Hata", Some("Telegram'a mesaj gönderilemedi".into()));
+        let Some(dm) = self.mesaj(sohbet, t!("🔎 Link inceleniyor…", "🔎 Checking the link…"), Some(yanit), None).await else {
+            self.is_bitir(&is_id, "hata", t!("Hata", "Error"), Some(t!("Telegram'a mesaj gönderilemedi", "Could not send a message to Telegram").into()));
             return;
         };
         if dogrudan_dosya_mi(&link) {
@@ -1159,7 +1159,7 @@ impl Telegram {
         }
         if !self.video.hazir() {
             // Telefon yeni açıldıysa yt-dlp hazırlanıyor olabilir; biraz bekle.
-            self.duzenle(sohbet, dm, "⏳ Video indirici hazırlanıyor…", None).await;
+            self.duzenle(sohbet, dm, t!("⏳ Video indirici hazırlanıyor…", "⏳ Preparing the video downloader…"), None).await;
             for _ in 0..90 {
                 if self.video.hazir() {
                     break;
@@ -1168,8 +1168,8 @@ impl Telegram {
             }
         }
         if !self.video.hazir() {
-            self.duzenle(sohbet, dm, "❌ Video indirici hazır değil, biraz sonra tekrar dene.", None).await;
-            self.is_bitir(&is_id, "hata", "Hata", Some("video indirici hazır değil".into()));
+            self.duzenle(sohbet, dm, t!("❌ Video indirici hazır değil, biraz sonra tekrar dene.", "❌ The video downloader is not ready, try again in a moment."), None).await;
+            self.is_bitir(&is_id, "hata", t!("Hata", "Error"), Some(t!("video indirici hazır değil", "video downloader not ready").into()));
             return;
         }
         if crate::video::oto_site_mi(&link) {
@@ -1180,7 +1180,7 @@ impl Telegram {
             Ok(v) => v,
             Err(e) => {
                 self.duzenle(sohbet, dm, &format!("❌ {}", kacis(&e)), None).await;
-                self.is_bitir(&is_id, "hata", "Hata", Some(e));
+                self.is_bitir(&is_id, "hata", t!("Hata", "Error"), Some(e));
                 return;
             }
         };
@@ -1200,7 +1200,7 @@ impl Telegram {
         self.is_guncelle(&is_id, |x| {
             x.ad = baslik.clone();
             x.durum = "secim".into();
-            x.asama = "Kalite seçimi bekleniyor".into();
+            x.asama = t!("Kalite seçimi bekleniyor", "Waiting for quality choice").into();
         });
         let kisa = is_id.trim_start_matches('t').chars().rev().take(10).collect::<String>();
         let mut satirlar: Vec<Value> = Vec::new();
@@ -1226,7 +1226,7 @@ impl Telegram {
         if !satir.is_empty() {
             satirlar.push(Value::Array(satir));
         }
-        satirlar.push(json!([{ "text": "✖ Vazgeç", "callback_data": format!("x|{kisa}") }]));
+        satirlar.push(json!([{ "text": t!("✖ Vazgeç", "✖ Cancel"), "callback_data": format!("x|{kisa}") }]));
         {
             let mut b = kilit(&self.bekleyen);
             b.retain(|_, x| x.zaman.elapsed() < Duration::from_secs(3600));
@@ -1239,7 +1239,7 @@ impl Telegram {
         if let Some(sure) = v["sure"].as_u64() {
             metin.push_str(&format!(" · {}:{:02}", sure / 60, sure % 60));
         }
-        metin.push_str("\n\nHangi kalitede yükleyeyim?");
+        metin.push_str(t!("\n\nHangi kalitede yükleyeyim?", "\n\nWhich quality should I upload?"));
         self.duzenle(sohbet, dm, &metin, Some(json!({ "inline_keyboard": satirlar }))).await;
     }
 
@@ -1249,7 +1249,7 @@ impl Telegram {
         let veri = c["data"].as_str().unwrap_or("").to_string();
         let cevapla = |metin: &str| json!({ "callback_query_id": cid, "text": metin });
         if !self.sahip_mi(kimden) {
-            let _ = self.api("answerCallbackQuery", cevapla("Bu düğme yalnız bot sahibi için.")).await;
+            let _ = self.api("answerCallbackQuery", cevapla(t!("Bu düğme yalnız bot sahibi için.", "This button is only for the bot owner."))).await;
             return;
         }
         let parca: Vec<&str> = veri.split('|').collect();
@@ -1257,25 +1257,25 @@ impl Telegram {
             ["s", kisa, secenek] => {
                 let b = kilit(&self.bekleyen).remove(*kisa);
                 let Some(b) = b else {
-                    let _ = self.api("answerCallbackQuery", cevapla("Bu seçimin süresi doldu; linki yeniden at.")).await;
+                    let _ = self.api("answerCallbackQuery", cevapla(t!("Bu seçimin süresi doldu; linki yeniden at.", "This choice has expired; post the link again."))).await;
                     return;
                 };
-                let _ = self.api("answerCallbackQuery", cevapla("Tamam, indiriyorum.")).await;
+                let _ = self.api("answerCallbackQuery", cevapla(t!("Tamam, indiriyorum.", "OK, downloading."))).await;
                 self.secimi_baslat(b, secenek).await;
             }
             ["x", kisa] => {
                 let b = kilit(&self.bekleyen).remove(*kisa);
-                let _ = self.api("answerCallbackQuery", cevapla("Vazgeçildi.")).await;
+                let _ = self.api("answerCallbackQuery", cevapla(t!("Vazgeçildi.", "Cancelled."))).await;
                 if let Some(b) = b {
                     self.mesaj_sil(b.sohbet, b.durum_mesaj).await;
-                    self.is_bitir(&b.is_id, "iptal", "Vazgeçildi", None);
+                    self.is_bitir(&b.is_id, "iptal", t!("Vazgeçildi", "Cancelled"), None);
                 }
             }
             ["i", is_id] => {
                 let id = format!("t{is_id}");
                 let sonuc = self.iptal(&id).await;
                 let _ = self
-                    .api("answerCallbackQuery", cevapla(if sonuc.is_ok() { "İptal ediliyor…" } else { "İş bulunamadı." }))
+                    .api("answerCallbackQuery", cevapla(if sonuc.is_ok() { t!("İptal ediliyor…", "Cancelling…") } else { t!("İş bulunamadı.", "Job not found.") }))
                     .await;
             }
             _ => {
@@ -1292,14 +1292,14 @@ impl Telegram {
                 self.is_guncelle(&b.is_id, |x| {
                     x.ad = b.baslik.clone();
                     x.durum = "sirada".into();
-                    x.asama = "Sırada".into();
+                    x.asama = t!("Sırada", "Queued").into();
                 });
                 let ben = self.clone();
                 tokio::spawn(async move { ben.video_takip(b, vid).await });
             }
             Err(e) => {
                 self.duzenle(b.sohbet, b.durum_mesaj, &format!("❌ {}", kacis(&e)), None).await;
-                self.is_bitir(&b.is_id, "hata", "Hata", Some(e));
+                self.is_bitir(&b.is_id, "hata", t!("Hata", "Error"), Some(e));
             }
         }
     }
@@ -1308,9 +1308,9 @@ impl Telegram {
     async fn oto_isi(&self, is_id: &str, sohbet: i64, dm: i64, yanit: i64, link: &str) {
         self.is_guncelle(is_id, |x| {
             x.durum = "indiriliyor".into();
-            x.asama = "İndiriliyor".into();
+            x.asama = t!("İndiriliyor", "Downloading").into();
         });
-        self.duzenle(sohbet, dm, "⬇️ İndiriliyor…", Some(Self::iptal_dugmesi(is_id))).await;
+        self.duzenle(sohbet, dm, t!("⬇️ İndiriliyor…", "⬇️ Downloading…"), Some(Self::iptal_dugmesi(is_id))).await;
         let durdur = Arc::new(Notify::new());
         kilit(&self.kaynaklar).insert(is_id.to_string(), Kaynak::Oto(durdur.clone()));
         let sonuc = self.video.oto_indir(link, durdur).await;
@@ -1320,10 +1320,10 @@ impl Telegram {
             Err(e) => {
                 if e == crate::video::IPTAL || self.iptal_mi(is_id) {
                     self.mesaj_sil(sohbet, dm).await;
-                    self.is_bitir(is_id, "iptal", "İptal edildi", None);
+                    self.is_bitir(is_id, "iptal", t!("İptal edildi", "Cancelled"), None);
                 } else {
                     self.duzenle(sohbet, dm, &format!("❌ {}", kacis(&e)), None).await;
-                    self.is_bitir(is_id, "hata", "Hata", Some(e));
+                    self.is_bitir(is_id, "hata", t!("Hata", "Error"), Some(e));
                 }
                 return;
             }
@@ -1336,7 +1336,7 @@ impl Telegram {
             let _ = std::fs::remove_dir(&s.klasor);
             self.mesaj_sil(sohbet, dm).await;
             bilgi!("Telegram'a albüm yüklendi: {} ({} dosya)", s.baslik, s.dosyalar.len());
-            self.is_bitir(is_id, "bitti", "Yüklendi", None);
+            self.is_bitir(is_id, "bitti", t!("Yüklendi", "Uploaded"), None);
             return;
         }
         // Albümün bir kısmı gittiyse o dosyalar silinmiştir; kalanlar tek tek gider.
@@ -1361,11 +1361,11 @@ impl Telegram {
         let toplam: u64 = dosyalar.iter().filter_map(|d| std::fs::metadata(d).ok()).map(|m| m.len()).sum();
         self.is_guncelle(is_id, |x| {
             x.durum = "yukleniyor".into();
-            x.asama = "Telegram'a yükleniyor".into();
+            x.asama = t!("Telegram'a yükleniyor", "Uploading to Telegram").into();
             x.inen = 0;
             x.toplam = toplam;
         });
-        self.duzenle(sohbet, dm, &format!("⬆️ <b>{}</b>\nTelegram'a yükleniyor · {} dosya · {}", kacis(&kisalt(baslik, 200)), dosyalar.len(), boyut_yaz(toplam)), None).await;
+        self.duzenle(sohbet, dm, &tf!("⬆️ <b>{}</b>\nTelegram'a yükleniyor · {} dosya · {}", "⬆️ <b>{}</b>\nUploading to Telegram · {} files · {}", kacis(&kisalt(baslik, 200)), dosyalar.len(), boyut_yaz(toplam)), None).await;
         let _izin = match self.yukleme_sira.acquire().await {
             Ok(i) => i,
             Err(_) => return false,
@@ -1407,18 +1407,18 @@ impl Telegram {
         // Çerezler giriş bilgisi sayılır: sohbette kalmasın.
         let _ = self.api("deleteMessage", json!({ "chat_id": sohbet, "message_id": mesaj_id })).await;
         if !ozel {
-            self.mesaj(sohbet, "🍪 Çerez dosyasını grupta değil, bana özelden gönder. Gruptaki mesajı sildim; silinmediyse sen sil.", None, None).await;
+            self.mesaj(sohbet, t!("🍪 Çerez dosyasını grupta değil, bana özelden gönder. Gruptaki mesajı sildim; silinmediyse sen sil.", "🍪 Send the cookie file to me in a private chat, not in the group. I deleted the group message; if it wasn't deleted, delete it yourself."), None, None).await;
             return;
         }
         let yol = match self.api("getFile", json!({ "file_id": file_id })).await {
             Ok(v) => v["file_path"].as_str().map(PathBuf::from),
             Err(e) => {
-                self.mesaj(sohbet, &format!("❌ Çerez dosyası alınamadı: {}", kacis(&e)), None, None).await;
+                self.mesaj(sohbet, &tf!("❌ Çerez dosyası alınamadı: {}", "❌ Could not get the cookie file: {}", kacis(&e)), None, None).await;
                 return;
             }
         };
         let Some(metin) = yol.as_ref().and_then(|y| std::fs::read_to_string(y).ok()) else {
-            self.mesaj(sohbet, "❌ Çerez dosyası okunamadı.", None, None).await;
+            self.mesaj(sohbet, t!("❌ Çerez dosyası okunamadı.", "❌ Could not read the cookie file."), None, None).await;
             return;
         };
         if let Some(y) = &yol {
@@ -1436,14 +1436,13 @@ impl Telegram {
                 match yazildi {
                     Ok(()) => {
                         bilgi!("Telegram: çerez dosyası kaydedildi ({adet} çerez)");
-                        let t = format!(
-                            "🍪 Çerezler kaydedildi: {adet} çerez ({}).\nGüvenlik için mesajını sildim. Silmek için /cerezsil.",
+                        let t = tf!("🍪 Çerezler kaydedildi: {adet} çerez ({}).\nGüvenlik için mesajını sildim. Silmek için /cerezsil.", "🍪 Cookies saved: {adet} cookies ({}).\nI deleted your message for safety. To delete them, use /clearcookies.",
                             kacis(&siteler.join(", "))
                         );
                         self.mesaj(sohbet, &t, None, None).await;
                     }
                     Err(e) => {
-                        self.mesaj(sohbet, &format!("❌ Çerezler kaydedilemedi: {}", kacis(&e.to_string())), None, None).await;
+                        self.mesaj(sohbet, &tf!("❌ Çerezler kaydedilemedi: {}", "❌ Could not save the cookies: {}", kacis(&e.to_string())), None, None).await;
                     }
                 }
             }
@@ -1454,7 +1453,7 @@ impl Telegram {
     }
 
     fn iptal_dugmesi(is_id: &str) -> Value {
-        json!({ "inline_keyboard": [[{ "text": "✖ İptal", "callback_data": format!("i|{}", is_id.trim_start_matches('t')) }]] })
+        json!({ "inline_keyboard": [[{ "text": t!("✖ İptal", "✖ Cancel"), "callback_data": format!("i|{}", is_id.trim_start_matches('t')) }]] })
     }
 
     async fn video_takip(&self, b: Bekleyen, vid: String) {
@@ -1464,8 +1463,8 @@ impl Telegram {
         let dosya = loop {
             tokio::time::sleep(Duration::from_secs(2)).await;
             let Some(v) = self.video.liste().into_iter().find(|x| x.id == vid) else {
-                self.duzenle(b.sohbet, b.durum_mesaj, &format!("❌ <b>{baslik}</b>\nİndirme kayboldu."), None).await;
-                self.is_bitir(&b.is_id, "hata", "Hata", Some("indirme bulunamadı".into()));
+                self.duzenle(b.sohbet, b.durum_mesaj, &tf!("❌ <b>{baslik}</b>\nİndirme kayboldu.", "❌ <b>{baslik}</b>\nThe download disappeared."), None).await;
+                self.is_bitir(&b.is_id, "hata", t!("Hata", "Error"), Some(t!("indirme bulunamadı", "download not found").into()));
                 return;
             };
             match v.durum.as_str() {
@@ -1475,11 +1474,11 @@ impl Telegram {
                     let _ = self.video.iptal(&vid);
                     if iptal {
                         self.mesaj_sil(b.sohbet, b.durum_mesaj).await;
-                        self.is_bitir(&b.is_id, "iptal", "İptal edildi", None);
+                        self.is_bitir(&b.is_id, "iptal", t!("İptal edildi", "Cancelled"), None);
                     } else {
                         let h = v.hata.unwrap_or_else(|| "indirilemedi".into());
-                        self.duzenle(b.sohbet, b.durum_mesaj, &format!("❌ <b>{baslik}</b>\n{}", kacis(&h)), None).await;
-                        self.is_bitir(&b.is_id, "hata", "Hata", Some(h));
+                        self.duzenle(b.sohbet, b.durum_mesaj, &tf!("❌ <b>{baslik}</b>\n{}", "❌ <b>{baslik}</b>\n{}", kacis(&h)), None).await;
+                        self.is_bitir(&b.is_id, "hata", t!("Hata", "Error"), Some(h));
                     }
                     return;
                 }
@@ -1495,7 +1494,7 @@ impl Telegram {
             if v.toplam > 0 && v.durum == "aktif" {
                 metin.push_str(&format!("\n{}", ilerleme_cubugu(v.inen, v.toplam)));
                 if v.hiz > 0 {
-                    metin.push_str(&format!(" · {}/sn", boyut_yaz(v.hiz)));
+                    metin.push_str(&tf!(" · {}/sn", " · {}/s", boyut_yaz(v.hiz)));
                 }
             }
             if metin != son_metin && son_duzenleme.elapsed() >= Duration::from_secs(5) {
@@ -1507,8 +1506,8 @@ impl Telegram {
         let _ = self.video.iptal(&vid);
         kilit(&self.kaynaklar).remove(&b.is_id);
         let Some(dosya) = dosya.filter(|d| d.is_file()) else {
-            self.duzenle(b.sohbet, b.durum_mesaj, &format!("❌ <b>{baslik}</b>\nİndirilen dosya bulunamadı."), None).await;
-            self.is_bitir(&b.is_id, "hata", "Hata", Some("dosya bulunamadı".into()));
+            self.duzenle(b.sohbet, b.durum_mesaj, &tf!("❌ <b>{baslik}</b>\nİndirilen dosya bulunamadı.", "❌ <b>{baslik}</b>\nThe downloaded file was not found."), None).await;
+            self.is_bitir(&b.is_id, "hata", t!("Hata", "Error"), Some(t!("dosya bulunamadı", "file not found").into()));
             return;
         };
         self.yukle_ve_sil(&b.is_id, b.sohbet, b.durum_mesaj, b.yanit, vec![dosya], &b.baslik).await;
@@ -1518,12 +1517,12 @@ impl Telegram {
 
     async fn torrent_isi(&self, sohbet: i64, yanit: i64, file_id: String, ad: String, sohbet_adi: String) {
         let is_id = self.is_ekle(&ad, &sohbet_adi);
-        let Some(dm) = self.mesaj(sohbet, "🧲 Torrent dosyası alınıyor…", Some(yanit), None).await else { return };
+        let Some(dm) = self.mesaj(sohbet, t!("🧲 Torrent dosyası alınıyor…", "🧲 Getting the torrent file…"), Some(yanit), None).await else { return };
         let yol = match self.api("getFile", json!({ "file_id": file_id })).await {
             Ok(v) => v["file_path"].as_str().map(PathBuf::from),
             Err(e) => {
                 self.duzenle(sohbet, dm, &format!("❌ {}", kacis(&e)), None).await;
-                self.is_bitir(&is_id, "hata", "Hata", Some(e));
+                self.is_bitir(&is_id, "hata", t!("Hata", "Error"), Some(e));
                 return;
             }
         };
@@ -1533,8 +1532,8 @@ impl Telegram {
                 base64::engine::general_purpose::STANDARD.encode(b)
             }
             None => {
-                self.duzenle(sohbet, dm, "❌ Torrent dosyası okunamadı.", None).await;
-                self.is_bitir(&is_id, "hata", "Hata", Some("torrent okunamadı".into()));
+                self.duzenle(sohbet, dm, t!("❌ Torrent dosyası okunamadı.", "❌ Could not read the torrent file."), None).await;
+                self.is_bitir(&is_id, "hata", t!("Hata", "Error"), Some(t!("torrent okunamadı", "could not read the torrent").into()));
                 return;
             }
         };
@@ -1543,8 +1542,8 @@ impl Telegram {
 
     async fn aria_baslat(&self, is_id: &str, sohbet: i64, dm: i64, yanit: i64, link: &str, torrent: Option<String>) {
         if !self.indirici.hazir() {
-            self.duzenle(sohbet, dm, "❌ İndirici (aria2) hazır değil.", None).await;
-            self.is_bitir(is_id, "hata", "Hata", Some("aria2 hazır değil".into()));
+            self.duzenle(sohbet, dm, t!("❌ İndirici (aria2) hazır değil.", "❌ The downloader (aria2) is not ready."), None).await;
+            self.is_bitir(is_id, "hata", t!("Hata", "Error"), Some(t!("aria2 hazır değil", "aria2 not ready").into()));
             return;
         }
         let sonuc = match &torrent {
@@ -1562,13 +1561,13 @@ impl Telegram {
         let gid = match sonuc.map(|g| g.as_str().unwrap_or("").to_string()) {
             Ok(g) if !g.is_empty() => g,
             Ok(_) => {
-                self.duzenle(sohbet, dm, "❌ İndirme eklenemedi.", None).await;
-                self.is_bitir(is_id, "hata", "Hata", Some("indirme eklenemedi".into()));
+                self.duzenle(sohbet, dm, t!("❌ İndirme eklenemedi.", "❌ Could not add the download."), None).await;
+                self.is_bitir(is_id, "hata", t!("Hata", "Error"), Some(t!("indirme eklenemedi", "could not add the download").into()));
                 return;
             }
             Err(e) => {
                 self.duzenle(sohbet, dm, &format!("❌ {}", kacis(&e)), None).await;
-                self.is_bitir(is_id, "hata", "Hata", Some(e));
+                self.is_bitir(is_id, "hata", t!("Hata", "Error"), Some(e));
                 return;
             }
         };
@@ -1589,10 +1588,10 @@ impl Telegram {
                 Err(e) => {
                     if self.iptal_mi(is_id) {
                         self.mesaj_sil(sohbet, dm).await;
-                        self.is_bitir(is_id, "iptal", "İptal edildi", None);
+                        self.is_bitir(is_id, "iptal", t!("İptal edildi", "Cancelled"), None);
                     } else {
                         self.duzenle(sohbet, dm, &format!("❌ {}", kacis(&e)), None).await;
-                        self.is_bitir(is_id, "hata", "Hata", Some(e));
+                        self.is_bitir(is_id, "hata", t!("Hata", "Error"), Some(e));
                     }
                     return;
                 }
@@ -1630,8 +1629,8 @@ impl Telegram {
                     let _ = self.indirici.rpc("aria2.removeDownloadResult", vec![json!(gid)]).await;
                     kilit(&self.kaynaklar).remove(is_id);
                     if dosyalar.is_empty() {
-                        self.duzenle(sohbet, dm, "❌ İndirilen dosya bulunamadı.", None).await;
-                        self.is_bitir(is_id, "hata", "Hata", Some("dosya bulunamadı".into()));
+                        self.duzenle(sohbet, dm, t!("❌ İndirilen dosya bulunamadı.", "❌ The downloaded file was not found."), None).await;
+                        self.is_bitir(is_id, "hata", t!("Hata", "Error"), Some(t!("dosya bulunamadı", "file not found").into()));
                         return;
                     }
                     let baslik = if ad.is_empty() { "dosya".to_string() } else { ad.clone() };
@@ -1641,12 +1640,12 @@ impl Telegram {
                 "error" | "removed" => {
                     if durum == "removed" || self.iptal_mi(is_id) {
                         self.mesaj_sil(sohbet, dm).await;
-                        self.is_bitir(is_id, "iptal", "İptal edildi", None);
+                        self.is_bitir(is_id, "iptal", t!("İptal edildi", "Cancelled"), None);
                     } else {
                         let h = crate::video::hata_turkce(v["errorMessage"].as_str().unwrap_or("indirilemedi"));
                         let _ = self.indirici.iptal(&gid).await;
                         self.duzenle(sohbet, dm, &format!("❌ <b>{}</b>\n{}", kacis(&ad), kacis(&h)), None).await;
-                        self.is_bitir(is_id, "hata", "Hata", Some(h));
+                        self.is_bitir(is_id, "hata", t!("Hata", "Error"), Some(h));
                     }
                     return;
                 }
@@ -1655,9 +1654,9 @@ impl Telegram {
             let (inen, toplam, hiz) = g.as_ref().map(|g| (g.inen, g.toplam, g.hiz)).unwrap_or((0, 0, 0));
             if toplam > BOLME_SINIRI && v["bittorrent"].is_null() {
                 let _ = self.indirici.iptal(&gid).await;
-                let h = format!("Dosya {}; en çok {} gönderilebilir.", boyut_yaz(toplam), boyut_yaz(BOLME_SINIRI));
+                let h = tf!("Dosya {}; en çok {} gönderilebilir.", "The file is {}; at most {} can be sent.", boyut_yaz(toplam), boyut_yaz(BOLME_SINIRI));
                 self.duzenle(sohbet, dm, &format!("❌ <b>{}</b>\n{}", kacis(&ad), kacis(&h)), None).await;
-                self.is_bitir(is_id, "hata", "Hata", Some(h));
+                self.is_bitir(is_id, "hata", t!("Hata", "Error"), Some(h));
                 return;
             }
             self.is_guncelle(is_id, |x| {
@@ -1665,20 +1664,20 @@ impl Telegram {
                     x.ad = ad.clone();
                 }
                 x.durum = "indiriliyor".into();
-                x.asama = if durum == "waiting" { "Sırada" } else { "İndiriliyor" }.into();
+                x.asama = if durum == "waiting" { t!("Sırada", "Queued") } else { t!("İndiriliyor", "Downloading") }.into();
                 x.inen = inen;
                 x.toplam = toplam;
             });
-            let mut metin = format!("⬇️ <b>{}</b>\n", kacis(&kisalt(if ad.is_empty() { "Hazırlanıyor" } else { &ad }, 200)));
+            let mut metin = format!("⬇️ <b>{}</b>\n", kacis(&kisalt(if ad.is_empty() { t!("Hazırlanıyor", "Preparing") } else { &ad }, 200)));
             if durum == "waiting" {
-                metin.push_str("Sırada");
+                metin.push_str(t!("Sırada", "Queued"));
             } else if toplam > 0 {
                 metin.push_str(&ilerleme_cubugu(inen, toplam));
                 if hiz > 0 {
-                    metin.push_str(&format!(" · {}/sn", boyut_yaz(hiz)));
+                    metin.push_str(&tf!(" · {}/sn", " · {}/s", boyut_yaz(hiz)));
                 }
             } else {
-                metin.push_str("Bağlanılıyor…");
+                metin.push_str(t!("Bağlanılıyor…", "Connecting…"));
             }
             if metin != son_metin && son_duzenleme.elapsed() >= Duration::from_secs(5) {
                 self.duzenle(sohbet, dm, &metin, Some(Self::iptal_dugmesi(is_id))).await;
@@ -1705,11 +1704,11 @@ impl Telegram {
             let sira = if adet > 1 { format!(" ({}/{adet})", i + 1) } else { String::new() };
             self.is_guncelle(is_id, |x| {
                 x.durum = "yukleniyor".into();
-                x.asama = format!("Telegram'a yükleniyor{sira}");
+                x.asama = tf!("Telegram'a yükleniyor{sira}", "Uploading to Telegram{sira}");
                 x.inen = 0;
                 x.toplam = boyut;
             });
-            self.duzenle(sohbet, dm, &format!("⬆️ <b>{}</b>\nTelegram'a yükleniyor{sira} · {}", kacis(&kisalt(&ad, 200)), boyut_yaz(boyut)), None).await;
+            self.duzenle(sohbet, dm, &tf!("⬆️ <b>{}</b>\nTelegram'a yükleniyor{sira} · {}", "⬆️ <b>{}</b>\nUploading to Telegram{sira} · {}", kacis(&kisalt(&ad, 200)), boyut_yaz(boyut)), None).await;
             let aciklama = if adet == 1 { baslik.to_string() } else { ad.clone() };
             if let Err(e) = self.gonder(is_id, sohbet, Some(dm), Some(yanit), d, &aciklama).await {
                 uyari!("Telegram'a yüklenemedi ({ad}): {e}");
@@ -1727,23 +1726,23 @@ impl Telegram {
             }
             self.bos_klasorleri_sil(&dosyalar);
             self.mesaj_sil(sohbet, dm).await;
-            self.is_bitir(is_id, "iptal", "İptal edildi", None);
+            self.is_bitir(is_id, "iptal", t!("İptal edildi", "Cancelled"), None);
             return;
         }
         if hatalar.is_empty() {
             self.mesaj_sil(sohbet, dm).await;
             bilgi!("Telegram'a yüklendi: {baslik} ({adet} dosya, {})", boyut_yaz(toplam));
-            self.is_bitir(is_id, "bitti", "Yüklendi", None);
+            self.is_bitir(is_id, "bitti", t!("Yüklendi", "Uploaded"), None);
         } else {
-            let mut metin = format!("⚠️ <b>{}</b>\nBazı dosyalar yüklenemedi:\n", kacis(&kisalt(baslik, 200)));
+            let mut metin = tf!("⚠️ <b>{}</b>\nBazı dosyalar yüklenemedi:\n", "⚠️ <b>{}</b>\nSome files could not be uploaded:\n", kacis(&kisalt(baslik, 200)));
             for h in &hatalar {
                 metin.push_str(&format!("• {}\n", kacis(&kisalt(h, 300))));
             }
             if !kalan.is_empty() {
-                metin.push_str("\nYüklenemeyenler telefonda kaldı (panel → Dosyalar).");
+                metin.push_str(t!("\nYüklenemeyenler telefonda kaldı (panel → Dosyalar).", "\nThe ones that failed stayed on the phone (panel → Files)."));
             }
             self.duzenle(sohbet, dm, &metin, None).await;
-            self.is_bitir(is_id, "hata", "Hata", Some(hatalar.join("; ")));
+            self.is_bitir(is_id, "hata", t!("Hata", "Error"), Some(hatalar.join("; ")));
         }
     }
 
@@ -1791,12 +1790,12 @@ impl Telegram {
 
     /// Dosyayı gönderir; tek parça sınırını aşıyorsa parça parça. `dm`: ilerlemenin yazılacağı mesaj.
     async fn gonder(&self, is_id: &str, sohbet: i64, dm: Option<i64>, yanit: Option<i64>, dosya: &Path, aciklama: &str) -> Result<(), String> {
-        let boyut = std::fs::metadata(dosya).map_err(|e| format!("dosya okunamadı: {e}"))?.len();
+        let boyut = std::fs::metadata(dosya).map_err(|e| tf!("dosya okunamadı: {e}", "could not read the file: {e}"))?.len();
         if boyut <= tek_parca_siniri() {
             return self.yukle(sohbet, yanit, dosya, aciklama).await;
         }
         if boyut > BOLME_SINIRI {
-            return Err(format!("{}; en çok {} gönderilebilir", boyut_yaz(boyut), boyut_yaz(BOLME_SINIRI)));
+            return Err(tf!("{}; en çok {} gönderilebilir", "{}; at most {} can be sent", boyut_yaz(boyut), boyut_yaz(BOLME_SINIRI)));
         }
         self.parcali_yukle(is_id, sohbet, dm, yanit, dosya, aciklama, boyut).await
     }
@@ -1808,16 +1807,16 @@ impl Telegram {
         let plan = parca_plani(boyut, parca_boyutu().unwrap_or(PARCA));
         let adet = plan.len();
         let klasor = self.klasor.join("parca");
-        tokio::fs::create_dir_all(&klasor).await.map_err(|e| format!("parça klasörü açılamadı: {e}"))?;
+        tokio::fs::create_dir_all(&klasor).await.map_err(|e| tf!("parça klasörü açılamadı: {e}", "could not open the parts folder: {e}"))?;
         if let Some(d) = crate::web::disk_bilgisi(&klasor) {
             if d.bos < plan[0].1 + 64 * 1024 * 1024 {
-                return Err(format!("parça için telefonda yer yok ({} gerekiyor, {} boş)", boyut_yaz(plan[0].1), boyut_yaz(d.bos)));
+                return Err(tf!("parça için telefonda yer yok ({} gerekiyor, {} boş)", "not enough space on the phone for the part ({} needed, {} free)", boyut_yaz(plan[0].1), boyut_yaz(d.bos)));
             }
         }
         bilgi!("Telegram: {ad} ({}) {adet} parçada gönderiliyor.", boyut_yaz(boyut));
         for (i, (bas, uz)) in plan.into_iter().enumerate() {
             if self.iptal_mi(is_id) {
-                return Err("iptal edildi".into());
+                return Err(t!("iptal edildi", "cancelled").into());
             }
             let parca = klasor.join(parca_adi(&ad, i, adet));
             let (kaynak, hedef) = (dosya.to_path_buf(), parca.clone());
@@ -1827,7 +1826,7 @@ impl Telegram {
                 f.seek(SeekFrom::Start(bas))?;
                 let mut h = std::fs::File::create(&hedef)?;
                 if std::io::copy(&mut f.take(uz), &mut h)? != uz {
-                    return Err(std::io::Error::other("dosya beklenenden kısa"));
+                    return Err(std::io::Error::other(t!("dosya beklenenden kısa", "file is shorter than expected")));
                 }
                 h.sync_all()
             })
@@ -1836,9 +1835,9 @@ impl Telegram {
             .and_then(|r| r.map_err(|e| e.to_string()));
             if let Err(e) = yazildi {
                 let _ = tokio::fs::remove_file(&parca).await;
-                return Err(format!("parça {}/{adet} yazılamadı: {e}", i + 1));
+                return Err(tf!("parça {}/{adet} yazılamadı: {e}", "could not write part {}/{adet}: {e}", i + 1));
             }
-            let asama = format!("Telegram'a yükleniyor · parça {}/{adet}", i + 1);
+            let asama = tf!("Telegram'a yükleniyor · parça {}/{adet}", "Uploading to Telegram · part {}/{adet}", i + 1);
             self.is_guncelle(is_id, |x| {
                 x.durum = "yukleniyor".into();
                 x.asama = asama.clone();
@@ -1848,10 +1847,10 @@ impl Telegram {
             if let Some(m) = dm {
                 self.duzenle(sohbet, m, &format!("⬆️ <b>{}</b>\n{asama} · {}", kacis(&kisalt(&ad, 200)), boyut_yaz(boyut)), None).await;
             }
-            let acik = format!("{}\n📦 Parça {}/{adet} · hepsini indirip 7-Zip ile .001'i aç", kisalt(aciklama, 800), i + 1);
+            let acik = tf!("{}\n📦 Parça {}/{adet} · hepsini indirip 7-Zip ile .001'i aç", "{}\n📦 Part {}/{adet} · download all parts and open .001 with 7-Zip", kisalt(aciklama, 800), i + 1);
             let sonuc = self.yukle(sohbet, yanit, &parca, &acik).await;
             let _ = tokio::fs::remove_file(&parca).await;
-            sonuc.map_err(|e| format!("parça {}/{adet}: {e}", i + 1))?;
+            sonuc.map_err(|e| tf!("parça {}/{adet}: {e}", "part {}/{adet}: {e}", i + 1))?;
         }
         Ok(())
     }

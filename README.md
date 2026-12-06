@@ -6,7 +6,7 @@
 
 > ⬇️ **Download:** [latest release](../../releases/latest) (`redmi-sunucu-vX.Y.Z.zip`, flash in Magisk)
 >
-> 🌐 **Language:** the web panel and Telegram bot are currently in **Turkish**; an English interface is in progress. This page explains everything in English.
+> 🌐 **Language:** the web panel, Telegram bot and installer speak **English and Turkish**. They follow the phone's language (Turkish phone → Turkish, anything else → English); you can change it in the panel (Status → Update card → Language).
 
 Built and used daily on a Redmi Note 10 Pro (`sweet`) with a dead display. It should work on other rooted arm64 phones with Magisk (or KernelSU), but only this phone is tested.
 

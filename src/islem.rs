@@ -56,7 +56,7 @@ impl Donusum {
 
     fn ek(self) -> (&'static str, &'static str) {
         match self {
-            Donusum::Mp4 => (" (uyumlu)", "mp4"),
+            Donusum::Mp4 => (t!(" (uyumlu)", " (compatible)"), "mp4"),
             Donusum::Mp4_720 => (" (720p)", "mp4"),
             Donusum::Mp3 => ("", "mp3"),
         }
@@ -83,7 +83,7 @@ pub fn arsiv_kok_adi(ad: &str) -> String {
     }
     match ad.rsplit_once('.') {
         Some((a, _)) if !a.is_empty() => a.to_string(),
-        _ => format!("{ad} (açılan)"),
+        _ => tf!("{ad} (açılan)", "{ad} (extracted)"),
     }
 }
 
@@ -248,48 +248,48 @@ impl Islemler {
     /// Arşivi yanındaki yeni bir klasöre açar.
     pub fn ac(&self, kaynak: PathBuf, sifre: Option<String>) -> Result<String, String> {
         if !self.yedizip_var() {
-            return Err("7-Zip programı modülde yok.".into());
+            return Err(t!("7-Zip programı modülde yok.", "The 7-Zip program is not in the module.").into());
         }
-        let ad = kaynak.file_name().map(|a| a.to_string_lossy().into_owned()).ok_or("dosya adı yok")?;
+        let ad = kaynak.file_name().map(|a| a.to_string_lossy().into_owned()).ok_or(t!("dosya adı yok", "no file name"))?;
         if !kaynak.is_file() {
-            return Err("Dosya bulunamadı.".into());
+            return Err(t!("Dosya bulunamadı.", "File not found.").into());
         }
-        let klasor = kaynak.parent().ok_or("klasör yok")?.to_path_buf();
+        let klasor = kaynak.parent().ok_or(t!("klasör yok", "no folder"))?.to_path_buf();
         alan_yeter(&klasor, std::fs::metadata(&kaynak).map(|m| m.len()).unwrap_or(0))?;
         let hedef = bos_yol(&klasor, &arsiv_kok_adi(&ad), "");
         bilgi!("Arşiv açılıyor: {ad}");
-        Ok(self.baslat("ac", format!("{ad} açılıyor"), Some(&hedef.clone()), Is::Ac { kaynak, hedef, sifre: sifre.unwrap_or_default() }))
+        Ok(self.baslat("ac", tf!("{ad} açılıyor", "Extracting {ad}"), Some(&hedef.clone()), Is::Ac { kaynak, hedef, sifre: sifre.unwrap_or_default() }))
     }
 
     /// Aynı klasördeki dosya/klasörleri tek arşive koyar. `tur`: zip | 7z.
     pub fn sikistir(&self, kaynaklar: Vec<PathBuf>, ad: &str, tur: &str) -> Result<String, String> {
         if !self.yedizip_var() {
-            return Err("7-Zip programı modülde yok.".into());
+            return Err(t!("7-Zip programı modülde yok.", "The 7-Zip program is not in the module.").into());
         }
         let tur: &'static str = match tur {
             "zip" => "zip",
             "7z" => "7z",
-            _ => return Err("Tür zip ya da 7z olmalı.".into()),
+            _ => return Err(t!("Tür zip ya da 7z olmalı.", "Type must be zip or 7z.").into()),
         };
-        let ilk = kaynaklar.first().ok_or("Sıkıştırılacak bir şey seçilmedi.")?;
-        let klasor = ilk.parent().ok_or("klasör yok")?.to_path_buf();
+        let ilk = kaynaklar.first().ok_or(t!("Sıkıştırılacak bir şey seçilmedi.", "Nothing was chosen to compress."))?;
+        let klasor = ilk.parent().ok_or(t!("klasör yok", "no folder"))?.to_path_buf();
         let mut adlar = Vec::new();
         let mut toplam = 0u64;
         for k in &kaynaklar {
             if k.parent() != Some(klasor.as_path()) {
-                return Err("Hepsi aynı klasörde olmalı.".into());
+                return Err(t!("Hepsi aynı klasörde olmalı.", "All of them must be in the same folder.").into());
             }
             if !k.exists() {
-                return Err(format!("Bulunamadı: {}", self.goreli(k)));
+                return Err(tf!("Bulunamadı: {}", "Not found: {}", self.goreli(k)));
             }
             toplam += boyut_toplam(k);
-            adlar.push(k.file_name().map(|a| a.to_string_lossy().into_owned()).ok_or("ad yok")?);
+            adlar.push(k.file_name().map(|a| a.to_string_lossy().into_owned()).ok_or(t!("ad yok", "no name"))?);
         }
         alan_yeter(&klasor, toplam)?;
         let kok_ad = {
             let a = ad.trim().trim_end_matches(&format!(".{tur}")).replace(['/', '\\', '\0'], "_");
             if a.is_empty() || a == "." || a == ".." {
-                if adlar.len() == 1 { arsiv_kok_adi(&adlar[0]).trim_end_matches(" (açılan)").to_string() } else { "Arşiv".into() }
+                if adlar.len() == 1 { arsiv_kok_adi(&adlar[0]).trim_end_matches(t!(" (açılan)", " (extracted)")).to_string() } else { t!("Arşiv", "Archive").into() }
             } else {
                 a
             }
@@ -297,20 +297,20 @@ impl Islemler {
         let hedef = bos_yol(&klasor, &kok_ad, tur);
         let gorunen = hedef.file_name().map(|a| a.to_string_lossy().into_owned()).unwrap_or_default();
         bilgi!("Sıkıştırılıyor: {} öğe → {gorunen}", adlar.len());
-        Ok(self.baslat("sikistir", format!("{gorunen} hazırlanıyor"), Some(&hedef.clone()), Is::Sikistir { klasor, adlar, hedef, tur }))
+        Ok(self.baslat("sikistir", tf!("{gorunen} hazırlanıyor", "Preparing {gorunen}"), Some(&hedef.clone()), Is::Sikistir { klasor, adlar, hedef, tur }))
     }
 
     /// Videoyu ya da sesi dönüştürür; çıktı yanına yazılır.
     pub fn donustur(&self, kaynak: PathBuf, d: Donusum) -> Result<String, String> {
         if !self.ffmpeg.is_file() {
-            return Err("ffmpeg modülde yok (video araçları hazır değil).".into());
+            return Err(t!("ffmpeg modülde yok (video araçları hazır değil).", "ffmpeg is not in the module (video tools are not ready).").into());
         }
         if !kaynak.is_file() {
-            return Err("Dosya bulunamadı.".into());
+            return Err(t!("Dosya bulunamadı.", "File not found.").into());
         }
-        let klasor = kaynak.parent().ok_or("klasör yok")?.to_path_buf();
+        let klasor = kaynak.parent().ok_or(t!("klasör yok", "no folder"))?.to_path_buf();
         alan_yeter(&klasor, std::fs::metadata(&kaynak).map(|m| m.len()).unwrap_or(0) / 2)?;
-        let kok = kaynak.file_stem().map(|a| a.to_string_lossy().into_owned()).unwrap_or_else(|| "çıktı".into());
+        let kok = kaynak.file_stem().map(|a| a.to_string_lossy().into_owned()).unwrap_or_else(|| t!("çıktı", "output").into());
         let (ek, uzanti) = d.ek();
         let hedef = bos_yol(&klasor, &format!("{kok}{ek}"), uzanti);
         let ad = format!(
@@ -325,18 +325,18 @@ impl Islemler {
     /// Dosya ya da klasörü bağlı buluta yükler. `tasi`: bitince telefondan siler.
     pub fn yukle(&self, kaynak: PathBuf, tasi: bool) -> Result<String, String> {
         if !self.bulut.program_var() {
-            return Err("rclone programı modülde yok.".into());
+            return Err(t!("rclone programı modülde yok.", "The rclone program is not in the module.").into());
         }
         if !self.bulut.bagli() {
-            return Err("Önce Dosyalar sekmesindeki Bulut kartından bir hesap bağla.".into());
+            return Err(t!("Önce Dosyalar sekmesindeki Bulut kartından bir hesap bağla.", "First connect an account from the Cloud card in the Files tab.").into());
         }
         if !kaynak.exists() || kaynak == self.kok {
-            return Err("Dosya bulunamadı.".into());
+            return Err(t!("Dosya bulunamadı.", "File not found.").into());
         }
-        let ad = kaynak.file_name().map(|a| a.to_string_lossy().into_owned()).ok_or("dosya adı yok")?;
+        let ad = kaynak.file_name().map(|a| a.to_string_lossy().into_owned()).ok_or(t!("dosya adı yok", "no file name"))?;
         let uzak = format!("{}:{}/{ad}", crate::bulut::UZAK, self.bulut.klasor());
         bilgi!("Buluta yükleniyor: {ad}");
-        let gorunen = format!("{ad} → bulut/{}{}", self.bulut.klasor(), if tasi { " (sonra telefondan silinir)" } else { "" });
+        let gorunen = tf!("{ad} → bulut/{}{}", "{ad} → cloud/{}{}", self.bulut.klasor(), if tasi { t!(" (sonra telefondan silinir)", " (then deleted from the phone)") } else { "" });
         let cikti = kaynak.clone();
         Ok(self.baslat("yukle", gorunen, (!tasi).then_some(cikti.as_path()), Is::Yukle { kaynak, uzak, tasi }))
     }
@@ -384,9 +384,9 @@ impl Islemler {
                     .stdout(Stdio::piped())
                     .stderr(Stdio::piped())
                     .kill_on_drop(true);
-                let mut c = k.spawn().map_err(|e| format!("ffmpeg başlatılamadı: {e}"))?;
-                let cikti = c.stdout.take().ok_or("çıktı yok")?;
-                let mut hata_akisi = c.stderr.take().ok_or("çıktı yok")?;
+                let mut c = k.spawn().map_err(|e| tf!("ffmpeg başlatılamadı: {e}", "could not start ffmpeg: {e}"))?;
+                let cikti = c.stdout.take().ok_or(t!("çıktı yok", "no output"))?;
+                let mut hata_akisi = c.stderr.take().ok_or(t!("çıktı yok", "no output"))?;
                 let hata_metni = tokio::spawn(async move {
                     let mut s = String::new();
                     let _ = hata_akisi.read_to_string(&mut s).await;
@@ -416,8 +416,8 @@ impl Islemler {
                 let hata = hata_metni.await.unwrap_or_default();
                 if !durum.success() {
                     let _ = tokio::fs::remove_file(&hedef).await;
-                    let son: String = hata.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("bilinmeyen hata").chars().take(300).collect();
-                    return Err(if hata.contains("matches no streams") { "Dosyada ses yok.".into() } else { format!("ffmpeg: {son}") });
+                    let son: String = hata.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or(t!("bilinmeyen hata", "unknown error")).chars().take(300).collect();
+                    return Err(if hata.contains("matches no streams") { t!("Dosyada ses yok.", "The file has no audio.").into() } else { format!("ffmpeg: {son}") });
                 }
                 bilgi!("Dönüştürüldü: {}", self.goreli(&hedef));
                 Ok(())
@@ -436,8 +436,8 @@ impl Islemler {
                     k.arg("--delete-empty-src-dirs");
                 }
                 k.stdout(Stdio::null()).stderr(Stdio::piped());
-                let mut c = k.spawn().map_err(|e| format!("rclone başlatılamadı: {e}"))?;
-                let mut satirlar = BufReader::new(c.stderr.take().ok_or("çıktı yok")?).lines();
+                let mut c = k.spawn().map_err(|e| tf!("rclone başlatılamadı: {e}", "could not start rclone: {e}"))?;
+                let mut satirlar = BufReader::new(c.stderr.take().ok_or(t!("çıktı yok", "no output"))?).lines();
                 let mut gunluk = String::new();
                 let iptal = loop {
                     tokio::select! {
@@ -480,8 +480,8 @@ impl Islemler {
     /// 7-Zip'i çalıştırır, yüzdeyi işler; hata metnini Türkçeleştirir.
     async fn yedizip_calistir(&self, id: &str, mut k: Command, durdur: &Notify) -> Result<(), String> {
         k.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
-        let mut c = k.spawn().map_err(|e| format!("7-Zip başlatılamadı: {e}"))?;
-        let mut cikti = c.stdout.take().ok_or("çıktı yok")?;
+        let mut c = k.spawn().map_err(|e| tf!("7-Zip başlatılamadı: {e}", "could not start 7-Zip: {e}"))?;
+        let mut cikti = c.stdout.take().ok_or(t!("çıktı yok", "no output"))?;
         let mut tum = String::new();
         let mut tampon = [0u8; 4096];
         let iptal = loop {
@@ -512,14 +512,14 @@ impl Islemler {
         }
         let k = tum.to_lowercase();
         Err(if k.contains("wrong password") || k.contains("enter password") {
-            "Arşiv şifreli: şifreyi yazıp yeniden dene.".into()
+            t!("Arşiv şifreli: şifreyi yazıp yeniden dene.", "The archive is password-protected: type the password and try again.").into()
         } else if k.contains("is not archive") || k.contains("open the file as") {
-            "Bu dosya açılabilen bir arşiv değil.".into()
+            t!("Bu dosya açılabilen bir arşiv değil.", "This file is not an archive that can be opened.").into()
         } else if k.contains("no space") || k.contains("disk full") {
-            "Telefonda yer kalmadı.".into()
+            t!("Telefonda yer kalmadı.", "No space left on the phone.").into()
         } else {
             let son: String = tum.lines().map(str::trim).rfind(|l| !l.is_empty() && !l.ends_with('%') && *l != "ERRORS:").unwrap_or("").chars().take(300).collect();
-            format!("7-Zip hata kodu {}{}", durum.code().unwrap_or(-1), if son.is_empty() { String::new() } else { format!(": {son}") })
+            tf!("7-Zip hata kodu {}{}", "7-Zip error code {}{}", durum.code().unwrap_or(-1), if son.is_empty() { String::new() } else { format!(": {son}") })
         })
     }
 
@@ -542,8 +542,7 @@ fn boyut_toplam(p: &Path) -> u64 {
 /// Çıktı için yaklaşık yer var mı (en az gerekli + 100 MB)?
 fn alan_yeter(klasor: &Path, gerekli: u64) -> Result<(), String> {
     match crate::web::disk_bilgisi(klasor) {
-        Some(d) if d.bos < gerekli + 100 * 1024 * 1024 => Err(format!(
-            "Telefonda yer yetmez: yaklaşık {} gerekiyor, {} boş.",
+        Some(d) if d.bos < gerekli + 100 * 1024 * 1024 => Err(tf!("Telefonda yer yetmez: yaklaşık {} gerekiyor, {} boş.", "Not enough space on the phone: about {} needed, {} free.",
             crate::telegram::boyut_yaz(gerekli),
             crate::telegram::boyut_yaz(d.bos)
         )),

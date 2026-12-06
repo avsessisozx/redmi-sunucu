@@ -92,14 +92,14 @@ pub fn bolum_turu(conf: &str, bolum: &str) -> Option<String> {
 pub fn yapistirilandan_ayar(metin: &str) -> Result<String, String> {
     let m = metin.trim();
     if m.contains("access_token") {
-        let bas = m.find('{').ok_or("Anahtar (JSON) bulunamadı.")?;
-        let son = m.rfind('}').ok_or("Anahtar (JSON) bulunamadı.")?;
+        let bas = m.find('{').ok_or(t!("Anahtar (JSON) bulunamadı.", "Key (JSON) not found."))?;
+        let son = m.rfind('}').ok_or(t!("Anahtar (JSON) bulunamadı.", "Key (JSON) not found."))?;
         if son < bas {
-            return Err("Anahtar (JSON) bulunamadı.".into());
+            return Err(t!("Anahtar (JSON) bulunamadı.", "Key (JSON) not found.").into());
         }
-        let deger: serde_json::Value = serde_json::from_str(&m[bas..=son]).map_err(|_| "Anahtar (JSON) okunamadı; tamamını kopyaladığından emin ol.")?;
+        let deger: serde_json::Value = serde_json::from_str(&m[bas..=son]).map_err(|_| t!("Anahtar (JSON) okunamadı; tamamını kopyaladığından emin ol.", "Could not read the key (JSON); make sure you copied all of it."))?;
         if deger.get("access_token").and_then(|v| v.as_str()).is_none() {
-            return Err("Anahtarda access_token yok.".into());
+            return Err(t!("Anahtarda access_token yok.", "There is no access_token in the key.").into());
         }
         return Ok(format!("[{UZAK}]\ntype = drive\nscope = drive\ntoken = {deger}\n"));
     }
@@ -121,7 +121,7 @@ pub fn yapistirilandan_ayar(metin: &str) -> Result<String, String> {
         }
     }
     if bolum == 0 || bolum_turu(&cikti, UZAK).is_none() {
-        return Err("Tanınmadı: Google'ın verdiği adresi, rclone anahtarını ya da \"[ad] type = …\" ile başlayan rclone ayarını yapıştır.".into());
+        return Err(t!("Tanınmadı: Google'ın verdiği adresi, rclone anahtarını ya da \"[ad] type = …\" ile başlayan rclone ayarını yapıştır.", "Not recognized: paste the address Google gave you, the rclone key, or an rclone config starting with \"[name] type = …\".").into());
     }
     Ok(cikti)
 }
@@ -190,7 +190,7 @@ impl Bulut {
     pub fn klasor_ayarla(&self, k: &str) -> Result<(), String> {
         let k = klasor_duzelt(k);
         if k.is_empty() {
-            return Err("Klasör adı boş olamaz.".into());
+            return Err(t!("Klasör adı boş olamaz.", "The folder name cannot be empty.").into());
         }
         std::fs::write(&self.ayar_dosyasi, serde_json::json!({ "klasor": k }).to_string()).map_err(|e| e.to_string())?;
         *kilit(&self.klasor) = k;
@@ -227,14 +227,14 @@ impl Bulut {
     /// Hesabın toplam/kullanılan/boş alanı (rclone about).
     pub async fn hesap(&self) -> Result<Hesap, String> {
         if !self.bagli() {
-            return Err("Bulut bağlı değil.".into());
+            return Err(t!("Bulut bağlı değil.", "The cloud is not connected.").into());
         }
         let mut k = self.komut().await;
         k.args(["about", &format!("{UZAK}:"), "--json"]).stdout(Stdio::piped()).stderr(Stdio::piped());
         let c = tokio::time::timeout(Duration::from_secs(40), k.output())
             .await
-            .map_err(|_| "Buluta 40 saniyede ulaşılamadı.".to_string())?
-            .map_err(|e| format!("rclone başlatılamadı: {e}"))?;
+            .map_err(|_| t!("Buluta 40 saniyede ulaşılamadı.", "Could not reach the cloud within 40 seconds.").to_string())?
+            .map_err(|e| tf!("rclone başlatılamadı: {e}", "could not start rclone: {e}"))?;
         if !c.status.success() {
             return Err(rclone_hatasi(&String::from_utf8_lossy(&c.stderr)));
         }
@@ -249,7 +249,7 @@ impl Bulut {
     /// Google Drive bağlamayı başlatır; açılacak Google bağlantısını döner.
     pub async fn google_baslat(&self) -> Result<String, String> {
         if !self.program_var() {
-            return Err("rclone programı modülde yok.".into());
+            return Err(t!("rclone programı modülde yok.", "The rclone program is not in the module.").into());
         }
         let mut y = self.yetki.lock().await;
         if let Some(mut eski) = y.take() {
@@ -257,7 +257,7 @@ impl Bulut {
         }
         let mut k = self.komut().await;
         k.args(["authorize", "drive", "--auth-no-open-browser"]).stdout(Stdio::piped()).stderr(Stdio::piped());
-        let mut cocuk = k.spawn().map_err(|e| format!("rclone başlatılamadı: {e}"))?;
+        let mut cocuk = k.spawn().map_err(|e| tf!("rclone başlatılamadı: {e}", "could not start rclone: {e}"))?;
         let cikti = Arc::new(Mutex::new(String::new()));
         for akis in [cocuk.stdout.take().map(|a| Box::new(a) as Box<dyn tokio::io::AsyncRead + Unpin + Send>), cocuk.stderr.take().map(|a| Box::new(a) as Box<_>)]
             .into_iter()
@@ -289,13 +289,13 @@ impl Bulut {
         let Some(yerel) = yerel else {
             let _ = cocuk.kill().await;
             let m = kilit(&cikti).clone();
-            return Err(format!("rclone bağlantı adresi vermedi: {}", m.lines().last().unwrap_or("").chars().take(200).collect::<String>()));
+            return Err(tf!("rclone bağlantı adresi vermedi: {}", "rclone did not give a connection address: {}", m.lines().last().unwrap_or("").chars().take(200).collect::<String>()));
         };
         // Yerel /auth adresi Google'a yönlendirir; o yönlendirmeyi al.
         let google = tokio::task::spawn_blocking(move || {
             let ajan: ureq::Agent = ureq::Agent::config_builder().max_redirects(0).http_status_as_error(false).timeout_global(Some(Duration::from_secs(10))).build().into();
             let c = ajan.get(&yerel).call().map_err(|e| e.to_string())?;
-            c.headers().get("location").and_then(|v| v.to_str().ok()).map(str::to_string).ok_or_else(|| format!("yönlendirme yok (HTTP {})", c.status()))
+            c.headers().get("location").and_then(|v| v.to_str().ok()).map(str::to_string).ok_or_else(|| tf!("yönlendirme yok (HTTP {})", "no redirect (HTTP {})", c.status()))
         })
         .await
         .map_err(|e| e.to_string())?;
@@ -307,11 +307,11 @@ impl Bulut {
             }
             Ok(g) => {
                 let _ = cocuk.kill().await;
-                Err(format!("Beklenmeyen bağlantı: {}", g.chars().take(80).collect::<String>()))
+                Err(tf!("Beklenmeyen bağlantı: {}", "Unexpected link: {}", g.chars().take(80).collect::<String>()))
             }
             Err(e) => {
                 let _ = cocuk.kill().await;
-                Err(format!("Google bağlantısı alınamadı: {e}"))
+                Err(tf!("Google bağlantısı alınamadı: {e}", "Could not get the Google link: {e}"))
             }
         }
     }
@@ -319,12 +319,12 @@ impl Bulut {
     /// Yapıştırılan metinle bağlamayı bitirir: Google'ın dönüş adresi, rclone anahtarı ya da rclone ayarı.
     pub async fn bagla(&self, metin: &str) -> Result<String, String> {
         if metin.contains("error=access_denied") {
-            return Err("Google'da izin verilmedi; yeniden dene ve \"İzin ver\"e bas.".into());
+            return Err(t!("Google'da izin verilmedi; yeniden dene ve \"İzin ver\"e bas.", "Permission was not given in Google; try again and press \"Allow\".").into());
         }
         let ayar = if let Some(sorgu) = donus_sorgusu(metin) {
             let mut y = self.yetki.lock().await;
             let Some(mut yetki) = y.take() else {
-                return Err("Önce \"Google Drive'ı bağla\" düğmesine bas; bağlantı süresi dolmuş olabilir.".into());
+                return Err(t!("Önce \"Google Drive'ı bağla\" düğmesine bas; bağlantı süresi dolmuş olabilir.", "First press the \"Connect Google Drive\" button; the link may have expired.").into());
             };
             let adres = format!("{YETKI_ADRESI}/?{sorgu}");
             let gonder = tokio::task::spawn_blocking(move || {
@@ -348,7 +348,7 @@ impl Bulut {
             let Some(anahtar) = anahtar else {
                 let m = kilit(&yetki.cikti).clone();
                 return Err(match gonder {
-                    Err(e) => format!("rclone'a ulaşılamadı: {e}"),
+                    Err(e) => tf!("rclone'a ulaşılamadı: {e}", "Could not reach rclone: {e}"),
                     Ok(_) => rclone_hatasi(&m),
                 });
             };
@@ -382,7 +382,7 @@ impl Bulut {
 pub fn rclone_hatasi(metin: &str) -> String {
     let k = metin.to_lowercase();
     if k.contains("auth state doesn't match") {
-        return "Yapıştırılan adres bu bağlama denemesine ait değil: \"Google Drive'ı bağla\"ya yeniden bas ve en son açılan sayfanın adresini yapıştır.".into();
+        return t!("Yapıştırılan adres bu bağlama denemesine ait değil: \"Google Drive'ı bağla\"ya yeniden bas ve en son açılan sayfanın adresini yapıştır.", "The pasted address is not from this connection attempt: press \"Connect Google Drive\" again and paste the address of the last page that opened.").into();
     }
     if let Some(i) = metin.rfind("Fatal error: ") {
         let s = metin[i + 13..].lines().next().unwrap_or("").trim();
@@ -391,13 +391,13 @@ pub fn rclone_hatasi(metin: &str) -> String {
         }
     }
     if k.contains("invalid_grant") || k.contains("token expired") || k.contains("unauthorized") || k.contains("401") {
-        return "Google izni geçersiz ya da süresi dolmuş: bağlantıyı kaldırıp yeniden bağla.".into();
+        return t!("Google izni geçersiz ya da süresi dolmuş: bağlantıyı kaldırıp yeniden bağla.", "The Google permission is invalid or expired: remove the connection and connect again.").into();
     }
     if k.contains("storagequotaexceeded") || k.contains("quota exceeded") || k.contains("insufficient storage") {
-        return "Bulutta yer kalmadı.".into();
+        return t!("Bulutta yer kalmadı.", "No space left in the cloud.").into();
     }
     if k.contains("no such host") || k.contains("dial tcp") || k.contains("i/o timeout") {
-        return "Buluta ulaşılamadı (internet ya da DNS).".into();
+        return t!("Buluta ulaşılamadı (internet ya da DNS).", "Could not reach the cloud (internet or DNS).").into();
     }
     let son = metin
         .lines()
@@ -413,7 +413,7 @@ pub fn rclone_hatasi(metin: &str) -> String {
             }
         })
         .next_back()
-        .unwrap_or_else(|| "bilinmeyen hata".into());
+        .unwrap_or_else(|| t!("bilinmeyen hata", "unknown error").into());
     format!("rclone: {}", son.chars().take(300).collect::<String>())
 }
 

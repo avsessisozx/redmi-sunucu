@@ -42,7 +42,7 @@ impl Indirici {
         Indirici {
             durum: Arc::new(Mutex::new(IndirmeDurum {
                 durum: if a.aktif { "baslatiliyor".into() } else { "kapali".into() },
-                aciklama: if a.aktif { "Başlatılıyor...".into() } else { "İndirme ayarlarda kapalı.".into() },
+                aciklama: if a.aktif { t!("Başlatılıyor...", "Starting...").into() } else { t!("İndirme ayarlarda kapalı.", "Downloading is turned off in the settings.").into() },
                 klasor: a.klasor.display().to_string(),
                 ..Default::default()
             })),
@@ -74,16 +74,16 @@ impl Indirici {
             .post(&format!("http://127.0.0.1:{port}/jsonrpc"))
             .header("Content-Type", "application/json")
             .send(govde.to_string())
-            .map_err(|e| format!("aria2'ye ulaşılamadı: {e}"))?;
+            .map_err(|e| tf!("aria2'ye ulaşılamadı: {e}", "Could not reach aria2: {e}"))?;
         let metin = y
             .body_mut()
             .with_config()
             .limit(16 * 1024 * 1024)
             .read_to_string()
-            .map_err(|e| format!("aria2 yanıtı okunamadı: {e}"))?;
-        let v: Value = serde_json::from_str(&metin).map_err(|e| format!("aria2 yanıtı okunamadı: {e}"))?;
+            .map_err(|e| tf!("aria2 yanıtı okunamadı: {e}", "Could not read aria2's reply: {e}"))?;
+        let v: Value = serde_json::from_str(&metin).map_err(|e| tf!("aria2 yanıtı okunamadı: {e}", "Could not read aria2's reply: {e}"))?;
         if let Some(h) = v.get("error") {
-            return Err(h.get("message").and_then(|m| m.as_str()).unwrap_or("aria2 hatası").to_string());
+            return Err(h.get("message").and_then(|m| m.as_str()).unwrap_or(t!("aria2 hatası", "aria2 error")).to_string());
         }
         Ok(v.get("result").cloned().unwrap_or(Value::Null))
     }
@@ -276,10 +276,10 @@ pub fn secim_degeri(secilen: &[u32]) -> Result<String, String> {
     s.sort_unstable();
     s.dedup();
     if s.is_empty() {
-        return Err("en az bir dosya seçilmeli".into());
+        return Err(t!("en az bir dosya seçilmeli", "choose at least one file").into());
     }
     if s.len() > 10000 {
-        return Err("çok fazla dosya".into());
+        return Err(t!("çok fazla dosya", "too many files").into());
     }
     Ok(s.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(","))
 }
@@ -318,7 +318,7 @@ pub fn girdi_coz(v: &Value) -> Option<Girdi> {
     let ad = if let Some(n) = bt_ad {
         n.to_string()
     } else if metadata {
-        format!("Torrent bilgisi alınıyor ({})", v.get("infoHash").and_then(|h| h.as_str()).map(|h| &h[..h.len().min(12)]).unwrap_or("magnet"))
+        tf!("Torrent bilgisi alınıyor ({})", "Getting torrent info ({})", v.get("infoHash").and_then(|h| h.as_str()).map(|h| &h[..h.len().min(12)]).unwrap_or("magnet"))
     } else if !ilk_yol.is_empty() {
         Path::new(ilk_yol).file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_else(|| ilk_yol.to_string())
     } else if !ilk_link.is_empty() {
@@ -338,7 +338,7 @@ pub fn girdi_coz(v: &Value) -> Option<Girdi> {
     let hata = (durum == "hata").then(|| {
         let kod = v.get("errorCode").and_then(|x| x.as_str()).unwrap_or("?");
         let m = v.get("errorMessage").and_then(|x| x.as_str()).unwrap_or("");
-        format!("{} (kod {kod})", hata_turkce(kod, m))
+        tf!("{} (kod {kod})", "{} (code {kod})", hata_turkce(kod, m))
     });
     Some(Girdi {
         gid,
@@ -360,15 +360,15 @@ pub fn girdi_coz(v: &Value) -> Option<Girdi> {
 
 fn hata_turkce(kod: &str, ham: &str) -> String {
     let t = match kod {
-        "1" => "bilinmeyen hata",
-        "2" => "zaman aşımı",
-        "3" => "dosya bulunamadı (404)",
-        "6" => "ağ hatası",
-        "9" => "yer yok",
-        "13" => "dosya zaten var",
-        "19" => "adres çözülemedi (DNS)",
-        "22" => "sunucu hatalı yanıt verdi",
-        "24" => "yetki gerekli",
+        "1" => t!("bilinmeyen hata", "unknown error"),
+        "2" => t!("zaman aşımı", "timed out"),
+        "3" => t!("dosya bulunamadı (404)", "file not found (404)"),
+        "6" => t!("ağ hatası", "network error"),
+        "9" => t!("yer yok", "no space"),
+        "13" => t!("dosya zaten var", "file already exists"),
+        "19" => t!("adres çözülemedi (DNS)", "could not resolve the address (DNS)"),
+        "22" => t!("sunucu hatalı yanıt verdi", "the server gave a bad answer"),
+        "24" => t!("yetki gerekli", "authorization required"),
         _ => "",
     };
     if t.is_empty() {
@@ -497,7 +497,7 @@ pub async fn dongu(a: IndirmeAyar, ind: Indirici, mut kapat: tokio::sync::watch:
     }
     let prog = program_klasoru(&a).join("aria2c");
     if !prog.is_file() {
-        let m = format!("aria2c bulunamadı ({})", prog.display());
+        let m = tf!("aria2c bulunamadı ({})", "aria2c not found ({})", prog.display());
         hata!("{m}");
         ind.guncelle(|d| {
             d.durum = "hata".into();
@@ -535,7 +535,7 @@ pub async fn dongu(a: IndirmeAyar, ind: Indirici, mut kapat: tokio::sync::watch:
                 uyari!("aria2 durdu; yeniden başlatılacak.");
                 ind.guncelle(|d| {
                     d.durum = "baslatiliyor".into();
-                    d.aciklama = "aria2 yeniden başlatılıyor...".into();
+                    d.aciklama = t!("aria2 yeniden başlatılıyor...", "Restarting aria2...").into();
                     d.yeniden_baslatma += 1;
                 });
                 tokio::select! {
@@ -553,7 +553,7 @@ pub async fn dongu(a: IndirmeAyar, ind: Indirici, mut kapat: tokio::sync::watch:
                     hata!("aria2 başlatılamadı: {e}");
                     ind.guncelle(|d| {
                         d.durum = "hata".into();
-                        d.aciklama = format!("aria2 başlatılamadı: {e}");
+                        d.aciklama = tf!("aria2 başlatılamadı: {e}", "Could not start aria2: {e}");
                     });
                     tokio::select! {
                         _ = tokio::time::sleep(Duration::from_secs(30)) => {}
@@ -575,7 +575,7 @@ pub async fn dongu(a: IndirmeAyar, ind: Indirici, mut kapat: tokio::sync::watch:
                 bekleme = Duration::from_secs(2);
                 ind.guncelle(|d| {
                     d.durum = "hazir".into();
-                    d.aciklama = "Hazır.".into();
+                    d.aciklama = t!("Hazır.", "Ready.").into();
                     d.surum = surum.clone();
                 });
             }
