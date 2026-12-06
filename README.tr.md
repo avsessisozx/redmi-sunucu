@@ -114,3 +114,7 @@ Panel şifrelidir. Ev ağında bağlantı şifrelenmez (HTTP). Dışarıdan eri�
 ## Yol haritası
 
 - YouTube/Instagram indirme (yt-dlp; Android'de çalışması denenecek)
+
+## Lisans
+
+[MIT](LICENSE)
