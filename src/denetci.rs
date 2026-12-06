@@ -90,8 +90,8 @@ pub async fn calistir(
                 tokio::select! {
                     sonuc = cocuk.wait() => {
                         let metin = match sonuc {
-                            Ok(st) => format!("çıktı: {st}"),
-                            Err(e) => format!("beklenemedi: {e}"),
+                            Ok(st) => tf!("çıktı: {st}", "output: {st}"),
+                            Err(e) => tf!("beklenemedi: {e}", "could not wait: {e}"),
                         };
                         uyari!("Servis '{}' durdu ({metin}).", s.ad);
                         guncelle(&liste, i, |d| {
@@ -110,7 +110,7 @@ pub async fn calistir(
             }
             Err(e) => {
                 hata!("Servis '{}' başlatılamadı: {e}", s.ad);
-                guncelle(&liste, i, |d| d.son_hata = Some(format!("başlatılamadı: {e}")));
+                guncelle(&liste, i, |d| d.son_hata = Some(tf!("başlatılamadı: {e}", "could not start: {e}")));
             }
         }
         // Bir dakikadan uzun çalıştıysa beklemeyi sıfırla.

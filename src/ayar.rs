@@ -18,6 +18,8 @@ pub struct Ayar {
     pub dosya_klasoru: PathBuf,
     /// Günlük dosyası (boşsa sadece bellekte tutulur).
     pub gunluk_dosyasi: Option<PathBuf>,
+    /// Arayüz dili: "otomatik" (telefonun dili), "tr" ya da "en".
+    pub dil: String,
     pub pil: PilAyar,
     pub tailscale: TailscaleAyar,
     pub guncelleme: GuncellemeAyar,
@@ -216,6 +218,7 @@ impl Default for Ayar {
             sifre: String::new(),
             dosya_klasoru: PathBuf::from("/sdcard/Sunucu"),
             gunluk_dosyasi: Some(PathBuf::from("/data/adb/redmi-sunucu/gunluk.txt")),
+            dil: "otomatik".into(),
             pil: PilAyar::default(),
             tailscale: TailscaleAyar::default(),
             guncelleme: GuncellemeAyar::default(),

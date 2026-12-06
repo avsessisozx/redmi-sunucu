@@ -170,10 +170,10 @@ async fn komut(prog: &str, arg: &[&str]) -> Result<String, String> {
         tokio::process::Command::new(prog).args(arg).stdin(std::process::Stdio::null()).output(),
     )
     .await
-    .map_err(|_| format!("{prog} zaman aşımı"))?
-    .map_err(|e| format!("{prog} çalışmadı: {e}"))?;
+    .map_err(|_| tf!("{prog} zaman aşımı", "{prog} timed out"))?
+    .map_err(|e| tf!("{prog} çalışmadı: {e}", "{prog} did not run: {e}"))?;
     if !c.status.success() {
-        return Err(format!("{prog} hata: {}", String::from_utf8_lossy(&c.stderr).trim()));
+        return Err(tf!("{prog} hata: {}", "{prog} error: {}", String::from_utf8_lossy(&c.stderr).trim()));
     }
     Ok(String::from_utf8_lossy(&c.stdout).into_owned())
 }

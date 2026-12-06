@@ -125,7 +125,7 @@ fn soyut_baglan(ad: &str) -> std::io::Result<tokio::net::UnixStream> {
 
 #[cfg(not(any(target_os = "android", target_os = "linux")))]
 fn soyut_baglan(_ad: &str) -> std::io::Result<tokio::net::UnixStream> {
-    Err(std::io::Error::other("yalnız Android/Linux"))
+    Err(std::io::Error::other(t!("yalnız Android/Linux", "only Android/Linux")))
 }
 
 async fn tam_oku(s: &mut tokio::net::unix::OwnedReadHalf, b: &mut [u8]) -> std::io::Result<()> {
@@ -166,7 +166,7 @@ impl Ekran {
     /// scrcpy-server'ı başlatır; tarayıcıya gidecek düz H.264 akışını okuyan ucu döndürür.
     pub async fn baslat(&self, en_buyuk: u32, kbps: u32, fps: u32) -> Result<tokio::io::DuplexStream, String> {
         if !self.hazir() {
-            return Err(format!("scrcpy-server bulunamadı: {}", self.sunucu.display()));
+            return Err(tf!("scrcpy-server bulunamadı: {}", "scrcpy-server not found: {}", self.sunucu.display()));
         }
         self.kapat();
         let kimlik = self.sayac.fetch_add(1, Ordering::Relaxed) + 1;
@@ -199,7 +199,7 @@ impl Ekran {
             .stderr(std::process::Stdio::piped())
             .kill_on_drop(true)
             .spawn()
-            .map_err(|e| format!("app_process başlatılamadı: {e}"))?;
+            .map_err(|e| tf!("app_process başlatılamadı: {e}", "could not start app_process: {e}"))?;
         // Sunucunun soketi açmasını bekle: önce video, sonra kontrol bağlanır.
         let mut video = None;
         for _ in 0..50 {
@@ -220,9 +220,9 @@ impl Ekran {
                 }
                 None => String::new(),
             };
-            return Err(format!("scrcpy-server bağlanmadı. {}", hata.trim()));
+            return Err(tf!("scrcpy-server bağlanmadı. {}", "scrcpy-server did not connect. {}", hata.trim()));
         };
-        let kontrol = soyut_baglan(&soket).map_err(|e| format!("kontrol soketi: {e}"))?;
+        let kontrol = soyut_baglan(&soket).map_err(|e| tf!("kontrol soketi: {e}", "control socket: {e}"))?;
         let (mut k_oku, k_yaz) = kontrol.into_split();
         // Telefonun kontrol soketinden gönderdiklerini (pano vb.) boşalt.
         tokio::spawn(async move {
@@ -249,7 +249,7 @@ impl Ekran {
                 let mut kodek = [0u8; 4];
                 tam_oku(&mut v, &mut kodek).await?;
                 if &kodek != b"h264" {
-                    return Err(std::io::Error::other(format!("beklenmeyen kodek {:?}", String::from_utf8_lossy(&kodek))));
+                    return Err(std::io::Error::other(tf!("beklenmeyen kodek {:?}", "unexpected codec {:?}", String::from_utf8_lossy(&kodek))));
                 }
                 let mut b = [0u8; 12];
                 let mut veri = Vec::new();
@@ -259,7 +259,7 @@ impl Ekran {
                         Baslik::Oturum { .. } => {}
                         Baslik::Paket { boyut } => {
                             if boyut > 16 << 20 {
-                                return Err(std::io::Error::other("paket çok büyük"));
+                                return Err(std::io::Error::other(t!("paket çok büyük", "packet too large")));
                             }
                             veri.resize(boyut as usize, 0);
                             tam_oku(&mut v, &mut veri).await?;
@@ -281,9 +281,9 @@ impl Ekran {
 
     /// Kontrol soketine ham mesaj yazar.
     pub async fn gonder(&self, mesaj: &[u8]) -> Result<(), String> {
-        let k = kilit(&self.oturum).as_ref().map(|o| o.kontrol.clone()).ok_or("Ekran yansıtma açık değil.")?;
+        let k = kilit(&self.oturum).as_ref().map(|o| o.kontrol.clone()).ok_or(t!("Ekran yansıtma açık değil.", "Screen mirroring is not on."))?;
         let mut k = k.lock().await;
-        k.write_all(mesaj).await.map_err(|e| format!("kontrol yazılamadı: {e}"))
+        k.write_all(mesaj).await.map_err(|e| tf!("kontrol yazılamadı: {e}", "could not write the control: {e}"))
     }
 }
 

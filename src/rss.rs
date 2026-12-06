@@ -241,8 +241,8 @@ fn indir_engelli(url: &str) -> Result<String, String> {
         .user_agent(concat!("redmi-sunucu/", env!("CARGO_PKG_VERSION")))
         .build()
         .into();
-    let mut y = ajan.get(url).call().map_err(|e| format!("okunamadı: {e}"))?;
-    y.body_mut().with_config().limit(5 * 1024 * 1024).read_to_string().map_err(|e| format!("okunamadı: {e}"))
+    let mut y = ajan.get(url).call().map_err(|e| tf!("okunamadı: {e}", "could not read: {e}"))?;
+    y.body_mut().with_config().limit(5 * 1024 * 1024).read_to_string().map_err(|e| tf!("okunamadı: {e}", "could not read: {e}"))
 }
 
 pub async fn besleme_oku(url: &str) -> Result<Vec<Oge>, String> {
@@ -250,7 +250,7 @@ pub async fn besleme_oku(url: &str) -> Result<Vec<Oge>, String> {
     let metin = tokio::task::spawn_blocking(move || indir_engelli(&u)).await.map_err(|e| e.to_string())??;
     let l = besleme_coz(&metin);
     if l.is_empty() && !metin.contains("<item") && !metin.contains("<entry") {
-        return Err("RSS/Atom beslemesi değil".into());
+        return Err(t!("RSS/Atom beslemesi değil", "not an RSS/Atom feed").into());
     }
     Ok(l)
 }
@@ -309,10 +309,10 @@ impl Rss {
         let url = url.trim();
         let k = url.to_ascii_lowercase();
         if !(k.starts_with("http://") || k.starts_with("https://")) || !crate::indirme::link_gecerli(url) {
-            return Err("Besleme adresi http:// ya da https:// ile başlamalı.".into());
+            return Err(t!("Besleme adresi http:// ya da https:// ile başlamalı.", "The feed address must start with http:// or https://.").into());
         }
         if kilit(&self.kayit).beslemeler.len() >= 50 {
-            return Err("En çok 50 besleme eklenebilir.".into());
+            return Err(t!("En çok 50 besleme eklenebilir.", "At most 50 feeds can be added.").into());
         }
         let ogeler = besleme_oku(url).await?;
         let id = format!("r{:x}", SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
@@ -338,7 +338,7 @@ impl Rss {
     pub fn duzenle(&self, id: &str, ad: Option<&str>, filtre: Option<&str>, haric: Option<&str>, aktif: Option<bool>) -> Result<(), String> {
         {
             let mut k = kilit(&self.kayit);
-            let b = k.beslemeler.iter_mut().find(|b| b.id == id).ok_or("Besleme bulunamadı.")?;
+            let b = k.beslemeler.iter_mut().find(|b| b.id == id).ok_or(t!("Besleme bulunamadı.", "Feed not found."))?;
             if let Some(a) = ad.filter(|a| !a.trim().is_empty()) {
                 b.ad = a.trim().chars().take(80).collect();
             }
@@ -359,7 +359,7 @@ impl Rss {
     pub fn sil(&self, id: &str) -> Result<(), String> {
         let ad = {
             let mut k = kilit(&self.kayit);
-            let i = k.beslemeler.iter().position(|b| b.id == id).ok_or("Besleme bulunamadı.")?;
+            let i = k.beslemeler.iter().position(|b| b.id == id).ok_or(t!("Besleme bulunamadı.", "Feed not found."))?;
             k.beslemeler.remove(i).ad
         };
         self.kaydet();
@@ -372,7 +372,7 @@ impl Rss {
             let mut k = kilit(&self.kayit);
             if let Some(a) = aralik_dk {
                 if !(5..=24 * 60).contains(&a) {
-                    return Err("Aralık 5 dakika ile 24 saat arasında olmalı.".into());
+                    return Err(t!("Aralık 5 dakika ile 24 saat arasında olmalı.", "The interval must be between 5 minutes and 24 hours.").into());
                 }
                 k.aralik_dk = a;
             }
@@ -434,7 +434,7 @@ impl Rss {
                             }
                             Err(e) => {
                                 // İndirici hazır değilse öğe görülmedi sayılır; sonraki turda yeniden denenir.
-                                hata = Some(format!("indirmeye eklenemedi: {e}"));
+                                hata = Some(tf!("indirmeye eklenemedi: {e}", "could not add to downloads: {e}"));
                             }
                         }
                     }
@@ -467,7 +467,7 @@ impl Rss {
                 bilgi!("RSS ({}): {} öğe indirmeye eklendi.", b.ad, eklenenler.len());
                 if bildir {
                     let liste: String = eklenenler.iter().take(10).map(|e| format!("\n• {}", kisalt(e, 150))).collect();
-                    let _ = self.telegram.sahibe_yaz(&format!("📡 RSS · {}: {} yeni öğe indiriliyor{liste}", html(&b.ad), eklenenler.len())).await;
+                    let _ = self.telegram.sahibe_yaz(&tf!("📡 RSS · {}: {} yeni öğe indiriliyor{liste}", "📡 RSS · {}: downloading {} new items{liste}", html(&b.ad), eklenenler.len())).await;
                 }
             }
         }
@@ -475,10 +475,10 @@ impl Rss {
 
     async fn indir(&self, link: &str) -> Result<(), String> {
         if !self.indirici.hazir() {
-            return Err("indirici hazır değil".into());
+            return Err(t!("indirici hazır değil", "downloader not ready").into());
         }
         if kilit(&self.indirici.durum).alan_az {
-            return Err("telefonda boş alan az".into());
+            return Err(t!("telefonda boş alan az", "low free space on the phone").into());
         }
         self.indirici.rpc("aria2.addUri", vec![json!([link]), json!({})]).await.map(|_| ())
     }

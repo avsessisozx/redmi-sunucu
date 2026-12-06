@@ -182,16 +182,16 @@ fn yolu_bol(hedef: &Path, yol: &Path) -> (String, String) {
 
 pub fn sure_yaz(sn: u64) -> String {
     match sn {
-        0..=59 => format!("{sn} sn"),
+        0..=59 => tf!("{sn} sn", "{sn} s"),
         60..=3599 => {
             let (d, s) = (sn / 60, sn % 60);
-            if s == 0 || d >= 10 { format!("{d} dk") } else { format!("{d} dk {s} sn") }
+            if s == 0 || d >= 10 { tf!("{d} dk", "{d} min") } else { tf!("{d} dk {s} sn", "{d} min {s} s") }
         }
         3600..=86399 => {
             let (sa, d) = (sn / 3600, (sn % 3600) / 60);
-            if d == 0 { format!("{sa} sa") } else { format!("{sa} sa {d} dk") }
+            if d == 0 { tf!("{sa} sa", "{sa} h") } else { tf!("{sa} sa {d} dk", "{sa} h {d} min") }
         }
-        _ => format!("{} gün", sn / 86400),
+        _ => tf!("{} gün", "{} days", sn / 86400),
     }
 }
 
@@ -201,29 +201,28 @@ pub fn yuklendi_mesaji(dosyalar: &[&DosyaKaydi]) -> String {
         let satirlar: Vec<String> = dosyalar
             .iter()
             .map(|k| {
-                let sure = k.yuklendi.map(|y| format!(", gelişten {} sonra", sure_yaz(y.saturating_sub(k.geldi)))).unwrap_or_default();
+                let sure = k.yuklendi.map(|y| tf!(", gelişten {} sonra", ", {} after arrival", sure_yaz(y.saturating_sub(k.geldi)))).unwrap_or_default();
                 format!("• {} ({}{sure})", html_kacis(&k.ad), crate::telegram::boyut_yaz(k.boyut))
             })
             .collect();
-        format!("✅ Google Fotoğraflar'a yüklendi:\n{}", satirlar.join("\n"))
+        tf!("✅ Google Fotoğraflar'a yüklendi:\n{}", "✅ Uploaded to Google Photos:\n{}", satirlar.join("\n"))
     } else {
         let toplam: u64 = dosyalar.iter().map(|k| k.boyut).sum();
-        format!("✅ {} dosya Google Fotoğraflar'a yüklendi ({}).", dosyalar.len(), crate::telegram::boyut_yaz(toplam))
+        tf!("✅ {} dosya Google Fotoğraflar'a yüklendi ({}).", "✅ {} files uploaded to Google Photos ({}).", dosyalar.len(), crate::telegram::boyut_yaz(toplam))
     }
 }
 
 /// Takılma uyarısı Telegram mesajı.
 pub fn takilma_mesaji(dosyalar: &[&DosyaKaydi], dk: u32) -> String {
     let ornek: Vec<String> = dosyalar.iter().take(5).map(|k| format!("• {}", html_kacis(&k.ad))).collect();
-    let fazla = if dosyalar.len() > 5 { format!("\n… ve {} dosya daha", dosyalar.len() - 5) } else { String::new() };
+    let fazla = if dosyalar.len() > 5 { tf!("\n… ve {} dosya daha", "\n… and {} more files", dosyalar.len() - 5) } else { String::new() };
     let gordu = dosyalar.iter().filter(|k| k.gordu.is_some()).count();
     let ipucu = if gordu == 0 {
-        "Google Fotoğraflar bu dosyaları henüz görmedi (medya taraması?)."
+        t!("Google Fotoğraflar bu dosyaları henüz görmedi (medya taraması?).", "Google Photos has not seen these files yet (media scan?).")
     } else {
-        "Google Fotoğraflar dosyaları gördü ama yüklemedi: yedekleme açık mı, internet var mı?"
+        t!("Google Fotoğraflar dosyaları gördü ama yüklemedi: yedekleme açık mı, internet var mı?", "Google Photos saw the files but did not upload them: is backup on, is there internet?")
     };
-    format!(
-        "⏳ Fotoğraf köprüsü: {} dosya {} dakikadır Google'a yüklenmedi.\n{}{fazla}\n{ipucu}",
+    tf!("⏳ Fotoğraf köprüsü: {} dosya {} dakikadır Google'a yüklenmedi.\n{}{fazla}\n{ipucu}", "⏳ Photo bridge: {} files have not been uploaded to Google for {} minutes.\n{}{fazla}\n{ipucu}",
         dosyalar.len(),
         dk,
         ornek.join("\n")
@@ -233,10 +232,10 @@ pub fn takilma_mesaji(dosyalar: &[&DosyaKaydi], dk: u32) -> String {
 /// Silinme nedeninin paneldeki metni.
 pub fn neden_metni(neden: &str) -> &'static str {
     match neden {
-        "kopru" => "Köprü sildi (yüklendikten sonra süre doldu)",
-        "alan" => "Telefonda silindi, yedeği Google'da (ör. Fotoğraflar → Alanı boşalt)",
-        "kaynak" => "Gönderen cihazda silindiği için silindi",
-        "elle" => "Telefonda silindi, Google'a yüklenmemişti",
+        "kopru" => t!("Köprü sildi (yüklendikten sonra süre doldu)", "Deleted by the bridge (time ran out after upload)"),
+        "alan" => t!("Telefonda silindi, yedeği Google'da (ör. Fotoğraflar → Alanı boşalt)", "Deleted on the phone, backup is in Google (e.g. Photos → Free up space)"),
+        "kaynak" => t!("Gönderen cihazda silindiği için silindi", "Deleted because it was deleted on the sending device"),
+        "elle" => t!("Telefonda silindi, Google'a yüklenmemişti", "Deleted on the phone, it had not been uploaded to Google"),
         _ => "",
     }
 }
@@ -307,9 +306,8 @@ pub fn hesap_kotasi(xml: &str) -> (Option<u64>, Option<u64>, Option<u64>) {
 }
 
 pub fn kota_mesaji(k: &KotaBilgisi) -> String {
-    format!(
-        "⚠️ Google Fotoğraflar artık yüklemeleri kotandan düşüyor: son 7 günde {} dosya, {}. Sınırsız yedekleme kapanmış olabilir.\n\
-         Köprü çalışmaya devam ediyor; yüklenenler hesabındaki alanı dolduracak. Durdurmak istersen panelden köprüyü kapat.",
+    tf!("⚠️ Google Fotoğraflar artık yüklemeleri kotandan düşüyor: son 7 günde {} dosya, {}. Sınırsız yedekleme kapanmış olabilir.\n\
+         Köprü çalışmaya devam ediyor; yüklenenler hesabındaki alanı dolduracak. Durdurmak istersen panelden köprüyü kapat.", "⚠️ Google Photos now counts uploads against your storage: {} files in the last 7 days, {}. Unlimited backup may have ended.\nThe bridge keeps working; uploads will fill your account storage. If you want to stop it, turn the bridge off in the panel.",
         k.ucretli_7g,
         crate::telegram::boyut_yaz(k.ucretli_bayt_7g)
     )
@@ -424,7 +422,7 @@ pub fn temiz_ad(s: &str) -> String {
         .take(60)
         .collect();
     let t = t.trim().to_string();
-    if t.is_empty() { "Cihaz".into() } else { t }
+    if t.is_empty() { t!("Cihaz", "Device").into() } else { t }
 }
 
 /// Yeni klasörün yolu: <hedef>/<cihaz> - <etiket>. Doluysa sonuna sayı eklenir.
@@ -565,9 +563,9 @@ fn istek_engelli(port: u16, anahtar: &str, yontem: &str, yol: &str, govde: Optio
         ("POST", g) => ajan.post(&url).header("X-API-Key", anahtar).header("Content-Type", "application/json").send(g.map(|v| v.to_string()).unwrap_or_default()),
         ("PUT", g) => ajan.put(&url).header("X-API-Key", anahtar).header("Content-Type", "application/json").send(g.map(|v| v.to_string()).unwrap_or_default()),
         ("PATCH", g) => ajan.patch(&url).header("X-API-Key", anahtar).header("Content-Type", "application/json").send(g.map(|v| v.to_string()).unwrap_or_default()),
-        _ => return Err("bilinmeyen yöntem".into()),
+        _ => return Err(t!("bilinmeyen yöntem", "unknown method").into()),
     };
-    let mut y = sonuc.map_err(|e| format!("Syncthing'e ulaşılamadı: {e}"))?;
+    let mut y = sonuc.map_err(|e| tf!("Syncthing'e ulaşılamadı: {e}", "Could not reach Syncthing: {e}"))?;
     let kod = y.status().as_u16();
     let metin = y.body_mut().with_config().limit(8 * 1024 * 1024).read_to_string().unwrap_or_default();
     if !(200..300).contains(&kod) {
@@ -576,7 +574,7 @@ fn istek_engelli(port: u16, anahtar: &str, yontem: &str, yol: &str, govde: Optio
     if metin.trim().is_empty() {
         return Ok(Value::Null);
     }
-    serde_json::from_str(&metin).map_err(|e| format!("Syncthing yanıtı okunamadı: {e}"))
+    serde_json::from_str(&metin).map_err(|e| tf!("Syncthing yanıtı okunamadı: {e}", "Could not read Syncthing's reply: {e}"))
 }
 
 impl Kopru {
@@ -805,12 +803,12 @@ impl Kopru {
         let SecenekIstek { aktif, sil_saat, uyari_gb, bildir_yuklendi, takilma_dk, kopya_cihaz, yedek_gb } = i;
         let kopya_cihaz = kopya_cihaz.as_deref();
         if sil_saat > 24 * 365 || uyari_gb > 1000 || takilma_dk.unwrap_or(0) > 7 * 24 * 60 || yedek_gb.unwrap_or(0) > 100_000 {
-            return Err("Değer çok büyük.".into());
+            return Err(t!("Değer çok büyük.", "The value is too large.").into());
         }
         let kopya = match kopya_cihaz.map(str::trim) {
             None => None,
             Some("") => Some(String::new()),
-            Some(k) => Some(cihaz_id_duzelt(k).ok_or("İkinci kopya cihazı hatalı.")?),
+            Some(k) => Some(cihaz_id_duzelt(k).ok_or(t!("İkinci kopya cihazı hatalı.", "The second-copy device is wrong."))?),
         };
         let mut s = kilit(&self.secenek);
         let degisti = s.aktif != aktif;
@@ -832,7 +830,7 @@ impl Kopru {
             s.yedek_gb = y;
         }
         let (b, t, y) = (s.bildir_yuklendi, s.takilma_dk, s.yedek_gb);
-        let kopya_kisa: String = if s.kopya_cihaz.is_empty() { "kapalı".into() } else { s.kopya_cihaz.chars().take(7).collect() };
+        let kopya_kisa: String = if s.kopya_cihaz.is_empty() { t!("kapalı", "off").into() } else { s.kopya_cihaz.chars().take(7).collect() };
         drop(s);
         self.secenek_kaydet();
         bilgi!("Köprü ayarları değişti (açık: {aktif}, silme: {sil_saat} saat, uyarı: {uyari_gb} GB, yüklendi bildirimi: {b}, takılma: {t} dk, ikinci kopya: {kopya_kisa}, boş bırakılacak yer: {y} GB).");
@@ -855,11 +853,11 @@ impl Kopru {
     /// Cihaz ekler ya da bekleyen bağlantı isteğini onaylar. Paylaştığı klasörler kendiliğinden kabul edilir.
     pub async fn cihaz_ekle(&self, id: &str, ad: &str) -> Result<(), String> {
         if !self.calisiyor() {
-            return Err("Köprü çalışmıyor; önce aç.".into());
+            return Err(t!("Köprü çalışmıyor; önce aç.", "The bridge is not running; turn it on first.").into());
         }
-        let id = cihaz_id_duzelt(id).ok_or("Cihaz kimliği hatalı. Syncthing'deki 7'şerli 8 gruptan oluşan kimliği yapıştır.")?;
+        let id = cihaz_id_duzelt(id).ok_or(t!("Cihaz kimliği hatalı. Syncthing'deki 7'şerli 8 gruptan oluşan kimliği yapıştır.", "Wrong device ID. Paste the ID from Syncthing (8 groups of 7 characters)."))?;
         if id == kilit(&self.durum).cihaz_id {
-            return Err("Bu, telefonun kendi kimliği. Bilgisayarın ya da diğer telefonun kimliğini gir.".into());
+            return Err(t!("Bu, telefonun kendi kimliği. Bilgisayarın ya da diğer telefonun kimliğini gir.", "This is the phone's own ID. Enter the ID of the computer or the other phone.").into());
         }
         let ad = { let a = temiz_ad(ad); if ad.trim().is_empty() { id.chars().take(7).collect() } else { a } };
         self.st("POST", "/rest/config/devices", Some(json!({ "deviceID": id, "name": ad, "addresses": ["dynamic"], "autoAcceptFolders": false })))
@@ -871,7 +869,7 @@ impl Kopru {
 
     /// Cihazı ve yalnız ona ait klasörleri Syncthing'den kaldırır (dosyalar telefonda kalır).
     pub async fn cihaz_sil(&self, id: &str) -> Result<(), String> {
-        let id = cihaz_id_duzelt(id).ok_or("Cihaz kimliği hatalı.")?;
+        let id = cihaz_id_duzelt(id).ok_or(t!("Cihaz kimliği hatalı.", "Wrong device ID."))?;
         let benim = kilit(&self.durum).cihaz_id.clone();
         let klasorler = self.st("GET", "/rest/config/folders", None).await?;
         for k in klasorler.as_array().into_iter().flatten() {
@@ -890,7 +888,7 @@ impl Kopru {
 
     /// Bekleyen bağlantı isteğini reddeder.
     pub async fn istek_reddet(&self, id: &str) -> Result<(), String> {
-        let id = cihaz_id_duzelt(id).ok_or("Cihaz kimliği hatalı.")?;
+        let id = cihaz_id_duzelt(id).ok_or(t!("Cihaz kimliği hatalı.", "Wrong device ID."))?;
         self.st("DELETE", &format!("/rest/cluster/pending/devices?device={id}"), None).await.map(|_| ())
     }
 
@@ -1011,11 +1009,11 @@ impl Kopru {
     /// Beyin klasörünü iki yönlü (sendreceive), sürüm geçmişli kurar ya da ayarını düzeltir.
     pub async fn beyin_klasoru_kur(&self, yol: &Path, cihaz: &str) -> Result<bool, String> {
         if !self.calisiyor() {
-            return Err("Köprü (Syncthing) çalışmıyor; önce köprüyü aç.".into());
+            return Err(t!("Köprü (Syncthing) çalışmıyor; önce köprüyü aç.", "The bridge (Syncthing) is not running; turn the bridge on first.").into());
         }
-        let cihaz = cihaz_id_duzelt(cihaz).ok_or("Cihaz kimliği hatalı.")?;
+        let cihaz = cihaz_id_duzelt(cihaz).ok_or(t!("Cihaz kimliği hatalı.", "Wrong device ID."))?;
         if yol.starts_with(&self.ayar.hedef) {
-            return Err("Beyin klasörü köprü klasörünün içinde olamaz.".into());
+            return Err(t!("Beyin klasörü köprü klasörünün içinde olamaz.", "The Beyin folder cannot be inside a bridge folder.").into());
         }
         let istenen = beyin_klasor_ayari(yol, &cihaz);
         let mevcut = self.st("GET", &format!("/rest/config/folders/{BEYIN_KLASORU}"), None).await.ok();
@@ -1048,7 +1046,7 @@ impl Kopru {
     /// Beyin klasörünün Syncthing durumu (panel ve MCP için).
     pub async fn beyin_durumu(&self, cihaz: &str) -> Result<Value, String> {
         if !self.calisiyor() {
-            return Err("Köprü (Syncthing) çalışmıyor.".into());
+            return Err(t!("Köprü (Syncthing) çalışmıyor.", "The bridge (Syncthing) is not running.").into());
         }
         let d = self.st("GET", &format!("/rest/db/status?folder={BEYIN_KLASORU}"), None).await?;
         let baglantilar = self.st("GET", "/rest/system/connections", None).await.unwrap_or(Value::Null);
@@ -1106,7 +1104,7 @@ impl Kopru {
                 }
             }
             if !self.prog.is_file() {
-                self.durum_ayarla("program-yok", format!("syncthing bulunamadı: {}", self.prog.display()));
+                self.durum_ayarla("program-yok", tf!("syncthing bulunamadı: {}", "syncthing not found: {}", self.prog.display()));
                 tokio::select! {
                     _ = self.yeniden.notified() => continue,
                     _ = kapat.changed() => return,
@@ -1157,11 +1155,11 @@ impl Kopru {
                 }
             }
             crate::denetci::ebeveynle_olsun(&mut komut);
-            self.durum_ayarla("baslatiliyor", "Syncthing başlatılıyor");
+            self.durum_ayarla("baslatiliyor", t!("Syncthing başlatılıyor", "Starting Syncthing"));
             let mut cocuk = match komut.spawn() {
                 Ok(c) => c,
                 Err(e) => {
-                    self.durum_ayarla("hata", format!("Syncthing başlatılamadı: {e}"));
+                    self.durum_ayarla("hata", tf!("Syncthing başlatılamadı: {e}", "Could not start Syncthing: {e}"));
                     hata!("Köprü: Syncthing başlatılamadı: {e}");
                     tokio::select! {
                         _ = tokio::time::sleep(Duration::from_secs(30)) => continue,
@@ -1180,7 +1178,7 @@ impl Kopru {
             let bitti_cunku_ayar = tokio::select! {
                 s = cocuk.wait() => {
                     let kod = s.map(|s| s.to_string()).unwrap_or_else(|e| e.to_string());
-                    self.durum_ayarla("hata", format!("Syncthing durdu ({kod}); 10 sn sonra yeniden başlatılıyor"));
+                    self.durum_ayarla("hata", tf!("Syncthing durdu ({kod}); 10 sn sonra yeniden başlatılıyor", "Syncthing stopped ({kod}); restarting in 10 s"));
                     uyari!("Köprü: Syncthing durdu ({kod}).");
                     false
                 }
@@ -1213,7 +1211,7 @@ impl Kopru {
             }
             tokio::time::sleep(Duration::from_secs(1)).await;
         }
-        let id = durum["myID"].as_str().ok_or("Syncthing 60 sn içinde yanıt vermedi")?.to_string();
+        let id = durum["myID"].as_str().ok_or(t!("Syncthing 60 sn içinde yanıt vermedi", "Syncthing did not answer within 60 s"))?.to_string();
         let surum = self.st("GET", "/rest/system/version", None).await.ok().and_then(|v| v["version"].as_str().map(String::from)).unwrap_or_default();
         self.st(
             "PATCH",
@@ -1309,7 +1307,7 @@ impl Kopru {
                             bilgi!("Köprü: '{ad}' cihazı bağlanmak istiyor; panelden onaylanmalı.");
                             let _ = self
                                 .telegram
-                                .sahibe_yaz(&format!("📷 Fotoğraf köprüsü: '{}' cihazı bağlanmak istiyor. Panel → Köprü'den onaylayabilirsin.", html_kacis(ad)))
+                                .sahibe_yaz(&tf!("📷 Fotoğraf köprüsü: '{}' cihazı bağlanmak istiyor. Panel → Köprü'den onaylayabilirsin.", "📷 Photo bridge: device '{}' wants to connect. You can approve it in Panel → Bridge.", html_kacis(ad)))
                                 .await;
                         }
                     }
@@ -1407,9 +1405,9 @@ impl Kopru {
     async fn yukleme_durumlari(&self, kaybolanlar: &[(String, u64)]) -> Result<YuklemeBilgisi, String> {
         let hedef = self.ayar.hedef.to_string_lossy().into_owned();
         if hedef.contains('\'') {
-            return Err("Köprü klasörünün adında ' olamaz".into());
+            return Err(t!("Köprü klasörünün adında ' olamaz", "The bridge folder name cannot contain '").into());
         }
-        let db = gphotos_db(&self.ayar.gphotos_klasoru).ok_or("Google Fotoğraflar veritabanı bulunamadı")?;
+        let db = gphotos_db(&self.ayar.gphotos_klasoru).ok_or(t!("Google Fotoğraflar veritabanı bulunamadı", "Google Photos database not found"))?;
         let kopya = self.klasor.join("gp");
         let _ = std::fs::remove_dir_all(&kopya);
         std::fs::create_dir_all(&kopya).map_err(|e| e.to_string())?;
@@ -1417,7 +1415,7 @@ impl Kopru {
         for ek in ["", "-wal", "-shm"] {
             let kaynak = db.with_file_name(format!("{ad}{ek}"));
             if kaynak.exists() {
-                std::fs::copy(&kaynak, kopya.join(format!("{ad}{ek}"))).map_err(|e| format!("veritabanı kopyalanamadı: {e}"))?;
+                std::fs::copy(&kaynak, kopya.join(format!("{ad}{ek}"))).map_err(|e| tf!("veritabanı kopyalanamadı: {e}", "could not copy the database: {e}"))?;
             }
         }
         let n = hedef.chars().count() + 1;
@@ -1474,10 +1472,10 @@ impl Kopru {
             tokio::process::Command::new(&self.ayar.sqlite).arg(db).arg(sorgu).stdin(std::process::Stdio::null()).output(),
         )
         .await
-        .map_err(|_| "sqlite3 1 dakikada bitmedi".to_string())?
-        .map_err(|e| format!("sqlite3 çalışmadı: {e}"))?;
+        .map_err(|_| t!("sqlite3 1 dakikada bitmedi", "sqlite3 did not finish in 1 minute").to_string())?
+        .map_err(|e| tf!("sqlite3 çalışmadı: {e}", "sqlite3 did not run: {e}"))?;
         if !cikti.status.success() {
-            return Err(format!("Veritabanı okunamadı: {}", String::from_utf8_lossy(&cikti.stderr).trim()));
+            return Err(tf!("Veritabanı okunamadı: {}", "Could not read the database: {}", String::from_utf8_lossy(&cikti.stderr).trim()));
         }
         Ok(String::from_utf8_lossy(&cikti.stdout).into_owned())
     }
@@ -1524,7 +1522,7 @@ impl Kopru {
         let kopya: Option<Result<HashMap<String, u64>, String>> = if s.kopya_cihaz.is_empty() {
             None
         } else if !self.calisiyor() {
-            Some(Err("Syncthing çalışmıyor".into()))
+            Some(Err(t!("Syncthing çalışmıyor", "Syncthing is not running").into()))
         } else {
             Some(self.kopya_eksikleri(&s.kopya_cihaz).await)
         };
@@ -1675,8 +1673,7 @@ impl Kopru {
                 let esik = u64::from(s.uyari_gb) * 1024 * 1024 * 1024;
                 let mut son = *kilit(&self.son_uyari);
                 if disk.bos < esik && simdi().saturating_sub(son) > 12 * 3600 {
-                    let metin = format!(
-                        "⚠️ Fotoğraf köprüsü: telefonda {} boş yer kaldı. Google Fotoğraflar yüklemeyi bitirdikçe yer açılacak.",
+                    let metin = tf!("⚠️ Fotoğraf köprüsü: telefonda {} boş yer kaldı. Google Fotoğraflar yüklemeyi bitirdikçe yer açılacak.", "⚠️ Photo bridge: {} free space left on the phone. Space will be freed as Google Photos finishes uploading.",
                         crate::telegram::boyut_yaz(disk.bos)
                     );
                     uyari!("{metin}");

@@ -129,6 +129,7 @@ pub fn yonlendirici(durum: Durum) -> Router {
         .route("/api/sms", get(api_sms))
         .route("/api/bildirimler", get(api_bildirimler))
         .route("/api/pil/akim", post(api_pil_akim))
+        .route("/api/dil", post(api_dil))
         .route("/api/beyin", get(api_beyin).post(api_beyin_ayarla))
         .route("/api/beyin/anahtar", get(api_beyin_anahtar).post(api_beyin_anahtar_yenile))
         .route("/api/ekran", get(api_ekran))
@@ -200,7 +201,7 @@ async fn giris_kontrol(State(d): State<Durum>, istek: Request, sonraki: Next) ->
     if giris_gecerli(istek.headers(), &d.ayar.kullanici, &d.ayar.sifre) {
         if !kaynak_gecerli(istek.method(), istek.headers()) {
             uyari!("Başka siteden gelen istek reddedildi: {} {}", istek.method(), istek.uri().path());
-            return (StatusCode::FORBIDDEN, "Bu istek panelin kendi sayfasından gelmeli").into_response();
+            return (StatusCode::FORBIDDEN, t!("Bu istek panelin kendi sayfasından gelmeli", "This request must come from the panel's own page")).into_response();
         }
         return sonraki.run(istek).await;
     }
@@ -212,7 +213,7 @@ async fn giris_kontrol(State(d): State<Durum>, istek: Request, sonraki: Next) ->
     (
         StatusCode::UNAUTHORIZED,
         [(header::WWW_AUTHENTICATE, "Basic realm=\"Redmi Sunucu\", charset=\"UTF-8\"")],
-        "Giriş gerekli",
+        t!("Giriş gerekli", "Login required"),
     )
         .into_response()
 }
@@ -243,27 +244,27 @@ fn ic(m: impl std::fmt::Display) -> Hata {
 /// "..", mutlak yol ve kök dışına çıkan sembolik bağlar reddedilir.
 pub fn guvenli_yol(kok: &Path, goreli: &str) -> Result<PathBuf, Hata> {
     if goreli.contains('\0') || goreli.contains('\\') {
-        return Err(kotu("geçersiz yol"));
+        return Err(kotu(t!("geçersiz yol", "invalid path")));
     }
     let mut sonuc = kok.to_path_buf();
     for parca in Path::new(goreli.trim_start_matches('/')).components() {
         match parca {
             Component::Normal(p) => sonuc.push(p),
             Component::CurDir => {}
-            _ => return Err(kotu("geçersiz yol")),
+            _ => return Err(kotu(t!("geçersiz yol", "invalid path"))),
         }
     }
     // Var olan en derin üst klasörü bulup gerçek yolunun kök içinde olduğunu doğrula.
-    let kok_gercek = kok.canonicalize().map_err(|e| ic(format!("kök klasör okunamadı: {e}")))?;
+    let kok_gercek = kok.canonicalize().map_err(|e| ic(tf!("kök klasör okunamadı: {e}", "could not read the root folder: {e}")))?;
     let mut kontrol = sonuc.clone();
     while !kontrol.exists() {
         if !kontrol.pop() {
-            return Err(kotu("geçersiz yol"));
+            return Err(kotu(t!("geçersiz yol", "invalid path")));
         }
     }
     let gercek = kontrol.canonicalize().map_err(ic)?;
     if !gercek.starts_with(&kok_gercek) {
-        return Err(kotu("kök klasör dışına çıkılamaz"));
+        return Err(kotu(t!("kök klasör dışına çıkılamaz", "cannot go outside the root folder")));
     }
     Ok(sonuc)
 }
@@ -281,7 +282,7 @@ fn dosya_adi_temizle(ad: &str) -> Option<String> {
 async fn panel() -> impl IntoResponse {
     (
         [(header::CACHE_CONTROL, "no-store")],
-        Html(PANEL.replace("{{SURUM}}", SURUM)),
+        Html(PANEL.replace("{{SURUM}}", SURUM).replacen("<html lang=\"tr\">", &format!("<html lang=\"{}\">", crate::dil::kod()), 1)),
     )
 }
 
@@ -339,6 +340,8 @@ async fn api_durum(State(d): State<Durum>) -> impl IntoResponse {
         "uzak": uzak,
         "guncelleme": guncelleme_json(&d),
         "surum": SURUM,
+        "dil": crate::dil::kod(),
+        "dil_ayar": crate::dil::ayar_degeri(),
         "program_suresi": d.baslangic.elapsed().as_secs(),
         "sistem_suresi": sistem_acik_kalma(),
         "pil": pil,
@@ -370,7 +373,7 @@ struct Girdi {
 
 async fn api_dosyalar(State(d): State<Durum>, Query(q): Query<YolSorgu>) -> Result<impl IntoResponse, Hata> {
     let yol = guvenli_yol(&d.ayar.dosya_klasoru, &q.yol)?;
-    let mut oku = tokio::fs::read_dir(&yol).await.map_err(|e| bulunamadi(format!("klasör açılamadı: {e}")))?;
+    let mut oku = tokio::fs::read_dir(&yol).await.map_err(|e| bulunamadi(tf!("klasör açılamadı: {e}", "could not open the folder: {e}")))?;
     let mut girdiler = Vec::new();
     while let Some(g) = oku.next_entry().await.map_err(ic)? {
         let Ok(m) = g.metadata().await else { continue };
@@ -481,9 +484,9 @@ async fn api_indir(State(d): State<Durum>, Query(q): Query<IndirSorgu>, baslikla
 /// Dosyayı (Range destekli) gönderir. `gor`: tarayıcıda göster/oynat.
 async fn dosya_yaniti(yol: &Path, gor: bool, basliklar: &HeaderMap) -> Result<Response, Hata> {
     use tokio::io::{AsyncReadExt, AsyncSeekExt};
-    let m = tokio::fs::metadata(&yol).await.map_err(|_| bulunamadi("dosya yok"))?;
+    let m = tokio::fs::metadata(&yol).await.map_err(|_| bulunamadi(t!("dosya yok", "no such file")))?;
     if m.is_dir() {
-        return Err(kotu("klasör indirilemez"));
+        return Err(kotu(t!("klasör indirilemez", "a folder cannot be downloaded")));
     }
     let boyut = m.len();
     let ad = yol.file_name().map(|a| a.to_string_lossy().to_string()).unwrap_or_default();
@@ -545,7 +548,7 @@ struct AraSorgu {
 async fn api_ara(State(d): State<Durum>, Query(q): Query<AraSorgu>) -> Result<impl IntoResponse, Hata> {
     let sorgu = q.q.trim().to_string();
     if sorgu.chars().count() < 2 {
-        return Err(kotu("en az 2 harf yaz"));
+        return Err(kotu(t!("en az 2 harf yaz", "type at least 2 letters")));
     }
     let baslangic = guvenli_yol(&d.ayar.dosya_klasoru, &q.yol)?;
     let kok = d.ayar.dosya_klasoru.clone();
@@ -555,7 +558,7 @@ async fn api_ara(State(d): State<Durum>, Query(q): Query<AraSorgu>) -> Result<im
 
 async fn api_kucuk(State(d): State<Durum>, Query(q): Query<YolSorgu>) -> Result<Response, Hata> {
     let yol = guvenli_yol(&d.ayar.dosya_klasoru, &q.yol)?;
-    let v = d.onizleme.kucuk(&d.video.ffmpeg(), &yol).await.ok_or_else(|| bulunamadi("önizleme yok"))?;
+    let v = d.onizleme.kucuk(&d.video.ffmpeg(), &yol).await.ok_or_else(|| bulunamadi(t!("önizleme yok", "no preview")))?;
     Ok((
         [(header::CONTENT_TYPE, "image/jpeg"), (header::CACHE_CONTROL, "private, max-age=604800")],
         v,
@@ -593,7 +596,7 @@ fn varsayilan_paylasim_saati() -> u64 {
 async fn api_paylas(State(d): State<Durum>, Json(i): Json<PaylasIstek>) -> Result<impl IntoResponse, Hata> {
     let p = islem_yolu(&d, &i.yol)?;
     if !p.is_file() {
-        return Err(kotu("yalnız dosya paylaşılabilir (klasörü önce zip yap)"));
+        return Err(kotu(t!("yalnız dosya paylaşılabilir (klasörü önce zip yap)", "only files can be shared (zip the folder first)")));
     }
     let goreli = p.strip_prefix(&d.ayar.dosya_klasoru).map(|g| g.to_string_lossy().into_owned()).map_err(ic)?;
     Ok(Json(d.paylasimlar.ekle(&goreli, i.saat).map_err(kotu)?))
@@ -606,7 +609,7 @@ struct PaylasSilIstek {
 
 async fn api_paylas_sil(State(d): State<Durum>, Json(i): Json<PaylasSilIstek>) -> Result<impl IntoResponse, Hata> {
     if !d.paylasimlar.sil(&i.anahtar) {
-        return Err(bulunamadi("böyle bir paylaşım yok"));
+        return Err(bulunamadi(t!("böyle bir paylaşım yok", "no such share")));
     }
     Ok(Json(serde_json::json!({ "tamam": true })))
 }
@@ -623,7 +626,7 @@ async fn paylasim_indir(State(d): State<Durum>, axum::extract::Path(anahtar): ax
         (
             StatusCode::NOT_FOUND,
             [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
-            "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>Link geçersiz</title><p style=\"font:18px sans-serif;margin:40px\">Bu paylaşım linki geçersiz ya da süresi dolmuş.</p>",
+            t!("<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>Link geçersiz</title><p style=\"font:18px sans-serif;margin:40px\">Bu paylaşım linki geçersiz ya da süresi dolmuş.</p>", "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>Invalid link</title><p style=\"font:18px sans-serif;margin:40px\">This share link is invalid or has expired.</p>"),
         )
             .into_response()
     };
@@ -654,10 +657,10 @@ async fn api_yukle(
 ) -> Result<impl IntoResponse, Hata> {
     let klasor = guvenli_yol(&d.ayar.dosya_klasoru, &q.yol)?;
     if !klasor.is_dir() {
-        return Err(bulunamadi("hedef klasör yok"));
+        return Err(bulunamadi(t!("hedef klasör yok", "target folder does not exist")));
     }
     let mut kaydedilen = Vec::new();
-    while let Some(mut alan) = cok.next_field().await.map_err(|e| kotu(format!("yükleme okunamadı: {e}")))? {
+    while let Some(mut alan) = cok.next_field().await.map_err(|e| kotu(tf!("yükleme okunamadı: {e}", "could not read the upload: {e}")))? {
         let Some(ad) = alan.file_name().and_then(dosya_adi_temizle) else { continue };
         let gecici = klasor.join(format!(".yukleniyor-{ad}"));
         let hedef = klasor.join(&ad);
@@ -669,13 +672,13 @@ async fn api_yukle(
                     boyut += parca.len() as u64;
                     if let Err(e) = f.write_all(&parca).await {
                         let _ = tokio::fs::remove_file(&gecici).await;
-                        return Err(ic(format!("yazılamadı: {e}")));
+                        return Err(ic(tf!("yazılamadı: {e}", "could not write: {e}")));
                     }
                 }
                 Ok(None) => break,
                 Err(e) => {
                     let _ = tokio::fs::remove_file(&gecici).await;
-                    return Err(kotu(format!("yükleme yarıda kesildi: {e}")));
+                    return Err(kotu(tf!("yükleme yarıda kesildi: {e}", "upload was interrupted: {e}")));
                 }
             }
         }
@@ -686,7 +689,7 @@ async fn api_yukle(
         kaydedilen.push(serde_json::json!({ "ad": ad, "boyut": boyut }));
     }
     if kaydedilen.is_empty() {
-        return Err(kotu("dosya gönderilmedi"));
+        return Err(kotu(t!("dosya gönderilmedi", "no file was sent")));
     }
     Ok(Json(serde_json::json!({ "kaydedilen": kaydedilen })))
 }
@@ -700,10 +703,10 @@ struct KlasorIstek {
 
 async fn api_klasor(State(d): State<Durum>, Json(i): Json<KlasorIstek>) -> Result<impl IntoResponse, Hata> {
     let ust = guvenli_yol(&d.ayar.dosya_klasoru, &i.yol)?;
-    let ad = dosya_adi_temizle(&i.ad).ok_or_else(|| kotu("geçersiz klasör adı"))?;
+    let ad = dosya_adi_temizle(&i.ad).ok_or_else(|| kotu(t!("geçersiz klasör adı", "invalid folder name")))?;
     let yeni = ust.join(&ad);
     if yeni.exists() {
-        return Err(kotu("bu adda bir şey zaten var"));
+        return Err(kotu(t!("bu adda bir şey zaten var", "something with this name already exists")));
     }
     tokio::fs::create_dir(&yeni).await.map_err(ic)?;
     Ok(Json(serde_json::json!({ "tamam": true })))
@@ -716,10 +719,10 @@ struct SilIstek {
 
 async fn api_sil(State(d): State<Durum>, Json(i): Json<SilIstek>) -> Result<impl IntoResponse, Hata> {
     let yol = guvenli_yol(&d.ayar.dosya_klasoru, &i.yol)?;
-    let m = tokio::fs::symlink_metadata(&yol).await.map_err(|_| bulunamadi("bulunamadı"))?;
+    let m = tokio::fs::symlink_metadata(&yol).await.map_err(|_| bulunamadi(t!("bulunamadı", "not found")))?;
     let kok = d.ayar.dosya_klasoru.canonicalize().map_err(ic)?;
     if yol.canonicalize().map(|g| g == kok).unwrap_or(false) {
-        return Err(kotu("kök klasör silinemez"));
+        return Err(kotu(t!("kök klasör silinemez", "the root folder cannot be deleted")));
     }
     if m.is_dir() {
         tokio::fs::remove_dir_all(&yol).await.map_err(ic)?;
@@ -741,11 +744,11 @@ async fn api_islemler(State(d): State<Durum>) -> impl IntoResponse {
 /// Dosya kökünün kendisi değil, içinde var olan bir öğe.
 fn islem_yolu(d: &Durum, yol: &str) -> Result<PathBuf, Hata> {
     if yol.trim_matches('/').is_empty() {
-        return Err(kotu("bir dosya ya da klasör seç"));
+        return Err(kotu(t!("bir dosya ya da klasör seç", "choose a file or folder")));
     }
     let p = guvenli_yol(&d.ayar.dosya_klasoru, yol)?;
     if !p.exists() {
-        return Err(bulunamadi("bulunamadı"));
+        return Err(bulunamadi(t!("bulunamadı", "not found")));
     }
     Ok(p)
 }
@@ -774,7 +777,7 @@ struct IslemSikistirIstek {
 
 async fn api_islem_sikistir(State(d): State<Durum>, Json(i): Json<IslemSikistirIstek>) -> Result<impl IntoResponse, Hata> {
     if i.yollar.is_empty() || i.yollar.len() > 1000 {
-        return Err(kotu("1 ile 1000 arasında öğe seç"));
+        return Err(kotu(t!("1 ile 1000 arasında öğe seç", "choose between 1 and 1000 items")));
     }
     let yollar = i.yollar.iter().map(|y| islem_yolu(&d, y)).collect::<Result<Vec<_>, _>>()?;
     let tur = if i.tur.is_empty() { "zip" } else { i.tur.as_str() };
@@ -790,7 +793,7 @@ struct IslemDonusturIstek {
 
 async fn api_islem_donustur(State(d): State<Durum>, Json(i): Json<IslemDonusturIstek>) -> Result<impl IntoResponse, Hata> {
     let p = islem_yolu(&d, &i.yol)?;
-    let tur = crate::islem::Donusum::coz(&i.tur).ok_or_else(|| kotu("tür: mp4, 720p ya da mp3"))?;
+    let tur = crate::islem::Donusum::coz(&i.tur).ok_or_else(|| kotu(t!("tür: mp4, 720p ya da mp3", "type: mp4, 720p or mp3")))?;
     let id = d.islemler.donustur(p, tur).map_err(kotu)?;
     Ok(Json(serde_json::json!({ "id": id })))
 }
@@ -802,7 +805,7 @@ struct IslemIdIstek {
 
 async fn api_islem_iptal(State(d): State<Durum>, Json(i): Json<IslemIdIstek>) -> Result<impl IntoResponse, Hata> {
     if !d.islemler.iptal(&i.id) {
-        return Err(bulunamadi("süren böyle bir iş yok"));
+        return Err(bulunamadi(t!("süren böyle bir iş yok", "no such running job")));
     }
     Ok(Json(serde_json::json!({ "tamam": true })))
 }
@@ -847,7 +850,7 @@ struct BulutBaglaIstek {
 
 async fn api_bulut_bagla(State(d): State<Durum>, Json(i): Json<BulutBaglaIstek>) -> Result<impl IntoResponse, Hata> {
     if i.metin.len() > 64 * 1024 {
-        return Err(kotu("metin çok uzun"));
+        return Err(kotu(t!("metin çok uzun", "text is too long")));
     }
     let tur = d.islemler.bulut.bagla(&i.metin).await.map_err(kotu)?;
     Ok(Json(serde_json::json!({ "tur": tur })))
@@ -893,10 +896,10 @@ async fn api_guncelleme_kur(State(d): State<Durum>) -> Result<impl IntoResponse,
     {
         let mut g = d.guncelleme.lock().unwrap_or_else(|e| e.into_inner());
         if matches!(g.asama.as_str(), "indiriliyor" | "kuruluyor") {
-            return Err(Hata(StatusCode::CONFLICT, "güncelleme zaten sürüyor".into()));
+            return Err(Hata(StatusCode::CONFLICT, t!("güncelleme zaten sürüyor", "an update is already running").into()));
         }
         g.asama = "indiriliyor".into();
-        g.mesaj = Some("Başlıyor...".into());
+        g.mesaj = Some(t!("Başlıyor...", "Starting...").into());
     }
     bilgi!("Panelden güncelleme başlatıldı.");
     tokio::spawn(crate::guncelleme::kur(d.ayar.guncelleme.clone(), d.guncelleme.clone()));
@@ -925,7 +928,7 @@ fn indirici_hazir(d: &Durum) -> Result<&Indirici, Hata> {
         Ok(&d.indirici)
     } else {
         let m = d.indirici.durum.lock().unwrap_or_else(|e| e.into_inner()).aciklama.clone();
-        Err(Hata(StatusCode::SERVICE_UNAVAILABLE, format!("indirici hazır değil: {m}")))
+        Err(Hata(StatusCode::SERVICE_UNAVAILABLE, tf!("indirici hazır değil: {m}", "downloader not ready: {m}")))
     }
 }
 
@@ -971,7 +974,7 @@ async fn api_video_bilgi(State(d): State<Durum>, Json(i): Json<VideoBilgiIstek>)
     let link = i.link.trim().to_string();
     let k = link.to_ascii_lowercase();
     if !crate::indirme::link_gecerli(&link) || !(k.starts_with("http://") || k.starts_with("https://")) {
-        return Err(kotu("geçersiz link: http ya da https olmalı"));
+        return Err(kotu(t!("geçersiz link: http ya da https olmalı", "invalid link: must be http or https")));
     }
     let kisa: String = link.chars().take(120).collect();
     bilgi!("Video bilgisi isteniyor: {kisa}");
@@ -988,7 +991,7 @@ struct VideoIndirIstek {
 
 async fn api_video_indir(State(d): State<Durum>, Json(i): Json<VideoIndirIstek>) -> Result<impl IntoResponse, Hata> {
     if d.indirici.durum.lock().unwrap_or_else(|e| e.into_inner()).alan_az {
-        return Err(kotu("boş alan az; önce yer aç"));
+        return Err(kotu(t!("boş alan az; önce yer aç", "low free space; free some space first")));
     }
     let id = d.video.indir(&i.anahtar, &i.secenek, i.altyazi).map_err(kotu)?;
     Ok(Json(serde_json::json!({ "id": id })))
@@ -1112,7 +1115,7 @@ async fn api_rss_onizle(Json(i): Json<RssOnizleIstek>) -> Result<impl IntoRespon
     let url = i.url.trim();
     let k = url.to_ascii_lowercase();
     if !(k.starts_with("http://") || k.starts_with("https://")) || !crate::indirme::link_gecerli(url) {
-        return Err(kotu("Besleme adresi http:// ya da https:// ile başlamalı."));
+        return Err(kotu(t!("Besleme adresi http:// ya da https:// ile başlamalı.", "The feed address must start with http:// or https://.")));
     }
     let ogeler = crate::rss::besleme_oku(url).await.map_err(kotu)?;
     let l: Vec<serde_json::Value> = ogeler
@@ -1175,6 +1178,16 @@ struct AkimIstek {
 async fn api_pil_akim(State(d): State<Durum>, Json(i): Json<AkimIstek>) -> Result<impl IntoResponse, Hata> {
     d.akim_ayari.ayarla(i.ma).map_err(kotu)?;
     Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+#[derive(Deserialize)]
+struct DilIstek {
+    dil: String,
+}
+
+async fn api_dil(Json(i): Json<DilIstek>) -> Result<impl IntoResponse, Hata> {
+    crate::dil::degistir(&i.dil).map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "tamam": true, "dil": crate::dil::kod() })))
 }
 
 async fn api_beyin(State(d): State<Durum>) -> impl IntoResponse {
@@ -1240,7 +1253,7 @@ async fn api_ekran_dokun(State(d): State<Durum>, Json(i): Json<DokunIstek>) -> R
         "bas" => Dokunma::Bas,
         "birak" => Dokunma::Birak,
         "kaydir" => Dokunma::Kaydir,
-        _ => return Err(kotu("eylem bas/birak/kaydir olmalı")),
+        _ => return Err(kotu(t!("eylem bas/birak/kaydir olmalı", "action must be bas/birak/kaydir"))),
     };
     d.ekran.gonder(&crate::ekran::dokunma_mesaji(e, i.x, i.y, i.g, i.h)).await.map_err(kotu)?;
     Ok(Json(serde_json::json!({ "tamam": true })))
@@ -1253,7 +1266,7 @@ struct TusIstek {
 
 async fn api_ekran_tus(State(d): State<Durum>, Json(i): Json<TusIstek>) -> Result<impl IntoResponse, Hata> {
     if i.kod > 400 {
-        return Err(kotu("tuş kodu hatalı"));
+        return Err(kotu(t!("tuş kodu hatalı", "wrong key code")));
     }
     d.ekran.gonder(&crate::ekran::tus_mesaji(i.kod)).await.map_err(kotu)?;
     Ok(Json(serde_json::json!({ "tamam": true })))
@@ -1313,7 +1326,7 @@ struct TgGonderIstek {
 async fn api_telegram_gonder(State(d): State<Durum>, Json(i): Json<TgGonderIstek>) -> Result<impl IntoResponse, Hata> {
     let yol = guvenli_yol(&d.ayar.dosya_klasoru, &i.yol)?;
     if !yol.is_file() {
-        return Err(bulunamadi("dosya bulunamadı"));
+        return Err(bulunamadi(t!("dosya bulunamadı", "file not found")));
     }
     let id = d.telegram.dosya_gonder(i.sohbet, yol, false).map_err(kotu)?;
     Ok(Json(serde_json::json!({ "id": id })))
@@ -1333,7 +1346,7 @@ async fn api_telegram_yukle(
     let klasor = d.telegram.gecici_klasor();
     tokio::fs::create_dir_all(&klasor).await.map_err(ic)?;
     let mut isler = Vec::new();
-    while let Some(mut alan) = cok.next_field().await.map_err(|e| kotu(format!("yükleme okunamadı: {e}")))? {
+    while let Some(mut alan) = cok.next_field().await.map_err(|e| kotu(tf!("yükleme okunamadı: {e}", "could not read the upload: {e}")))? {
         let Some(ad) = alan.file_name().and_then(dosya_adi_temizle) else { continue };
         let alt = klasor.join(format!("{:x}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)));
         tokio::fs::create_dir_all(&alt).await.map_err(ic)?;
@@ -1346,17 +1359,17 @@ async fn api_telegram_yukle(
                 Ok(Some(parca)) => {
                     boyut += parca.len() as u64;
                     if boyut > crate::telegram::BOLME_SINIRI {
-                        hata = Some(kotu("Dosya 100 GB'tan büyük; gönderilemez."));
+                        hata = Some(kotu(t!("Dosya 100 GB'tan büyük; gönderilemez.", "The file is larger than 100 GB; it cannot be sent.")));
                         break;
                     }
                     if let Err(e) = f.write_all(&parca).await {
-                        hata = Some(ic(format!("yazılamadı: {e}")));
+                        hata = Some(ic(tf!("yazılamadı: {e}", "could not write: {e}")));
                         break;
                     }
                 }
                 Ok(None) => break,
                 Err(e) => {
-                    hata = Some(kotu(format!("yükleme yarıda kesildi: {e}")));
+                    hata = Some(kotu(tf!("yükleme yarıda kesildi: {e}", "upload was interrupted: {e}")));
                     break;
                 }
             }
@@ -1376,7 +1389,7 @@ async fn api_telegram_yukle(
         }
     }
     if isler.is_empty() {
-        return Err(kotu("dosya gönderilmedi"));
+        return Err(kotu(t!("dosya gönderilmedi", "no file was sent")));
     }
     Ok(Json(serde_json::json!({ "isler": isler })))
 }
@@ -1423,10 +1436,10 @@ async fn api_indirme_ekle(State(d): State<Durum>, Json(i): Json<EkleIstek>) -> R
     let ind = indirici_hazir(&d)?;
     let link = i.link.trim().to_string();
     if !crate::indirme::link_gecerli(&link) {
-        return Err(kotu("geçersiz link: sadece http, https, ftp ve magnet linkleri"));
+        return Err(kotu(t!("geçersiz link: sadece http, https, ftp ve magnet linkleri", "invalid link: only http, https, ftp and magnet links")));
     }
     if d.indirici.durum.lock().unwrap_or_else(|e| e.into_inner()).alan_az {
-        return Err(kotu("boş alan az; önce yer aç"));
+        return Err(kotu(t!("boş alan az; önce yer aç", "low free space; free some space first")));
     }
     let gid = ind
         .rpc("aria2.addUri", vec![serde_json::json!([link]), secerek_secenek(i.secerek, false)])
@@ -1451,12 +1464,12 @@ async fn api_indirme_torrent(
     let secerek = q.secerek.as_deref() == Some("1");
     let ind = indirici_hazir(&d)?;
     let mut gidler = Vec::new();
-    while let Some(alan) = cok.next_field().await.map_err(|e| kotu(format!("yükleme okunamadı: {e}")))? {
+    while let Some(alan) = cok.next_field().await.map_err(|e| kotu(tf!("yükleme okunamadı: {e}", "could not read the upload: {e}")))? {
         let ad = alan.file_name().unwrap_or("").to_string();
-        let veri = alan.bytes().await.map_err(|e| kotu(format!("yükleme okunamadı: {e}")))?;
+        let veri = alan.bytes().await.map_err(|e| kotu(tf!("yükleme okunamadı: {e}", "could not read the upload: {e}")))?;
         // .torrent dosyası bencode sözlüğüdür: 'd' ile başlar ve 'info' içerir.
         if veri.is_empty() || veri[0] != b'd' || !veri.windows(6).any(|w| w == b"4:info") {
-            return Err(kotu(format!("{ad} geçerli bir .torrent dosyası değil")));
+            return Err(kotu(tf!("{ad} geçerli bir .torrent dosyası değil", "{ad} is not a valid .torrent file")));
         }
         let kod = base64::engine::general_purpose::STANDARD.encode(&veri);
         let gid = ind
@@ -1467,7 +1480,7 @@ async fn api_indirme_torrent(
         gidler.push(gid);
     }
     if gidler.is_empty() {
-        return Err(kotu("dosya gönderilmedi"));
+        return Err(kotu(t!("dosya gönderilmedi", "no file was sent")));
     }
     Ok(Json(serde_json::json!({ "gidler": gidler })))
 }
@@ -1481,7 +1494,7 @@ fn gid_gecerli(g: &str) -> Result<(), Hata> {
     if g.len() == 16 && g.chars().all(|c| c.is_ascii_hexdigit()) {
         Ok(())
     } else {
-        Err(kotu("geçersiz indirme kimliği"))
+        Err(kotu(t!("geçersiz indirme kimliği", "invalid download id")))
     }
 }
 
@@ -1503,7 +1516,7 @@ async fn api_indirme_duraklat(State(d): State<Durum>, Json(i): Json<GidIstek>) -
 async fn api_indirme_devam(State(d): State<Durum>, Json(i): Json<GidIstek>) -> Result<impl IntoResponse, Hata> {
     gid_gecerli(&i.gid)?;
     if d.indirici.durum.lock().unwrap_or_else(|e| e.into_inner()).alan_az {
-        return Err(kotu("boş alan az; önce yer aç"));
+        return Err(kotu(t!("boş alan az; önce yer aç", "low free space; free some space first")));
     }
     indirici_hazir(&d)?
         .rpc("aria2.unpause", vec![serde_json::json!(i.gid)])
@@ -1534,7 +1547,7 @@ struct SecIstek {
 async fn api_indirme_sec(State(d): State<Durum>, Json(i): Json<SecIstek>) -> Result<impl IntoResponse, Hata> {
     gid_gecerli(&i.gid)?;
     if i.baslat && d.indirici.durum.lock().unwrap_or_else(|e| e.into_inner()).alan_az {
-        return Err(kotu("boş alan az; önce yer aç"));
+        return Err(kotu(t!("boş alan az; önce yer aç", "low free space; free some space first")));
     }
     crate::indirme::secim_degeri(&i.dosyalar).map_err(kotu)?;
     indirici_hazir(&d)?.dosya_sec(&i.gid, &i.dosyalar, i.baslat).await.map_err(rpc_hatasi)?;

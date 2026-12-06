@@ -74,13 +74,13 @@ pub fn durum_coz(json: &str) -> Option<Okunan> {
 
 fn turkce_durum(backend: &str, link_var: bool) -> (&'static str, &'static str) {
     match backend {
-        "Running" => ("bagli", "Bağlı. Tailscale'e bağlı cihazlarından bu adreslerle erişebilirsin."),
-        "NeedsLogin" if link_var => ("giris_gerekli", "Giriş gerekli: linki kendi tarayıcında aç ve Tailscale hesabınla onayla."),
-        "NeedsLogin" => ("baslatiliyor", "Giriş linki hazırlanıyor..."),
-        "NeedsMachineAuth" => ("giris_gerekli", "Cihaz onayı bekleniyor: Tailscale yönetim sayfasında bu cihazı onayla."),
-        "Stopped" => ("durdu", "Tailscale durdurulmuş; yeniden bağlanılıyor..."),
-        "Starting" | "NoState" | "" => ("baslatiliyor", "Başlatılıyor..."),
-        _ => ("baslatiliyor", "Bekleniyor..."),
+        "Running" => ("bagli", t!("Bağlı. Tailscale'e bağlı cihazlarından bu adreslerle erişebilirsin.", "Connected. You can reach it at these addresses from your devices on Tailscale.")),
+        "NeedsLogin" if link_var => ("giris_gerekli", t!("Giriş gerekli: linki kendi tarayıcında aç ve Tailscale hesabınla onayla.", "Login required: open the link in your own browser and approve with your Tailscale account.")),
+        "NeedsLogin" => ("baslatiliyor", t!("Giriş linki hazırlanıyor...", "Preparing the login link...")),
+        "NeedsMachineAuth" => ("giris_gerekli", t!("Cihaz onayı bekleniyor: Tailscale yönetim sayfasında bu cihazı onayla.", "Waiting for device approval: approve this device on the Tailscale admin page.")),
+        "Stopped" => ("durdu", t!("Tailscale durdurulmuş; yeniden bağlanılıyor...", "Tailscale was stopped; reconnecting...")),
+        "Starting" | "NoState" | "" => ("baslatiliyor", t!("Başlatılıyor...", "Starting...")),
+        _ => ("baslatiliyor", t!("Bekleniyor...", "Waiting...")),
     }
 }
 
@@ -140,7 +140,7 @@ fn yollar(a: &TailscaleAyar) -> Yollar {
 pub async fn komut(a: &TailscaleAyar, argumanlar: &[&str], sure: Duration) -> (bool, String) {
     use tokio::io::AsyncReadExt;
     if !a.aktif {
-        return (false, "Tailscale ayarlarda kapalı.".into());
+        return (false, t!("Tailscale ayarlarda kapalı.", "Tailscale is turned off in the settings.").into());
     }
     let y = yollar(a);
     let mut k = Command::new(&y.cli);
@@ -234,7 +234,7 @@ async fn cli(y: &Yollar, argumanlar: &[&str], sure: Duration) -> Result<String, 
         .trim()
         .to_string()),
         Ok(Err(e)) => Err(e.to_string()),
-        Err(_) => Err("zaman aşımı".into()),
+        Err(_) => Err(t!("zaman aşımı", "timed out").into()),
     }
 }
 
@@ -255,7 +255,7 @@ pub async fn dongu(a: TailscaleAyar, durum: PaylasilanUzak, mut kapat: tokio::sy
         guncelle(&durum, |d| {
             d.aktif = false;
             d.durum = "kapali".into();
-            d.aciklama = "Uzaktan erişim ayarlarda kapalı.".into();
+            d.aciklama = t!("Uzaktan erişim ayarlarda kapalı.", "Remote access is turned off in the settings.").into();
         });
         bilgi!("Tailscale ayarlarda kapalı.");
         return;
@@ -263,7 +263,7 @@ pub async fn dongu(a: TailscaleAyar, durum: PaylasilanUzak, mut kapat: tokio::sy
     let pk = program_klasoru(&a);
     let y = yollar(&a);
     if !y.daemon.is_file() || !y.cli.is_file() {
-        let m = format!("Tailscale programı bulunamadı ({})", pk.display());
+        let m = tf!("Tailscale programı bulunamadı ({})", "Tailscale program not found ({})", pk.display());
         hata!("{m}");
         guncelle(&durum, |d| {
             d.aktif = true;
@@ -293,7 +293,7 @@ pub async fn dongu(a: TailscaleAyar, durum: PaylasilanUzak, mut kapat: tokio::sy
         d.aktif = true;
         d.kip = kip.into();
         d.durum = "baslatiliyor".into();
-        d.aciklama = "Başlatılıyor...".into();
+        d.aciklama = t!("Başlatılıyor...", "Starting...").into();
     });
 
     let mut bekleme = Duration::from_secs(2);
@@ -313,7 +313,7 @@ pub async fn dongu(a: TailscaleAyar, durum: PaylasilanUzak, mut kapat: tokio::sy
                     uyari!("tailscaled durdu ({st}); yeniden başlatılacak.");
                     guncelle(&durum, |d| {
                         d.yeniden_baslatma += 1;
-                        d.son_hata = Some(format!("tailscaled durdu ({st})"));
+                        d.son_hata = Some(tf!("tailscaled durdu ({st})", "tailscaled stopped ({st})"));
                     });
                     true
                 }
@@ -338,7 +338,7 @@ pub async fn dongu(a: TailscaleAyar, durum: PaylasilanUzak, mut kapat: tokio::sy
                     hata!("tailscaled başlatılamadı: {e}");
                     guncelle(&durum, |d| {
                         d.durum = "hata".into();
-                        d.aciklama = format!("tailscaled başlatılamadı: {e}");
+                        d.aciklama = tf!("tailscaled başlatılamadı: {e}", "could not start tailscaled: {e}");
                         d.son_hata = Some(e.to_string());
                     });
                     tokio::select! {
@@ -398,7 +398,7 @@ pub async fn dongu(a: TailscaleAyar, durum: PaylasilanUzak, mut kapat: tokio::sy
             }
             Err(e) => {
                 // Açılışın ilk saniyelerinde soket henüz hazır olmayabilir.
-                guncelle(&durum, |d| d.son_hata = Some(format!("durum okunamadı: {e}")));
+                guncelle(&durum, |d| d.son_hata = Some(tf!("durum okunamadı: {e}", "could not read the status: {e}")));
             }
         }
 

@@ -224,7 +224,7 @@ impl Beyin {
             if let Some(k) = i.kok {
                 let k = PathBuf::from(k.trim());
                 if !k.is_absolute() || k.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
-                    return Err("Kasa klasörü tam yol olmalı (ör. /storage/emulated/0/Beyin).".into());
+                    return Err(t!("Kasa klasörü tam yol olmalı (ör. /storage/emulated/0/Beyin).", "The vault folder must be a full path (e.g. /storage/emulated/0/Beyin).").into());
                 }
                 yeni.kok = k;
             }
@@ -232,7 +232,7 @@ impl Beyin {
                 yeni.cihaz = if c.trim().is_empty() {
                     String::new()
                 } else {
-                    crate::kopru::cihaz_id_duzelt(&c).ok_or("Bilgisayarın Syncthing kimliği hatalı.")?
+                    crate::kopru::cihaz_id_duzelt(&c).ok_or(t!("Bilgisayarın Syncthing kimliği hatalı.", "The computer's Syncthing ID is wrong."))?
                 };
             }
             *s = yeni;
@@ -320,7 +320,7 @@ impl Beyin {
             let s = self.secenek();
             if s.aktif {
                 if let Err(e) = std::fs::create_dir_all(&s.kok) {
-                    kilit(&self.durum).senkron_hata = Some(format!("Kasa klasörü açılamadı: {e}"));
+                    kilit(&self.durum).senkron_hata = Some(tf!("Kasa klasörü açılamadı: {e}", "Could not open the vault folder: {e}"));
                 }
                 let ig = s.kok.join(".stignore");
                 if !ig.exists() {
@@ -328,7 +328,7 @@ impl Beyin {
                 }
                 // Syncthing klasörü ve durumu.
                 let senkron = if s.cihaz.is_empty() {
-                    Err("Bilgisayarın Syncthing kimliği girilmedi.".to_string())
+                    Err(t!("Bilgisayarın Syncthing kimliği girilmedi.", "The computer's Syncthing ID was not entered.").to_string())
                 } else {
                     match self.kopru.beyin_klasoru_kur(&s.kok, &s.cihaz).await {
                         Ok(_) => self.kopru.beyin_durumu(&s.cihaz).await,
@@ -381,7 +381,7 @@ impl Beyin {
         if !tamam {
             let mut d = kilit(&self.durum);
             d.funnel_durum = if isteniyor { "bekliyor".into() } else { "kapali".into() };
-            d.funnel_hata = Some(format!("Tailscale'e ulaşılamadı: {}", cikti.chars().take(200).collect::<String>()));
+            d.funnel_hata = Some(tf!("Tailscale'e ulaşılamadı: {}", "Could not reach Tailscale: {}", cikti.chars().take(200).collect::<String>()));
             return;
         }
         match (isteniyor, &adres) {
@@ -461,7 +461,7 @@ async fn bekci(State(b): State<Beyin>, istek: Request, sonraki: Next) -> Respons
         (s.aktif, s.anahtar.clone())
     };
     if !aktif {
-        return (StatusCode::SERVICE_UNAVAILABLE, "Beyin kapalı").into_response();
+        return (StatusCode::SERVICE_UNAVAILABLE, t!("Beyin kapalı", "Beyin is off")).into_response();
     }
     let baslik = istek.headers().get(header::AUTHORIZATION).and_then(|v| v.to_str().ok());
     if !anahtar_dogru(baslik, &anahtar) {
@@ -477,7 +477,7 @@ async fn bekci(State(b): State<Beyin>, istek: Request, sonraki: Next) -> Respons
         }
         // Tahmin denemelerini yavaşlat.
         tokio::time::sleep(Duration::from_secs(1)).await;
-        return (StatusCode::UNAUTHORIZED, [(header::WWW_AUTHENTICATE, "Bearer")], "Anahtar gerekli").into_response();
+        return (StatusCode::UNAUTHORIZED, [(header::WWW_AUTHENTICATE, "Bearer")], t!("Anahtar gerekli", "Key required")).into_response();
     }
     kilit(&b.durum).istek_sayisi += 1;
     sonraki.run(istek).await
@@ -644,7 +644,7 @@ impl Araclar {
     async fn senkron_durumu(&self) -> Result<CallToolResult, ErrorData> {
         let s = self.beyin.secenek();
         let canli = if s.cihaz.is_empty() {
-            Err("Bilgisayar kimliği girilmedi.".to_string())
+            Err(t!("Bilgisayar kimliği girilmedi.", "The computer ID was not entered.").to_string())
         } else {
             self.beyin.kopru.beyin_durumu(&s.cihaz).await
         };

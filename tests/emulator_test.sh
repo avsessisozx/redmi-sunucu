@@ -63,6 +63,10 @@ adb forward tcp:18080 tcp:8080
 for i in $(seq 1 60); do curl -s http://127.0.0.1:18080/saglik | grep -q tamam && break; sleep 1; done
 curl -s http://127.0.0.1:18080/saglik | grep -q tamam || { adb shell cat $R/cikti.txt; echo "KALDI: sunucu açılmadı"; exit 1; }
 SIFRE="$(adb shell $R/redmi-sunucu sifre --ayar $R/ayar.toml | tr -d '\r' | sed -n 's/^Şifre: //p')"
+# Dil: ayarda "dil" yok = otomatik; emülatörün dili Türkçe değilse İngilizce olmalı
+YEREL="$(adb shell getprop persist.sys.locale | tr -d '\r')$(adb shell getprop ro.product.locale | tr -d '\r')"
+case "$YEREL" in tr*) BEKLENEN=tr ;; *) BEKLENEN=en ;; esac
+curl -s -u "admin:$SIFRE" http://127.0.0.1:18080/api/durum | grep -q "\"dil\":\"$BEKLENEN\"" && echo "  GEÇTİ: otomatik dil ($YEREL → $BEKLENEN)" || { echo "KALDI: otomatik dil ($YEREL)"; exit 1; }
 bash "$KOK/tests/api_test.sh" http://127.0.0.1:18080 admin "$SIFRE"
 if [ -n "$ZIP" ]; then
   KONTROL_MAGISK="adb shell cat $R/magisk.log | grep -q 'install-module $R/redmi-sunucu-v9.9.9.zip'" \
@@ -105,6 +109,8 @@ fi
 adb shell "rm -rf /data/adb/redmi-sunucu"
 # Kablosuz ADB adbd'yi yeniden başlatır ve testin bağlantısını koparır; testte kapalı tut
 adb shell "mkdir -p /data/adb/redmi-sunucu && touch /data/adb/redmi-sunucu/ayar-yok-kablosuz-adb"
+# Aşağıdaki testler Türkçe metinleri denetler: dili panelden seçilmiş gibi Türkçeye sabitle
+adb shell "echo tr > /data/adb/redmi-sunucu/dil.txt"
 # Gerçek açılışta HOME yok; testte de kaldır (v0.5.1 Tailscale çökmesi böyle kaçmıştı)
 adb shell "setsid env -u HOME -u XDG_CACHE_HOME sh $M/service.sh > /dev/null 2>&1 < /dev/null &"
 for i in $(seq 1 90); do curl -s http://127.0.0.1:18080/saglik | grep -q tamam && break; sleep 1; done

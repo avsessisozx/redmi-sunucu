@@ -1,3 +1,10 @@
+## v0.9.16 — English interface / İngilizce arayüz
+
+- **English:** the web panel, Telegram bot messages, API errors, Magisk installer and notifications are now in English as well as Turkish. The language follows the phone (`persist.sys.locale`): Turkish phone → Turkish, anything else → English. Change it in the panel: Status → Update card → "Dil · Language" (Automatic / Türkçe / English); the choice is kept in `/data/adb/redmi-sunucu/dil.txt`. `dil = "en"` in ayar.toml also works.
+- Bot commands in English: `/status`, `/jobs`, `/clearcookies`, `/help` (the Turkish ones still work). The command menu in Telegram changes after the bot reconnects.
+- Not translated: the server log, the error report text, `redmi-sunucu` command-line help and the Beyin (MCP) tool descriptions for Claude.
+- **Türkçe:** panel, bot, kurulum ve bildirimler artık İngilizce de konuşuyor; telefon dili Türkçeyse Türkçe açılır. Panelde Durum → Güncelleme kartından değiştirilebilir. Bot komutlarının İngilizce karşılıkları eklendi.
+
 ## v0.9.15 — IDM akış linkinde ilerleme ve iptal düzeltmesi
 
 - Hata (telefonda görüldü): IDM'den gelen ok.ru akış linki iniyordu (4 dakikada 2,8 GB) ama botta ilerleme görünmüyordu; iptal edilince 2,8 GB'lık yarım dosya silinmedi. Sebep: ilerleme ve temizlik dosyayı adındaki kimlikle buluyordu, `--windows-filenames` ise addaki `?` işaretini `？` yapıyordu. Artık her işin yarım parçaları kendi gizli klasöründe (`İndirilenler/.gecici-<iş>`, yt-dlp `-P temp:`): ilerleme oradan okunuyor, iş bitince ya da iptalde klasör siliniyor.

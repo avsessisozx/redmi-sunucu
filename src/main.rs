@@ -1,5 +1,7 @@
 //! Redmi Sunucu: ekransız Android telefonu ev sunucusuna çeviren yönetici program.
 
+#[macro_use]
+mod dil;
 mod ayar;
 mod baglanti;
 mod denetci;
@@ -85,6 +87,8 @@ fn main() {
             std::process::exit(1);
         }
     };
+
+    dil::baslat(&ayar.dil, ayar_yolu.parent().map(|p| p.to_path_buf()));
 
     let kod = match komut.as_str() {
         "calistir" => calistir(ayar, uretildi, ayar_yolu),
