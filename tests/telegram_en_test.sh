@@ -52,7 +52,7 @@ for _ in $(seq 1 30); do curl -s $API/saglik | grep -q tamam && break; sleep 1; 
 curl -s $API/saglik | grep -q tamam || { cat "$T/cikti.txt"; kaldi "sunucu açılmadı"; }
 
 echo "-- Panel ve API İngilizce"
-curl $A $API/ | grep -q '<html lang="en">' && echo "  GEÇTİ: panel lang=en" || kaldi "panel dili"
+curl $A $API/ | grep '<html lang="en">' >/dev/null && echo "  GEÇTİ: panel lang=en" || kaldi "panel dili"
 curl $A $API/api/durum | grep -q '"dil":"en"' && echo "  GEÇTİ: durum dil=en" || kaldi "durum dili"
 curl $A -X POST -H 'Content-Type: application/json' -d '{"yol":"../..","ad":"x"}' "$API/api/klasor" | grep -q 'invalid path\|outside the root' && echo "  GEÇTİ: API hatası İngilizce" || kaldi "API hatası"
 
