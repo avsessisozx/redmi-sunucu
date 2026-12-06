@@ -725,6 +725,7 @@
 const EN = document.documentElement.lang === 'en';
 const L = (tr, en) => EN ? en : tr;
 const yuzdeYaz = y => EN ? y + '%' : '%' + y;
+const gunYaz = n => n + (EN ? (n === 1 ? ' day' : ' days') : ' gün');
 // Sayfadaki sabit HTML metinlerinin İngilizcesi (metin parçası → çeviri).
 const EN_METIN = {
 "Yeni sürüm": "New version",
@@ -770,7 +771,7 @@ const EN_METIN = {
 "Süren ve biten işler": "Running and finished jobs",
 "Bitenleri listeden kaldır": "Remove finished ones from the list",
 "Bulut": "Cloud",
-"&nbsp;Google Drive ya da başka bir bulut": "&nbsp;Google Drive or another cloud",
+"Google Drive ya da başka bir bulut": "Google Drive or another cloud",
 "Paylaşım linkleri": "Share links",
 "Link panel şifresi istemez; süresi dolunca kendiliğinden kapanır. Panelin açıldığı adresle çalışır (ev ağı ya da Tailscale).": "A link does not ask for the panel password; it closes by itself when it expires. It works with the address the panel was opened from (home network or Tailscale).",
 "Linki yapıştır; telefon evdeki internetle indirir, sen dışarıda olsan bile.": "Paste a link; the phone downloads it with the home internet, even when you are out.",
@@ -941,7 +942,7 @@ function cipAyarla(el, metin, renk) { el.className = 'cip ' + (renk || ''); el.q
 function halka(el, yuzde, renk) { el.style.strokeDashoffset = 263.9 * (1 - Math.max(0, Math.min(100, yuzde)) / 100); if (renk) el.style.stroke = renk; }
 async function kopyala(t) {
   try { await navigator.clipboard.writeText(t); mesaj(L('Kopyalandı', 'Copied')); }
-  catch (e) { prompt('Kopyala:', t); }
+  catch (e) { prompt(L('Kopyala:', 'Copy:'), t); }
 }
 
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => sekmeAc(b.dataset.sekme));
@@ -958,7 +959,7 @@ async function durumYukle() {
   const d = await (await api('/api/durum')).json();
   const p = d.pil || {};
   if (d.dil_ayar && document.activeElement !== $('#dilSec')) $('#dilSec').value = d.dil_ayar;
-  const TR = { 'Charging':L('Şarj oluyor', 'Charging'), 'Discharging':L('Pilden çalışıyor', 'Running on battery'), 'Not charging':L('Şarj olmuyor', 'Not charging'), 'Full':'Dolu', 'Unknown':'Bilinmiyor' };
+  const TR = { 'Charging':L('Şarj oluyor', 'Charging'), 'Discharging':L('Pilden çalışıyor', 'Running on battery'), 'Not charging':L('Şarj olmuyor', 'Not charging'), 'Full':L('Dolu', 'Full'), 'Unknown':L('Bilinmiyor', 'Unknown') };
   $('#pilYuzde').textContent = p.yuzde != null ? yuzdeYaz(p.yuzde) : '-';
   halka($('#pilHalka'), p.yuzde || 0, p.yuzde <= 20 ? 'var(--hata)' : p.yuzde <= 40 ? 'var(--uyari)' : 'var(--vurgu)');
   $('#pilSarj').textContent = (TR[p.durum] || p.durum || '-') + (p.kablo === true ? (['USB', 'USB_CDP'].includes(p.kaynak) ? L(' · kablo: bilgisayar USB', ' · cable: computer USB') : L(' · kablo takılı', ' · cable plugged in')) : p.kablo === false ? L(' · kablo yok', ' · no cable') : '');
@@ -990,7 +991,7 @@ async function durumYukle() {
   const UR = { bagli:[L('Bağlı', 'Connected'),'yesil'], giris_gerekli:[L('Giriş gerekli', 'Login required'),'sari'], baslatiliyor:[L('Başlatılıyor', 'Starting'),'sari'], durdu:[L('Durdu', 'Stopped'),'sari'], kapali:[L('Kapalı', 'Off'),''], hata:[L('Hata', 'Error'),'kirmizi'] };
   const ur = UR[u.durum] || ['-',''];
   cipAyarla($('#uzakRozet'), ur[0], ur[1]);
-  cipAyarla($('#ustUzak'), 'Uzaktan: ' + ur[0].toLowerCase(), ur[1]);
+  cipAyarla($('#ustUzak'), L('Uzaktan: ', 'Remote: ') + ur[0].toLowerCase(), ur[1]);
   $('#uzakAciklama').textContent = (u.aciklama || '') + (u.kip ? ' (' + u.kip + ')' : '');
   const link = u.giris_linki && /^https:\/\//.test(u.giris_linki) ? u.giris_linki : '';
   $('#uzakLink').classList.toggle('gizli', !link);
@@ -1025,9 +1026,9 @@ $('#dilSec').onchange = async () => {
   catch (e) { mesaj(L('Hata: ', 'Error: ') + e.message); }
 };
 $('#gunKontrol').onclick = async () => {
-  $('#gunMesaj').textContent = 'Kontrol ediliyor...';
+  $('#gunMesaj').textContent = L('Kontrol ediliyor...', 'Checking...');
   try { gunGoster(await (await api('/api/guncelleme/kontrol', { method: 'POST' })).json()); }
-  catch (h) { mesaj('Kontrol edilemedi: ' + h.message); try { gunGoster(await (await api('/api/guncelleme')).json()); } catch (e) {} }
+  catch (h) { mesaj(L('Kontrol edilemedi: ', 'Could not check: ') + h.message); try { gunGoster(await (await api('/api/guncelleme')).json()); } catch (e) {} }
 };
 $('#gunKur').onclick = async () => {
   if (!confirm(L('Yeni sürüm indirilip Magisk ile kurulsun mu? Etkin olması için sonra telefonu yeniden başlatman gerekecek.', 'Download the new version and install it with Magisk? You will need to restart the phone afterwards to activate it.'))) return;
@@ -1127,7 +1128,7 @@ $('#liste').addEventListener('click', e => { if (e.target.closest('#araTemizle')
 
 // ---------- Paylaşım linkleri ----------
 const paylasLink = a => location.origin + '/p/' + a;
-function kalanSure(bitis) { const s = bitis - Date.now() / 1000; return s > 86400 ? Math.round(s / 86400) + L(' gün', ' days') : s > 3600 ? Math.round(s / 3600) + L(' saat', ' h') : Math.max(1, Math.round(s / 60)) + L(' dk', ' min'); }
+function kalanSure(bitis) { const s = bitis - Date.now() / 1000; return s > 86400 ? gunYaz(Math.round(s / 86400)) : s > 3600 ? Math.round(s / 3600) + L(' saat', ' h') : Math.max(1, Math.round(s / 60)) + L(' dk', ' min'); }
 async function paylasYukle() {
   const l = (await (await api('/api/paylasimlar')).json()).liste || [];
   $('#paylasKart').classList.toggle('gizli', !l.length);
@@ -1267,8 +1268,8 @@ document.addEventListener('click', async e => {
   const sil = e.target.closest('[data-sil]');
   if (sil) {
     if (!confirm(sil.dataset.sil + L(' silinsin mi? Klasörse içindekilerle birlikte silinir.', ' — delete it? If it is a folder, everything inside is deleted too.'))) return;
-    try { await postJson('/api/sil', { yol: sil.dataset.sil }); mesaj('Silindi'); dosyaYukle(); }
-    catch (h) { mesaj('Silinemedi: ' + h.message); }
+    try { await postJson('/api/sil', { yol: sil.dataset.sil }); mesaj(L('Silindi', 'Deleted')); dosyaYukle(); }
+    catch (h) { mesaj(L('Silinemedi: ', 'Could not delete: ') + h.message); }
   }
 });
 
@@ -1333,8 +1334,8 @@ async function vidBilgi(link) {
     vidSecim = varsayilan && varsayilan.id;
     $('#vidSecenekler').innerHTML = vid.secenekler.map(s => `<button class="secenek ${s.id === vidSecim ? 'secili' : ''}" data-secenek="${kacis(s.id)}">
       <b>${ik(s.tur === 'ses' ? 'muzik' : 'film', 'width:16px;height:16px')}${kacis(s.ad)}</b>
-      <span class="etiket">${kacis(s.ayrinti || (s.tur === 'ses' ? 'Ses' : 'Video'))}</span>
-      <span class="boyut">${s.boyut ? '~' + boyut(s.boyut) : 'boyut bilinmiyor'}</span></button>`).join('');
+      <span class="etiket">${kacis(s.ayrinti || (s.tur === 'ses' ? L('Ses', 'Audio') : 'Video'))}</span>
+      <span class="boyut">${s.boyut ? '~' + boyut(s.boyut) : L('boyut bilinmiyor', 'size unknown')}</span></button>`).join('');
     vidGoster('icerik');
   } catch (h) {
     $('#vidHataMetin').textContent = h.message;
@@ -1352,15 +1353,15 @@ $('#vidIndir').onclick = async () => {
   try {
     await postJson('/api/video/indir', { anahtar: vid.anahtar, secenek: vidSecim, altyazi: $('#vidAltyazi').checked });
     mesaj(L('Sıraya eklendi', 'Added to the queue')); vidGoster(null); $('#indLink').value = ''; indirYukle();
-  } catch (h) { mesaj('Eklenemedi: ' + h.message); }
+  } catch (h) { mesaj(L('Eklenemedi: ', 'Could not add: ') + h.message); }
   finally { $('#vidIndir').disabled = false; }
 };
-$('#vidDogrudan').onclick = () => dogrudanEkle(vidLink).then(() => vidGoster(null)).catch(h => mesaj('Eklenemedi: ' + h.message));
+$('#vidDogrudan').onclick = () => dogrudanEkle(vidLink).then(() => vidGoster(null)).catch(h => mesaj(L('Eklenemedi: ', 'Could not add: ') + h.message));
 $('#vidKapat1').onclick = $('#vidKapat2').onclick = () => vidGoster(null);
 $('#indEkle').onclick = async () => {
   const link = $('#indLink').value.trim(); if (!link) { $('#indLink').focus(); return; }
   if (videoLinkiMi(link)) return vidBilgi(link);
-  try { await dogrudanEkle(link); vidGoster(null); } catch (h) { mesaj('Eklenemedi: ' + h.message); }
+  try { await dogrudanEkle(link); vidGoster(null); } catch (h) { mesaj(L('Eklenemedi: ', 'Could not add: ') + h.message); }
 };
 $('#indLink').addEventListener('keydown', e => { if (e.key === 'Enter') $('#indEkle').click(); });
 $('#indYapistir').onclick = async () => {
@@ -1369,8 +1370,8 @@ $('#indYapistir').onclick = async () => {
 };
 $('#indTorrent').onchange = async e => {
   const f = new FormData(); for (const d of e.target.files) f.append('dosya', d, d.name);
-  try { await api('/api/indirmeler/torrent' + ($('#indSecerek').checked ? '?secerek=1' : ''), { method: 'POST', body: f }); mesaj('Torrent eklendi'); indirYukle(); }
-  catch (h) { mesaj('Eklenemedi: ' + h.message); }
+  try { await api('/api/indirmeler/torrent' + ($('#indSecerek').checked ? '?secerek=1' : ''), { method: 'POST', body: f }); mesaj(L('Torrent eklendi', 'Torrent added')); indirYukle(); }
+  catch (h) { mesaj(L('Eklenemedi: ', 'Could not add: ') + h.message); }
   e.target.value = '';
 };
 $('#indTemizle').onclick = async () => {
@@ -1445,14 +1446,14 @@ async function rssYukle() {
       <div class="etiket">${b.filtre ? L('geçsin: ', 'must contain: ') + kacis(b.filtre) : L('filtre yok (hepsi)', 'no filter (all)')}${b.haric ? L(' · alma: ', ' · skip: ') + kacis(b.haric) : ''}</div>
       <div class="etiket">${L('Son kontrol', 'Last check')} ${onceMetin(b.son_kontrol)} ${L('· bugüne kadar', '· so far')} ${b.eklenen} ${L('öğe eklendi', 'items added')}${b.son_hata ? ' · <span class="kirmizi">' + kacis(b.son_hata) + '</span>' : ''}</div>
       ${(b.son_eklenenler || []).length ? `<div class="etiket">${L('Son:', 'Last:')} ${b.son_eklenenler.slice(0, 3).map(kacis).join(' · ')}</div>` : ''}</div>
-    <div class="islem"><button class="simge" data-rss-dur="${kacis(b.id)}" data-aktif="${b.aktif ? 1 : 0}" title="${b.aktif ? 'Durdur' : L('Sürdür', 'Resume')}">${ik(b.aktif ? 'durdur' : 'oynat')}</button><button class="simge tehlike" data-rss-sil="${kacis(b.id)}" data-ad="${kacis(b.ad)}" title="${L('Kaldır', 'Remove')}">${ik('cop')}</button></div></div>`).join('')
+    <div class="islem"><button class="simge" data-rss-dur="${kacis(b.id)}" data-aktif="${b.aktif ? 1 : 0}" title="${b.aktif ? L('Durdur', 'Stop') : L('Sürdür', 'Resume')}">${ik(b.aktif ? 'durdur' : 'oynat')}</button><button class="simge tehlike" data-rss-sil="${kacis(b.id)}" data-ad="${kacis(b.ad)}" title="${L('Kaldır', 'Remove')}">${ik('cop')}</button></div></div>`).join('')
     : `<div class="bos">${ik('liste')}${L('Henüz besleme yok.', 'No feeds yet.')}</div>`;
   if (document.activeElement !== $('#rssAralik')) $('#rssAralik').value = String(r.aralik_dk || 30);
   $('#rssBildir').checked = r.bildir !== false;
 }
 function rssForm() { return { url: $('#rssUrl').value.trim(), ad: $('#rssAd').value.trim(), filtre: $('#rssFiltre').value, haric: $('#rssHaric').value }; }
 $('#rssOnizle').onclick = async () => {
-  const f = rssForm(); if (!f.url) { mesaj('RSS adresini yaz'); return; }
+  const f = rssForm(); if (!f.url) { mesaj(L('RSS adresini yaz', 'Type the RSS address')); return; }
   $('#rssOnizleme').innerHTML = L('<div class="etiket">Okunuyor…</div>', '<div class="etiket">Reading…</div>');
   try {
     const r = await (await postJson('/api/rss/onizle', f)).json();
@@ -1462,7 +1463,7 @@ $('#rssOnizle').onclick = async () => {
   } catch (h) { $('#rssOnizleme').innerHTML = `<div class="kirmizi">${kacis(h.message)}</div>`; }
 };
 $('#rssEkle').onclick = async () => {
-  const f = rssForm(); if (!f.url) { mesaj('RSS adresini yaz'); return; }
+  const f = rssForm(); if (!f.url) { mesaj(L('RSS adresini yaz', 'Type the RSS address')); return; }
   try {
     const r = await (await postJson('/api/rss/ekle', f)).json();
     mesaj(`${L('Eklendi (', 'Added (')}${r.oge_sayisi} ${L('mevcut öğe atlandı)', 'existing items skipped)')}`);
@@ -1470,9 +1471,9 @@ $('#rssEkle').onclick = async () => {
     $('#rssOnizleme').innerHTML = ''; $('#rssEkleKatla').open = false; rssYukle();
   } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
 };
-$('#rssKontrol').onclick = async () => { try { await postJson('/api/rss/kontrol'); mesaj('Beslemeler okunuyor'); setTimeout(() => rssYukle().catch(() => {}), 4000); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); } };
-$('#rssAralik').onchange = async () => { try { await postJson('/api/rss/ayar', { aralik_dk: +$('#rssAralik').value }); mesaj('Kaydedildi'); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); } };
-$('#rssBildir').onchange = async () => { try { await postJson('/api/rss/ayar', { bildir: $('#rssBildir').checked }); mesaj('Kaydedildi'); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); } };
+$('#rssKontrol').onclick = async () => { try { await postJson('/api/rss/kontrol'); mesaj(L('Beslemeler okunuyor', 'Reading the feeds')); setTimeout(() => rssYukle().catch(() => {}), 4000); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); } };
+$('#rssAralik').onchange = async () => { try { await postJson('/api/rss/ayar', { aralik_dk: +$('#rssAralik').value }); mesaj(L('Kaydedildi', 'Saved')); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); } };
+$('#rssBildir').onchange = async () => { try { await postJson('/api/rss/ayar', { bildir: $('#rssBildir').checked }); mesaj(L('Kaydedildi', 'Saved')); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); } };
 $('#rssListe').onclick = async e => {
   const dur = e.target.closest('[data-rss-dur]'), sil = e.target.closest('[data-rss-sil]');
   try {
@@ -1496,7 +1497,7 @@ async function torAc(gid, ad) {
   try {
     const d = await (await api('/api/indirmeler/dosyalar?gid=' + encodeURIComponent(gid))).json();
     torGid = gid; torDosyalar = d.dosyalar; $('#torAra').value = '';
-    $('#torBaslik').textContent = ad || 'Dosyalar';
+    $('#torBaslik').textContent = ad || L('Dosyalar', 'Files');
     $('#torKart').classList.remove('gizli'); torCiz();
     $('#torKart').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (h) { mesaj(L('Dosya listesi alınamadı: ', 'Could not get the file list: ') + h.message); }
@@ -1516,7 +1517,7 @@ $('#torKaydet').onclick = async () => {
   try {
     await postJson('/api/indirmeler/sec', { gid: torGid, dosyalar: torDosyalar.filter(d => d.secili).map(d => d.sira), baslat: true });
     mesaj(L('Seçim kaydedildi', 'Selection saved')); $('#torKart').classList.add('gizli'); torGid = null; indirYukle();
-  } catch (h) { mesaj('Kaydedilemedi: ' + h.message); }
+  } catch (h) { mesaj(L('Kaydedilemedi: ', 'Could not save: ') + h.message); }
   finally { $('#torKaydet').disabled = false; }
 };
 let torOtomatik = new Set();
@@ -1546,7 +1547,7 @@ document.addEventListener('click', async e => {
 let tg = null;
 const tgHazir = () => !!(tg && tg.durum && tg.durum.durum === 'bagli' && ((tg.gruplar || []).length || tg.sahip_id != null));
 const TG_DURUM = { kapali:[L('Kapalı', 'Off'),''], eksik:[L('Kurulmadı', 'Not set up'),'sari'], baslatiliyor:[L('Başlatılıyor', 'Starting'),'mavi'], bagli:[L('Bağlı', 'Connected'),'yesil'], hata:[L('Hata', 'Error'),'kirmizi'] };
-const TG_IS = { inceleniyor:[L('İnceleniyor', 'Checking'),'mavi'], secim:['Kalite bekliyor','sari'], sirada:[L('Sırada', 'Queued'),''], indiriliyor:[L('İniyor', 'Downloading'),'yesil'], yukleniyor:[L('Yükleniyor', 'Uploading'),'mavi'], bitti:[L('Yüklendi', 'Uploaded'),'yesil'], hata:[L('Hata', 'Error'),'kirmizi'], iptal:[L('İptal', 'Cancelled'),''] };
+const TG_IS = { inceleniyor:[L('İnceleniyor', 'Checking'),'mavi'], secim:[L('Kalite bekliyor', 'Waiting for quality'),'sari'], sirada:[L('Sırada', 'Queued'),''], indiriliyor:[L('İniyor', 'Downloading'),'yesil'], yukleniyor:[L('Yükleniyor', 'Uploading'),'mavi'], bitti:[L('Yüklendi', 'Uploaded'),'yesil'], hata:[L('Hata', 'Error'),'kirmizi'], iptal:[L('İptal', 'Cancelled'),''] };
 function tgSohbetler() {
   const l = (tg && tg.gruplar || []).map(g => ({ id: g.id, ad: g.ad + (g.tur === 'channel' ? ' (kanal)' : '') }));
   if (tg && tg.sahip_id != null) l.push({ id: tg.sahip_id, ad: L('Bota özel (kendine)', 'Bot private chat (yourself)') });
@@ -1572,7 +1573,7 @@ async function telegramYukle() {
   const sohbetler = tgSohbetler();
   $('#tgGrup').innerHTML = sohbetler.length ? sohbetler.map(g => `<option value="${g.id}">${kacis(g.ad)}</option>`).join('') : L('<option value="">Önce botu bir gruba ekle</option>', '<option value="">Add the bot to a group first</option>');
   if (secili && [...$('#tgGrup').options].some(o => o.value === secili)) $('#tgGrup').value = secili;
-  $('#tgGruplar').innerHTML = (tg.gruplar || []).length ? tg.gruplar.map(g => `<div class="satir"><div class="tas">${ik(g.tur === 'channel' ? 'dunya' : 'gonder')}</div><div class="orta"><div class="ad">${kacis(g.ad)}</div><div class="etiket">${g.tur === 'channel' ? 'Kanal' : 'Grup'}</div></div><div class="islem"><button class="simge tehlike" data-tg-cik="${g.id}" data-ad="${kacis(g.ad)}" title="${L('Botu gruptan çıkar', 'Remove the bot from the group')}">${ik('x')}</button></div></div>`).join('') : `<div class="bos">${ik('gonder')}${L('Bot henüz bir gruba eklenmedi.', 'The bot has not been added to a group yet.')}</div>`;
+  $('#tgGruplar').innerHTML = (tg.gruplar || []).length ? tg.gruplar.map(g => `<div class="satir"><div class="tas">${ik(g.tur === 'channel' ? 'dunya' : 'gonder')}</div><div class="orta"><div class="ad">${kacis(g.ad)}</div><div class="etiket">${g.tur === 'channel' ? L('Kanal', 'Channel') : L('Grup', 'Group')}</div></div><div class="islem"><button class="simge tehlike" data-tg-cik="${g.id}" data-ad="${kacis(g.ad)}" title="${L('Botu gruptan çıkar', 'Remove the bot from the group')}">${ik('x')}</button></div></div>`).join('') : `<div class="bos">${ik('gonder')}${L('Bot henüz bir gruba eklenmedi.', 'The bot has not been added to a group yet.')}</div>`;
   const isler = (tg.isler || []).slice().reverse();
   $('#tgIsler').innerHTML = isler.length ? isler.map(g => {
     const st = TG_IS[g.durum] || [g.durum, ''];
@@ -1608,7 +1609,7 @@ $('#tgTemizle').onclick = async () => { try { await api('/api/telegram/temizle',
 $('#tgKaydet').onclick = async () => {
   try {
     await postJson('/api/telegram/ayar', { aktif: $('#tgAktif').checked, bot_anahtari: $('#tgAnahtar').value, api_id: $('#tgApiId').value, api_hash: $('#tgApiHash').value });
-    mesaj('Kaydedildi'); $('#tgAyarKatla')._degisti = false; if (document.activeElement) document.activeElement.blur();
+    mesaj(L('Kaydedildi', 'Saved')); $('#tgAyarKatla')._degisti = false; if (document.activeElement) document.activeElement.blur();
     setTimeout(() => telegramYukle().catch(() => {}), 400);
   } catch (h) { mesaj(h.message); }
 };
@@ -1669,7 +1670,7 @@ $('#raporKopyala').onclick = async () => {
 const KP_DURUM = { kapali: [L('Kapalı', 'Off'), ''], baslatiliyor: [L('Başlatılıyor', 'Starting'), 'sari'], calisiyor: [L('Çalışıyor', 'Running'), 'yesil'], hata: [L('Hata', 'Error'), 'kirmizi'], 'program-yok': [L('Program yok', 'Program missing'), 'kirmizi'] };
 const KP_KLASOR = { idle: [L('Hazır', 'Ready'), 'yesil'], syncing: [L('Alınıyor', 'Receiving'), 'mavi'], 'sync-preparing': [L('Hazırlanıyor', 'Preparing'), 'mavi'], scanning: [L('Taranıyor', 'Scanning'), 'sari'], 'scan-waiting': [L('Taramayı bekliyor', 'Waiting to scan'), ''], error: [L('Hata', 'Error'), 'kirmizi'] };
 let kp = null, kpTumu = false;
-function sureKisa(s) { s = Math.max(0, Math.round(s)); if (s < 60) return s + L(' sn', ' s'); if (s < 3600) { const d = Math.floor(s / 60), k = s % 60; return k && d < 10 ? L(`${d} dk ${k} sn`, `${d} min ${k} s`) : d + L(' dk', ' min'); } if (s < 86400) { const sa = Math.floor(s / 3600), d = Math.floor(s % 3600 / 60); return d ? L(`${sa} sa ${d} dk`, `${sa} h ${d} min`) : sa + L(' sa', ' h'); } return Math.floor(s / 86400) + L(' gün', ' days'); }
+function sureKisa(s) { s = Math.max(0, Math.round(s)); if (s < 60) return s + L(' sn', ' s'); if (s < 3600) { const d = Math.floor(s / 60), k = s % 60; return k && d < 10 ? L(`${d} dk ${k} sn`, `${d} min ${k} s`) : d + L(' dk', ' min'); } if (s < 86400) { const sa = Math.floor(s / 3600), d = Math.floor(s % 3600 / 60); return d ? L(`${sa} sa ${d} dk`, `${sa} h ${d} min`) : sa + L(' sa', ' h'); } return gunYaz(Math.floor(s / 86400)); }
 function saatMetni(z) { const t = new Date(z * 1000), b = new Date(), ss = t.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }); if (t.toDateString() === b.toDateString()) return ss; const y = new Date(b); y.setDate(b.getDate() + 1); if (t.toDateString() === y.toDateString()) return L('yarın ', 'tomorrow ') + ss; const d = new Date(b); d.setDate(b.getDate() - 1); if (t.toDateString() === d.toDateString()) return L('dün ', 'yesterday ') + ss; return t.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) + ' ' + ss; }
 function onceMetin(z) { if (!z) return '-'; const s = Math.max(0, Date.now() / 1000 - z); return s < 60 ? L('az önce', 'just now') : s < 3600 ? Math.floor(s / 60) + L(' dk önce', ' min ago') : s < 86400 ? Math.floor(s / 3600) + L(' sa önce', ' h ago') : Math.floor(s / 86400) + L(' gün önce', ' days ago'); }
 async function kopruYukle() {
@@ -1682,7 +1683,7 @@ async function kopruYukle() {
     <div><span>${L('Google\'a yüklenmiş', 'Uploaded to Google')}</span><span>${d.son_kontrol && !d.kontrol_hatasi ? d.yuklenen + L(' dosya', ' files') : '-'}</span></div>
     <div><span>${L('Yüklenmeyi bekleyen', 'Waiting to be uploaded')}</span><span>${d.son_kontrol && !d.kontrol_hatasi ? d.bekleyen + L(' dosya', ' files') : '-'}</span></div>
     <div><span>${L('Telefondan silinen', 'Deleted from the phone')}</span><span>${d.silinen_toplam || 0} ${L('dosya ·', 'files ·')} ${boyut(d.silinen_bayt || 0)}</span></div>
-    <div><span>${L('Silme', 'Delete')}</span><span>${s.sil_saat ? (s.sil_saat >= 24 ? s.sil_saat / 24 + L(' gün', ' days') : s.sil_saat + L(' saat', ' h')) + L(' sonra', ' later') : L('kapalı', 'off')}</span></div>
+    <div><span>${L('Silme', 'Delete')}</span><span>${s.sil_saat ? (s.sil_saat >= 24 ? gunYaz(s.sil_saat / 24) : s.sil_saat + L(' saat', ' h')) + L(' sonra', ' later') : L('kapalı', 'off')}</span></div>
     <div><span>${L('Son kontrol', 'Last check')}</span><span>${onceMetin(d.son_kontrol)}</span></div>
     <div><span>${L('Boş yer', 'Free space')}</span><span>${kp.disk ? boyut(kp.disk.bos) : '-'}</span></div>
     ${d.kota ? `<div><span>${L('Sınırsız yedekleme', 'Unlimited backup')}</span><span class="${d.kota.ucretli_7g ? 'kirmizi' : 'yesil'}">${d.kota.ucretli_7g ? L('kapanmış olabilir: son 7 günde ', 'may have ended: in the last 7 days ') + d.kota.ucretli_7g + L(' dosya kotadan düşüldü (', ' files counted against storage (') + boyut(d.kota.ucretli_bayt_7g) + ')' : L('çalışıyor', 'working') + (d.kota.yuklenen_7g ? L(' · son 7 günde ', ' · in the last 7 days ') + d.kota.yuklenen_7g + L(' dosya, kotaya 0 B', ' files, 0 B counted against storage') : '')}</span></div>` : ''}
@@ -1731,11 +1732,11 @@ async function kopruYukle() {
   $('#kpGecmisDaha').textContent = kpTumu ? L('Daha az göster', 'Show less') : `${L('Tümünü göster (', 'Show all (')}${ge.length})`;
   $('#kpGecmis').innerHTML = goster.length ? goster.map(g => {
     let cip, not = '';
-    if (g.silindi) { cip = ['Silindi', '']; not = g.neden_metni || 'Telefondan silindi'; }
-    else if (g.yuklendi) { cip = [L('Yüklendi', 'Uploaded'), 'yesil']; not = g.sil_zamani ? 'Telefondan silinecek: ' + saatMetni(g.sil_zamani) : 'Telefonda duruyor'; }
+    if (g.silindi) { cip = [L('Silindi', 'Deleted'), '']; not = g.neden_metni || L('Telefondan silindi', 'Deleted from the phone'); }
+    else if (g.yuklendi) { cip = [L('Yüklendi', 'Uploaded'), 'yesil']; not = g.sil_zamani ? L('Telefondan silinecek: ', 'Will be deleted from the phone: ') + saatMetni(g.sil_zamani) : L('Telefonda duruyor', 'Kept on the phone'); }
     else if (g.takildi) { cip = [L('Takıldı', 'Stuck'), 'kirmizi']; not = g.gordu ? L('Google gördü ama yüklemedi', 'Google saw it but did not upload') : L('Google henüz görmedi', 'Google has not seen it yet'); }
     else if (g.gordu) { cip = [L('Yükleniyor', 'Uploading'), 'mavi']; }
-    else { cip = ['Google bekliyor', 'sari']; }
+    else { cip = [L('Google bekliyor', 'Waiting for Google'), 'sari']; }
     const adim = [`${L('Geldi', 'Arrived')} ${saatMetni(g.geldi)}`];
     if (g.gordu) adim.push(`${L('Google gördü +', 'Google saw +')}${sureKisa(g.gordu - g.geldi)}`);
     if (g.yuklendi) adim.push(`<span class="yesil">${L('Yüklendi +', 'Uploaded +')}${sureKisa(g.yuklendi - g.geldi)}</span>`);
@@ -1763,13 +1764,13 @@ $('#kpGecmisDaha').onclick = () => { kpTumu = !kpTumu; kopruYukle().catch(() => 
 $('#kpKaydet').onclick = async () => {
   try {
     await postJson('/api/kopru/ayar', { aktif: $('#kpAktif').checked, sil_saat: +$('#kpSil').value, uyari_gb: Math.max(0, +$('#kpUyari').value || 0), yedek_gb: Math.max(0, +$('#kpYedek').value || 0), bildir_yuklendi: $('#kpBildir').checked, takilma_dk: Math.max(0, +$('#kpTakilma').value || 0), kopya_cihaz: $('#kpKopya').value });
-    $('#kpAyarKatla')._degisti = false; mesaj('Kaydedildi'); kopruYukle();
+    $('#kpAyarKatla')._degisti = false; mesaj(L('Kaydedildi', 'Saved')); kopruYukle();
   } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
 };
 $('#kpKopyala').onclick = () => { if (kp && kp.durum && kp.durum.cihaz_id) kopyala(kp.durum.cihaz_id); };
 $('#kpKontrol').onclick = async () => { try { await postJson('/api/kopru/kontrol'); mesaj(L('Kontrol başladı; birkaç saniye sonra güncellenir.', 'Check started; it updates in a few seconds.')); setTimeout(() => kopruYukle().catch(() => {}), 4000); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); } };
 $('#kpEkle').onclick = async () => {
-  try { await postJson('/api/kopru/cihaz', { id: $('#kpYeniId').value, ad: $('#kpYeniAd').value }); $('#kpYeniId').value = ''; $('#kpYeniAd').value = ''; mesaj('Cihaz eklendi'); kopruYukle(); }
+  try { await postJson('/api/kopru/cihaz', { id: $('#kpYeniId').value, ad: $('#kpYeniAd').value }); $('#kpYeniId').value = ''; $('#kpYeniAd').value = ''; mesaj(L('Cihaz eklendi', 'Device added')); kopruYukle(); }
   catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
 };
 $('#kopru').addEventListener('click', async e => {
@@ -1779,9 +1780,9 @@ $('#kopru').addEventListener('click', async e => {
       const ad = prompt(L('Bu cihaza bir ad ver:', 'Name this device:'), b.dataset.ad || L('Bilgisayar', 'Computer')); if (ad === null) return;
       await postJson('/api/kopru/cihaz', { id: b.dataset.kpOnay, ad }); mesaj(L('Onaylandı. Şimdi o cihazda klasörü Redmi Sunucu ile paylaş.', 'Approved. Now share the folder with Redmi Sunucu on that device.'));
     } else if (b.dataset.kpRed) {
-      await postJson('/api/kopru/reddet', { id: b.dataset.kpRed }); mesaj('Reddedildi');
+      await postJson('/api/kopru/reddet', { id: b.dataset.kpRed }); mesaj(L('Reddedildi', 'Rejected'));
     } else if (b.dataset.kpSil) {
-      if (!confirm((b.dataset.ad || 'Bu cihaz') + L(' kaldırılsın mı? Telefona gelmiş dosyalar silinmez.', ' — remove it? Files already on the phone are not deleted.'))) return;
+      if (!confirm((b.dataset.ad || L('Bu cihaz', 'This device')) + L(' kaldırılsın mı? Telefona gelmiş dosyalar silinmez.', ' — remove it? Files already on the phone are not deleted.'))) return;
       await postJson('/api/kopru/cihaz-sil', { id: b.dataset.kpSil }); mesaj(L('Kaldırıldı', 'Removed'));
     } else return;
     kopruYukle();
@@ -1834,7 +1835,7 @@ async function ekranBaslat() {
     const okur = r.body.getReader();
     for (;;) { const { value, done } = await okur.read(); if (done) break; jm.feed({ video: value }); }
     if (ekranJm === jm) { $('#ekranNot').textContent = L('Akış bitti (başka pencere açılmış ya da telefon bağlantısı koptu).', 'The stream ended (another window was opened or the phone connection dropped).'); ekranDurdur(); }
-  } catch (h) { if (!sinyal.aborted) { mesaj('Ekran: ' + h.message); $('#ekranNot').textContent = h.message; ekranDurdur(); } }
+  } catch (h) { if (!sinyal.aborted) { mesaj(L('Ekran: ', 'Screen: ') + h.message); $('#ekranNot').textContent = h.message; ekranDurdur(); } }
 }
 function ekranKonum(e) {
   const v = $('#ekranVideo'), k = v.getBoundingClientRect(), g = v.videoWidth, y = v.videoHeight;
@@ -1863,7 +1864,7 @@ async function telefonYukle() { await Promise.all([bildirimYukle(), smsVeri.leng
 $('#smsAra').oninput = smsCiz;
 $('#smsYenile').onclick = () => smsYukle().catch(h => mesaj(L('Hata: ', 'Error: ') + h.message));
 $('#bilYenile').onclick = () => bildirimYukle().catch(h => mesaj(L('Hata: ', 'Error: ') + h.message));
-$('#pilAkimKaydet').onclick = async () => { try { await postJson('/api/pil/akim', { ma: parseInt($('#pilAkim').value || '0', 10) }); mesaj('Kaydedildi'); durumYukle(); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); } };
+$('#pilAkimKaydet').onclick = async () => { try { await postJson('/api/pil/akim', { ma: parseInt($('#pilAkim').value || '0', 10) }); mesaj(L('Kaydedildi', 'Saved')); durumYukle(); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); } };
 
 // ---------- Beyin ----------
 let by = null, byCihazlar = null;
@@ -1904,7 +1905,7 @@ async function beyinYukle() {
 $('#byKaydet').onclick = async () => {
   try {
     await postJson('/api/beyin', { aktif: $('#byAktif').checked, funnel: $('#byFunnelAc').checked, cihaz: $('#byCihaz').value, kok: $('#byKok').value });
-    $('#byAyarKatla')._degisti = false; mesaj('Kaydedildi'); setTimeout(() => beyinYukle().catch(() => {}), 1500); beyinYukle();
+    $('#byAyarKatla')._degisti = false; mesaj(L('Kaydedildi', 'Saved')); setTimeout(() => beyinYukle().catch(() => {}), 1500); beyinYukle();
   } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
 };
 $('#byAdresKopyala').onclick = () => { if (by && by.adres) kopyala(by.adres); else mesaj(L('Adres henüz yok', 'No address yet')); };
