@@ -93,7 +93,7 @@ curl -s "${A[@]}" "$BASE/api/indirmeler/dosyalar?gid=$GC" | python3 -c "import j
 sleep 1
 curl -s "${A[@]}" "$BASE/api/indirmeler/dosyalar?gid=$GC" | python3 -c "import json,sys; d=json.load(sys.stdin)['dosyalar']; sys.exit(0 if [x['secili'] for x in d]==[False,True,True] else 1)" && ok "yalnız seçilenler işaretli" || fail "seçim uygulanmadı"
 [ "$(durum_bul "$GC")" != "duraklatildi" ] && ok "seçimden sonra başladı" || fail "seçimden sonra başlamadı"
-for ad in deneme-torrent coklu-paket Torrent yavas2 yavas3; do
+for ad in deneme-torrent coklu-paket Torrent Getting yavas2 yavas3; do
   G="$(gid_bul $ad)"; [ -n "$G" ] && post /api/indirmeler/iptal "{\"gid\":\"$G\"}" >/dev/null
 done
 if [ -n "${RSS_KLASOR:-}" ]; then
