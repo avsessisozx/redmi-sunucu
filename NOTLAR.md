@@ -1,3 +1,9 @@
+## v0.9.17 — New GitHub username / Yeni GitHub adı
+
+- The GitHub username changed from avsessisozx to **bengutamga**. The update check now asks `bengutamga/redmi-sunucu` directly; an old `depo = "avsessisozx/redmi-sunucu"` line in ayar.toml is switched to the new name automatically. Old addresses keep redirecting, so older versions still update.
+- **Türkçe:** GitHub kullanıcı adı **bengutamga** oldu. Güncelleme denetimi artık doğrudan yeni depoya soruyor; ayar.toml'da eski depo adı yazılıysa kendiliğinden yenisi kullanılıyor. Eski adresler yönlendirmeye devam ettiği için eski sürümler de güncellenebilir.
+- Denendi: Redmi Note 10 Pro'da kuruldu, hizmet ve Telegram botu bağlı, güncelleme denetimi yeni depodan sürüm bilgisini aldı.
+
 ## v0.9.16 — English interface / İngilizce arayüz
 
 - **English:** the web panel, Telegram bot messages, API errors, Magisk installer and notifications are now in English as well as Turkish. The language follows the phone (`persist.sys.locale`): Turkish phone → Turkish, anything else → English. Change it in the panel: Status → Update card → "Dil · Language" (Automatic / Türkçe / English); the choice is kept in `/data/adb/redmi-sunucu/dil.txt`. `dil = "en"` in ayar.toml also works.
