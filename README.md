@@ -1,114 +1,102 @@
-# Redmi Sunucu
+# Redmi Sunucu — turn an old rooted Android phone into a 24/7 home server
 
-Ekranı çalışmayan, root'lu bir Android telefonu (Redmi Note 10 Pro) 7/24 açık kalan küçük bir ev sunucusuna çevirir. Tamamen Rust ile yazıldı, Magisk modülü olarak kurulur.
+**English** · [Türkçe](README.tr.md)
 
-## Neler var
+**Got an old phone with a broken screen? Make it a home server:** web dashboard, file server, battery protection, downloads (links, torrents, YouTube), a Telegram download bot, Google Photos bridge and remote access — all in one Magisk module, written in Rust.
 
-- **Web paneli:** pil yüzdesi, sıcaklık, şarj durumu, boş alan, bellek, ağ adresleri
-- **Dosya sunucusu:** tarayıcıdan dosya yükle, indir, klasör aç, sil
-- **Video ve müzik oynatma:** dosya listesinde ▶ Oynat; ileri-geri sarılabilir. Resim, PDF ve metin dosyaları "Aç" ile tarayıcıda görünür
-- **Pil koruması:** pil %40'a inince şarj açılır, %80'e çıkınca kesilir; pil 45 °C'yi geçerse şarj durur. Program kapanırsa şarj her zaman geri açılır. İsteğe bağlı şarj akımı sınırı (mA). Şarj kontrol dosyaları için ACC'nin (VR-25/acc) listesi de taranır
-- **Telefon sekmesi:** ekranı kırık telefonu tarayıcıdan gör ve kullan (scrcpy-server; dokun, kaydır, Geri/Ana ekran/Güç, yazı gönder), bildirimleri ve SMS'leri oku
-- **Servis yöneticisi:** ayarlara eklenen programları başlatır, çökerse yeniden açar
-- **Kendini koruma:** program çökerse 5 sn içinde yeniden başlar; Android'in düşük bellekte öldürmesine, ekran kapalıyken uyumasına ve ağı kısmasına karşı ayarlıdır
-- **Hata raporu:** panelde tek tuşla kopyalanabilir rapor
-- **Uzaktan erişim (Tailscale):** evin dışından, mobil veriyle panele şifreli bağlantı; modemden port açmak gerekmez
-- **Dosya işlemleri:** arşivi klasöre aç (zip, 7z, rar, tar.gz…), zip/7z yap, videoyu MP4/720p/MP3 yap (7-Zip + ffmpeg, telefonda)
-- **Arama, önizleme, paylaşım:** dosya adında Türkçe uyumlu arama, fotoğraf/video küçük resimleri, şifresiz süreli paylaşım linki
-- **Bulut:** dosya ya da klasörü Google Drive'a (ya da OneDrive, Mega, WebDAV… rclone'un desteklediği herhangi bir buluta) yükle ya da taşı; Google bağlama ekransız telefonda panelden yapılır (rclone)
-- **İndir sekmesi:** link, magnet ya da .torrent ver; telefon evdeki internetle `Sunucu/İndirilenler` klasörüne indirir (ilerleme, hız, duraklat, iptal; torrent içinden yalnız istediğin dosyaları seçebilirsin; RSS beslemesinden yeni bölümleri kendiliğinden indirir)
-- **Video sitelerinden indirme:** YouTube, ok.ru gibi bir linki yapıştırınca kalite seçenekleri (4K'dan 144p'ye, sadece ses M4A/MP3) boyutlarıyla çıkar; isteğe bağlı Türkçe altyazı. yt-dlp + ffmpeg modülle gelir, panelden güncellenir
-- **Telegram botu:** botu bir gruba ekle, gruba link at; telefon indirir, bot dosyayı o gruba yükler. Instagram, TikTok, X, Facebook ve YouTube Shorts linkleri sormadan iner (fotoğraf ve albümler gallery-dl ile; Instagram fotoğrafları için bota cookies.txt gönderilir), IDM'den kopyalanan akış linkleri de olur (2 GB'tan büyükler .001, .002… parçalarıyla; 7-Zip birleştirir), telefondaki kopya silinir. Panelden bilgisayardaki ya da telefondaki dosyayı gruba gönderme
-- **Fotoğraf köprüsü:** bilgisayardaki ve diğer telefonlardaki fotoğraf/videolar Syncthing ile bu telefona gelir, Google Fotoğraflar telefonun sınırsız orijinal kalite yedeklemesiyle yükler; yüklenenler (bekleme süresinden sonra) telefondan silinir. Panelde her dosyanın geçmişi (geldi → Google gördü → yüklendi → silindi ve nedeni) ve şu an gelen dosyanın hızı görünür; yüklenince ya da takılınca Telegram'dan haber. Yer azalınca Telegram'dan uyarı. Büyük arşivde (ör. 200 GB gönderip telefonda 40 GB yer varken) telefon dolmaz: ayarlanan boş yer (varsayılan 10 GB) korunur, klasörler sırayla gelir, yer daralınca Google'a yüklenmiş olanlar beklemeden silinir ve alma kaldığı yerden sürer
-- **Beyin (not kasası):** bilgisayardaki Obsidian not kasası Syncthing ile telefonda da durur (iki yönlü, sürüm geçmişli); telefondaki MCP sunucusu Tailscale Funnel ve gizli anahtarla dışarı açılır, bilgisayar kapalıyken de claude.ai notları arar, okur, yazar (silme çöpe taşır). Tek çağrıda birkaç kelime aranır ve birkaç dosya okunur. Bilgisayar tarafı: `pc/beyin_senkron.py`
-- **Panelden güncelleme:** yeni sürüm çıkınca panelde haber verir; "Güncelle" düğmesi indirip Magisk ile kurar, bilgisayar gerekmez
-- **Kablosuz ADB:** her açılışta 5555 portunda kendiliğinden açılır; kablo gerekmez (`adb connect TELEFON_IP:5555`)
+> ⬇️ **Download:** [latest release](../../releases/latest) (`redmi-sunucu-vX.Y.Z.zip`, flash in Magisk)
+>
+> 🌐 **Language:** the web panel and Telegram bot are currently in **Turkish**; an English interface is in progress. This page explains everything in English.
 
-## Kurulum
+Built and used daily on a Redmi Note 10 Pro (`sweet`) with a dead display, but it works on any rooted arm64 Android phone with Magisk (or KernelSU).
 
-1. [Sürümler](../../releases) sayfasından `redmi-sunucu-vX.Y.Z.zip` dosyasını indir.
-2. Telefona at ve Magisk ile modül olarak kur (ya da PC'den: `adb push` ve `su -c magisk --install-module dosya.zip`).
-3. Telefonu yeniden başlat.
-4. Aynı Wi-Fi'deki bir cihazda tarayıcıyı aç: `http://TELEFONUN_IP_ADRESİ:8080`
-5. Kullanıcı adı `admin`. Şifreyi görmek için: `adb shell su -c /data/adb/modules/redmi-sunucu/redmi-sunucu sifre`
+## Features
 
-## Uzaktan erişim (Tailscale)
+- **Web dashboard:** battery %, temperature, charging state, free space, memory, network addresses
+- **File server:** upload, download, browse, delete from the browser; play video and music with seeking; open images, PDFs and text
+- **Battery protection (charge limit):** starts charging at 40 %, stops at 80 %, stops above 45 °C; charging is always restored if the program stops. Optional charge current limit (mA). Also scans [ACC](https://github.com/VR-25/acc)'s list of control files
+- **Phone tab:** see and use the broken-screen phone from the browser (scrcpy-server: tap, swipe, Back/Home/Power, type text); read notifications and SMS
+- **Service manager:** starts the programs you add and restarts them if they crash
+- **Self-protection:** restarts within 5 s if it crashes; tuned against Android's low-memory killer, deep sleep and network throttling
+- **Remote access (Tailscale):** reach the panel from outside over mobile data, encrypted, no port forwarding
+- **File tools:** extract archives (zip, 7z, rar, tar.gz…), make zip/7z, convert video to MP4/720p/MP3 (7-Zip + ffmpeg on the phone)
+- **Search, thumbnails, sharing:** filename search, photo/video thumbnails, password-less time-limited share links
+- **Cloud:** upload or move files to Google Drive, OneDrive, Mega, WebDAV… (any rclone remote); Google sign-in works from the panel on a screenless phone
+- **Download tab:** paste a link, magnet or .torrent; the phone downloads on your home connection (progress, speed, pause, cancel, pick files inside a torrent, auto-download new episodes from RSS)
+- **Video sites:** paste a YouTube / ok.ru… link and choose quality (4K to 144p, audio-only M4A/MP3) with sizes; optional subtitles. yt-dlp + ffmpeg are bundled and updated from the panel
+- **Telegram download bot:** add the bot to a group and post a link; the phone downloads it and the bot uploads the file to the group. Instagram, TikTok, X, Facebook and YouTube Shorts links download instantly (photos and albums via gallery-dl), IDM stream links work too; files over 2 GB are split. Send files from the PC or the phone to the group from the panel
+- **Google Photos bridge:** photos/videos from your PC and other phones arrive via Syncthing, Google Photos backs them up from this phone, and uploaded files are removed after a delay. Per-file history in the panel, Telegram alerts, and a free-space guard so large archives never fill the phone
+- **Notes vault (MCP):** an Obsidian vault synced with Syncthing, served by an MCP server over Tailscale Funnel so an AI assistant can search and edit notes even when the PC is off
+- **Update from the panel:** new versions are announced in the panel; **Update** downloads, verifies and installs them via Magisk — no PC needed
+- **Wireless ADB:** port 5555 opens on every boot (`adb connect PHONE_IP:5555`)
 
-1. Telefonundaki ve bilgisayarındaki tarayıcıda bir Tailscale hesabı aç (ücretsiz): https://tailscale.com
-2. Paneli ev ağından aç. "Uzaktan erişim" kartında **Tailscale'e giriş yap** düğmesine bas ve hesabınla onayla.
-3. Cebindeki telefona Tailscale uygulamasını kur, aynı hesapla gir.
-4. Kartta görünen `http://100.x.x.x:8080` adresini cebindeki telefonun tarayıcısında aç (mobil veride de çalışır).
+## Install
 
-Tailscale "userspace" kipinde çalışır: telefonun kendi ağ ayarlarına dokunmaz, sadece gelen bağlantıları panele (ve kablosuz ADB'ye) iletir. Sadece senin Tailscale hesabındaki cihazlar bağlanabilir.
+1. Download `redmi-sunucu-vX.Y.Z.zip` from [Releases](../../releases).
+2. Install it as a module in Magisk (or from a PC: `adb push` then `su -c magisk --install-module file.zip`).
+3. Reboot the phone.
+4. On a device in the same Wi-Fi, open `http://PHONE_IP:8080`.
+5. User name `admin`. To see the password: `adb shell su -c /data/adb/modules/redmi-sunucu/redmi-sunucu sifre`
 
-## Ayarlar
+Phone screen completely dead and USB debugging off? See [ekransiz-android-scrcpy](https://github.com/avsessisozx/ekransiz-android-scrcpy) and [telefon-ekrani](https://github.com/avsessisozx/telefon-ekrani).
 
-Dosya: `/data/adb/redmi-sunucu/ayar.toml` (ilk açılışta kendiliğinden oluşur). Değiştirdikten sonra telefonu yeniden başlat.
+## Remote access (Tailscale)
+
+1. Create a free Tailscale account: https://tailscale.com
+2. Open the panel on your home network, press **Tailscale'e giriş yap** (sign in to Tailscale) in the *Uzaktan erişim* (remote access) card and approve with your account.
+3. Install Tailscale on the phone you carry and sign in with the same account.
+4. Open the `http://100.x.x.x:8080` address shown on the card (works on mobile data).
+
+Tailscale runs in userspace mode: it doesn't touch the phone's own network routing, it only forwards incoming connections to the panel (and wireless ADB). Only devices in your Tailscale account can connect.
+
+## Settings
+
+File: `/data/adb/redmi-sunucu/ayar.toml` (created on first start). Reboot after editing.
 
 ```toml
 port = 8080
-kullanici = "admin"
-sifre = "..."                       # boş bırakılırsa yeni şifre üretilir
-dosya_klasoru = "/sdcard/Sunucu"
-gunluk_dosyasi = "/data/adb/redmi-sunucu/gunluk.txt"
+kullanici = "admin"                 # user name
+sifre = "..."                       # password; empty = generate a new one
+dosya_klasoru = "/sdcard/Sunucu"    # shared folder
+gunluk_dosyasi = "/data/adb/redmi-sunucu/gunluk.txt"   # log file
 
-[pil]
+[pil]                   # battery
 aktif = true
-alt_sinir = 40          # bunun altında şarj açılır
-ust_sinir = 80          # buna ulaşınca şarj kesilir
-max_sicaklik = 45.0     # °C, üstünde şarj kesilir
-aralik_sn = 30
-# kontrol_dosyasi = "battery/input_suspend"   # boşsa otomatik bulunur
+alt_sinir = 40          # start charging below this %
+ust_sinir = 80          # stop charging at this %
+max_sicaklik = 45.0     # °C, stop charging above
+aralik_sn = 30          # check interval, seconds
 
 [tailscale]
-aktif = true            # uzaktan erişim
-tun = false             # true: TUN arayüzü dene (telefonun ağ yönlendirmesine dokunur)
+aktif = true            # remote access
+tun = false             # true: try a TUN interface (touches the phone's routing)
 makine_adi = "redmi-sunucu"
 
-[indirme]
+[indirme]               # downloads
 aktif = true
-ayni_anda = 2           # aynı anda en çok kaç indirme
-min_bos_yuzde = 5       # boş alan bunun altına düşerse indirmeler duraklar
-paylasim_dakika = 0     # torrent bitince paylaşmaya (seed) devam süresi; 0 = hemen durdur
-hiz_siniri_kb = 0       # toplam indirme hızı sınırı (KB/sn); 0 = sınırsız
-dns_sunuculari = ["1.1.1.1", "8.8.8.8"]
-# klasor = "/sdcard/Sunucu/İndirilenler"   # boşsa dosya_klasoru/İndirilenler
+ayni_anda = 2           # parallel downloads
+min_bos_yuzde = 5       # pause downloads below this free-space %
+paylasim_dakika = 0     # minutes to seed after a torrent finishes
+hiz_siniri_kb = 0       # total speed limit KB/s; 0 = unlimited
 
-[guncelleme]
-otomatik_kontrol = true # açılışta ve 12 saatte bir yeni sürüme bak (kendisi kurmaz)
-
-[[servis]]              # örnek; istediğin kadar ekleyebilirsin
-ad = "ornek"
-komut = "/system/bin/sleep"
-argumanlar = ["100000"]
-aktif = false
+[guncelleme]            # updates
+otomatik_kontrol = true # check on start and every 12 h (never installs by itself)
 ```
 
-İstemediğin sistem ayarı için `/data/adb/redmi-sunucu/` içine boş dosya oluştur:
-- `ayar-yok-uyku-kilidi` → ekran kapalıyken işlemciyi uyanık tutma
-- `ayar-yok-doze` → Doze modunu kapatma
-- `ayar-yok-kablosuz-adb` → açılışta kablosuz ADB'yi açma
-- `ayar-yok-tailscale` → uzaktan erişimi (Tailscale) başlatma
+To skip a system tweak, create an empty file in `/data/adb/redmi-sunucu/`:
+`ayar-yok-uyku-kilidi` (no wake lock), `ayar-yok-doze` (keep Doze), `ayar-yok-kablosuz-adb` (no wireless ADB), `ayar-yok-tailscale` (no remote access).
 
-## Pil korumasını denemek
+## Test battery protection
 
 ```
-adb shell su -c /data/adb/modules/redmi-sunucu/redmi-sunucu pil-test          # dosyaları listeler
-adb shell su -c /data/adb/modules/redmi-sunucu/redmi-sunucu pil-test --dene   # şarjı 10 sn kesip açar
+adb shell su -c /data/adb/modules/redmi-sunucu/redmi-sunucu pil-test          # list control files
+adb shell su -c /data/adb/modules/redmi-sunucu/redmi-sunucu pil-test --dene   # cut charging for 10 s, then restore
 ```
 
-## Güncelleme
+## Uninstall
 
-Panelde "Güncelleme" kartında **Güncelle** düğmesine bas. Yeni sürüm indirilir, doğrulanır ve Magisk ile kurulur. Bitince **Telefonu yeniden başlat** düğmesine bas; yeni sürüm açılışta etkin olur.
+Remove the module in Magisk and reboot. Charging, sleep and Doze settings return to normal. Settings and logs stay in `/data/adb/redmi-sunucu`.
 
-## Kaldırma
+## Security
 
-Magisk'ten modülü kaldır ve yeniden başlat. Şarj, uyku ve Doze ayarları eski hâline döner. Ayar ve günlükler `/data/adb/redmi-sunucu` içinde kalır.
-
-## Güvenlik
-
-Panel şifrelidir. Ev ağında bağlantı şifrelenmez (HTTP). Dışarıdan erişim Tailscale üzerindendir; Tailscale bağlantısı uçtan uca şifrelidir. Modemden port açarak doğrudan internete açma.
-
-## Yol haritası
-
-- YouTube/Instagram indirme (yt-dlp; Android'de çalışması denenecek)
+The panel is password-protected. On the home network the connection is plain HTTP. Use Tailscale (end-to-end encrypted) for outside access — do not expose the port to the internet through your router.
