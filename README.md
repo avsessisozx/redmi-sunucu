@@ -8,7 +8,7 @@
 >
 > 🌐 **Language:** the web panel and Telegram bot are currently in **Turkish**; an English interface is in progress. This page explains everything in English.
 
-Built and used daily on a Redmi Note 10 Pro (`sweet`) with a dead display, but it works on any rooted arm64 Android phone with Magisk (or KernelSU).
+Built and used daily on a Redmi Note 10 Pro (`sweet`) with a dead display. It should work on other rooted arm64 phones with Magisk (or KernelSU), but only this phone is tested.
 
 ## Features
 
