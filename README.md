@@ -100,3 +100,7 @@ Remove the module in Magisk and reboot. Charging, sleep and Doze settings return
 ## Security
 
 The panel is password-protected. On the home network the connection is plain HTTP. Use Tailscale (end-to-end encrypted) for outside access — do not expose the port to the internet through your router.
+
+## License
+
+[MIT](LICENSE)
