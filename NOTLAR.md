@@ -1,3 +1,9 @@
+## v0.9.18 — Panel login page with "Remember me" / "Beni hatırla" girişi
+
+- The panel now has its own login page instead of the browser's password popup. Tick **Remember me** and the browser stays logged in for 180 days; without it the login lasts until the browser is closed (at most 12 hours). A **Log out** button is at the top right. The login cookie is signed with the panel password, so changing the password logs out every browser. Scripts and `curl -u user:password` keep working as before (HTTP Basic).
+- **Türkçe:** Panel artık tarayıcının şifre penceresi yerine kendi giriş sayfasını açıyor. **Beni hatırla** işaretliyse tarayıcı 180 gün giriş yapılmış kalır; işaretsizse tarayıcı kapanana kadar (en çok 12 saat). Sağ üstte **Çıkış** düğmesi var. Şifre değişince bütün tarayıcılardan çıkış yapılmış olur. Betikler ve `curl -u` eskisi gibi çalışır.
+- Denendi: Redmi Note 10 Pro'da kuruldu; girişsiz sayfa açılışı giriş sayfasına gidiyor, yanlış şifre 1 sn bekletip reddediliyor, doğru şifre + Beni hatırla 180 günlük çerez veriyor, çerezle panel ve API açılıyor, Çıkış çerezi siliyor, Basic giriş sürüyor. Chrome'da giriş sayfası ve Çıkış düğmesi görüldü.
+
 ## v0.9.17 — New GitHub username / Yeni GitHub adı
 
 - The GitHub username changed from avsessisozx to **bengutamga**. The update check now asks `bengutamga/redmi-sunucu` directly; an old `depo = "avsessisozx/redmi-sunucu"` line in ayar.toml is switched to the new name automatically. Old addresses keep redirecting, so older versions still update.
