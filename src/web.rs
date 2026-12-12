@@ -144,6 +144,8 @@ pub fn yonlendirici(durum: Durum) -> Router {
         .layer(middleware::from_fn_with_state(durum.clone(), giris_kontrol));
     Router::new()
         .route("/saglik", get(|| async { "tamam" }))
+        .route("/giris", get(giris_sayfasi).post(giris_yap))
+        .route("/cikis", get(cikis_yap))
         .route("/p/{anahtar}", get(paylasim_indir))
         .merge(korumali)
         .with_state(durum)
@@ -198,22 +200,202 @@ pub fn kaynak_gecerli(yontem: &axum::http::Method, basliklar: &HeaderMap) -> boo
 }
 
 async fn giris_kontrol(State(d): State<Durum>, istek: Request, sonraki: Next) -> Response {
-    if giris_gecerli(istek.headers(), &d.ayar.kullanici, &d.ayar.sifre) {
-        if !kaynak_gecerli(istek.method(), istek.headers()) {
+    let basliklar = istek.headers();
+    if giris_gecerli(basliklar, &d.ayar.kullanici, &d.ayar.sifre)
+        || cerez_gecerli(basliklar, &d.ayar.kullanici, &d.ayar.sifre, simdi_sn())
+    {
+        if !kaynak_gecerli(istek.method(), basliklar) {
             uyari!("Başka siteden gelen istek reddedildi: {} {}", istek.method(), istek.uri().path());
             return (StatusCode::FORBIDDEN, t!("Bu istek panelin kendi sayfasından gelmeli", "This request must come from the panel's own page")).into_response();
         }
         return sonraki.run(istek).await;
     }
-    if istek.headers().contains_key(header::AUTHORIZATION) {
+    if basliklar.contains_key(header::AUTHORIZATION) {
         uyari!("Hatalı giriş denemesi: {}", istek.uri().path());
         // Şifre denemelerini yavaşlat.
         tokio::time::sleep(std::time::Duration::from_secs(1)).await;
     }
+    giris_iste(istek.method(), basliklar)
+}
+
+// ---------- Oturum çerezi ("Beni hatırla") ----------
+
+const OTURUM_CEREZ: &str = "rs_oturum";
+/// "Beni hatırla" işaretliyse çerez 180 gün kalır.
+const HATIRLA_SN: u64 = 180 * 24 * 3600;
+/// İşaretsizse çerez tarayıcı kapanınca silinir; imza da en çok 12 saat geçerli.
+const KISA_OTURUM_SN: u64 = 12 * 3600;
+
+fn simdi_sn() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|s| s.as_secs())
+        .unwrap_or(0)
+}
+
+/// RFC 2104 HMAC-SHA256 (sha2 zaten bağımlılık).
+fn hmac_sha256(anahtar: &[u8], veri: &[u8]) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    let mut k = [0u8; 64];
+    if anahtar.len() > 64 {
+        k[..32].copy_from_slice(&Sha256::digest(anahtar));
+    } else {
+        k[..anahtar.len()].copy_from_slice(anahtar);
+    }
+    let mut ic = Sha256::new();
+    ic.update(k.map(|b| b ^ 0x36));
+    ic.update(veri);
+    let mut dis = Sha256::new();
+    dis.update(k.map(|b| b ^ 0x5c));
+    dis.update(ic.finalize());
+    dis.finalize().into()
+}
+
+/// Oturum imzası kullanıcı adı ve şifreden türer: şifre değişince eski çerezler geçersiz olur.
+fn oturum_imzasi(kullanici: &str, sifre: &str, bitis: u64) -> String {
+    let anahtar = format!("redmi-sunucu/oturum/v1\0{kullanici}\0{sifre}");
+    hmac_sha256(anahtar.as_bytes(), bitis.to_string().as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+pub fn oturum_uret(kullanici: &str, sifre: &str, bitis: u64) -> String {
+    format!("{bitis}.{}", oturum_imzasi(kullanici, sifre, bitis))
+}
+
+pub fn oturum_gecerli(deger: &str, kullanici: &str, sifre: &str, simdi: u64) -> bool {
+    let Some((bitis, imza)) = deger.split_once('.') else {
+        return false;
+    };
+    let Ok(bitis) = bitis.parse::<u64>() else {
+        return false;
+    };
+    bitis > simdi && sabit_zamanli_esit(imza.as_bytes(), oturum_imzasi(kullanici, sifre, bitis).as_bytes())
+}
+
+fn cerez_degeri<'a>(basliklar: &'a HeaderMap, ad: &str) -> Option<&'a str> {
+    basliklar
+        .get_all(header::COOKIE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(';'))
+        .filter_map(|p| p.trim().split_once('='))
+        .find(|(k, _)| *k == ad)
+        .map(|(_, v)| v.trim())
+}
+
+pub fn cerez_gecerli(basliklar: &HeaderMap, kullanici: &str, sifre: &str, simdi: u64) -> bool {
+    cerez_degeri(basliklar, OTURUM_CEREZ).is_some_and(|v| oturum_gecerli(v, kullanici, sifre, simdi))
+}
+
+/// Giriş yoksa: tarayıcıda sayfa açılıyorsa giriş sayfasına yönlendir; panelin kendi
+/// isteklerine düz 401 dön (tarayıcının kendi şifre penceresi çıkmasın); curl gibi
+/// tarayıcı dışı araçlar eskisi gibi Basic giriş ister.
+fn giris_iste(yontem: &axum::http::Method, basliklar: &HeaderMap) -> Response {
+    let mod_ = basliklar.get("sec-fetch-mode").and_then(|v| v.to_str().ok());
+    match mod_ {
+        Some("navigate") if *yontem == axum::http::Method::GET => {
+            (StatusCode::SEE_OTHER, [(header::LOCATION, "/giris")]).into_response()
+        }
+        Some(_) => (StatusCode::UNAUTHORIZED, t!("Giriş gerekli", "Login required")).into_response(),
+        None => (
+            StatusCode::UNAUTHORIZED,
+            [(header::WWW_AUTHENTICATE, "Basic realm=\"Redmi Sunucu\", charset=\"UTF-8\"")],
+            t!("Giriş gerekli", "Login required"),
+        )
+            .into_response(),
+    }
+}
+
+fn giris_html(hata: Option<&str>) -> String {
+    let hata = hata
+        .map(|h| format!("<p class=\"hata\">{}</p>", html_kacis(h)))
+        .unwrap_or_default();
+    format!(
+        r#"<!DOCTYPE html><html lang="{dil}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Redmi Sunucu</title><style>
+*{{box-sizing:border-box}}body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f1115;color:#e7e9ee;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}}
+form{{width:min(340px,92vw);background:#171a21;border:1px solid #262b36;border-radius:14px;padding:26px}}
+h1{{font-size:20px;margin:0 0 18px}}label{{display:block;font-size:13px;color:#9aa3b2;margin:12px 0 6px}}
+input[type=text],input[type=password]{{width:100%;padding:11px 12px;border-radius:9px;border:1px solid #2c3240;background:#0f1115;color:inherit;font-size:15px}}
+.kutu{{display:flex;align-items:center;gap:8px;margin:16px 0 18px;font-size:14px;color:#e7e9ee}}.kutu input{{width:18px;height:18px}}
+button{{width:100%;padding:12px;border:0;border-radius:9px;background:#3b82f6;color:#fff;font-size:15px;font-weight:600;cursor:pointer}}
+.hata{{background:#3a1d22;color:#ffb4b4;border-radius:8px;padding:9px 11px;font-size:14px;margin:0 0 6px}}
+</style></head><body><form method="post" action="/giris"><h1>Redmi Sunucu</h1>{hata}
+<label for="k">{kullanici}</label><input id="k" type="text" name="kullanici" autocomplete="username" autocapitalize="none" required autofocus>
+<label for="s">{sifre}</label><input id="s" type="password" name="sifre" autocomplete="current-password" required>
+<label class="kutu"><input type="checkbox" name="hatirla" value="1" checked>{hatirla}</label>
+<button type="submit">{gir}</button></form></body></html>"#,
+        dil = if crate::dil::en() { "en" } else { "tr" },
+        kullanici = t!("Kullanıcı adı", "Username"),
+        sifre = t!("Şifre", "Password"),
+        hatirla = t!("Beni hatırla (180 gün)", "Remember me (180 days)"),
+        gir = t!("Giriş yap", "Log in"),
+    )
+}
+
+fn html_kacis(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+async fn giris_sayfasi(State(d): State<Durum>, basliklar: HeaderMap) -> Response {
+    if cerez_gecerli(&basliklar, &d.ayar.kullanici, &d.ayar.sifre, simdi_sn()) {
+        return (StatusCode::SEE_OTHER, [(header::LOCATION, "/")]).into_response();
+    }
     (
-        StatusCode::UNAUTHORIZED,
-        [(header::WWW_AUTHENTICATE, "Basic realm=\"Redmi Sunucu\", charset=\"UTF-8\"")],
-        t!("Giriş gerekli", "Login required"),
+        [(header::CACHE_CONTROL, "no-store")],
+        Html(giris_html(None)),
+    )
+        .into_response()
+}
+
+#[derive(Deserialize)]
+struct GirisFormu {
+    kullanici: String,
+    sifre: String,
+    hatirla: Option<String>,
+}
+
+async fn giris_yap(
+    State(d): State<Durum>,
+    basliklar: HeaderMap,
+    axum::Form(f): axum::Form<GirisFormu>,
+) -> Response {
+    if !kaynak_gecerli(&axum::http::Method::POST, &basliklar) {
+        return (StatusCode::FORBIDDEN, t!("Bu istek panelin kendi sayfasından gelmeli", "This request must come from the panel's own page")).into_response();
+    }
+    let dogru = sabit_zamanli_esit(f.kullanici.as_bytes(), d.ayar.kullanici.as_bytes())
+        & sabit_zamanli_esit(f.sifre.as_bytes(), d.ayar.sifre.as_bytes());
+    if !dogru {
+        uyari!("Hatalı giriş denemesi: /giris");
+        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        return (
+            StatusCode::UNAUTHORIZED,
+            [(header::CACHE_CONTROL, "no-store")],
+            Html(giris_html(Some(t!("Kullanıcı adı ya da şifre yanlış", "Wrong username or password")))),
+        )
+            .into_response();
+    }
+    let hatirla = f.hatirla.is_some();
+    let sure = if hatirla { HATIRLA_SN } else { KISA_OTURUM_SN };
+    let deger = oturum_uret(&d.ayar.kullanici, &d.ayar.sifre, simdi_sn() + sure);
+    let omur = if hatirla { format!("; Max-Age={HATIRLA_SN}") } else { String::new() };
+    let cerez = format!("{OTURUM_CEREZ}={deger}; Path=/; HttpOnly; SameSite=Lax{omur}");
+    (
+        StatusCode::SEE_OTHER,
+        [(header::LOCATION, "/".to_string()), (header::SET_COOKIE, cerez)],
+    )
+        .into_response()
+}
+
+async fn cikis_yap() -> Response {
+    (
+        StatusCode::SEE_OTHER,
+        [
+            (header::LOCATION, "/giris".to_string()),
+            (header::SET_COOKIE, format!("{OTURUM_CEREZ}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0")),
+        ],
     )
         .into_response()
 }
@@ -1724,6 +1906,55 @@ mod testler {
         h.insert(header::AUTHORIZATION, format!("Basic {kod}").parse().unwrap());
         assert!(giris_gecerli(&h, "admin", "gizli"));
         assert!(!giris_gecerli(&h, "admin", "gizlii"));
+    }
+
+    #[test]
+    fn oturum_cerezi() {
+        let simdi = 1_000_000;
+        let d = oturum_uret("admin", "gizli", simdi + 60);
+        assert!(oturum_gecerli(&d, "admin", "gizli", simdi));
+        // Süresi dolmuş
+        assert!(!oturum_gecerli(&d, "admin", "gizli", simdi + 61));
+        // Şifre değişmiş
+        assert!(!oturum_gecerli(&d, "admin", "yeni", simdi));
+        // Bitiş elle uzatılmış (imza tutmaz)
+        let imza = d.split_once('.').unwrap().1;
+        assert!(!oturum_gecerli(&format!("{}.{imza}", simdi + 999_999), "admin", "gizli", simdi));
+        assert!(!oturum_gecerli("bozuk", "admin", "gizli", simdi));
+        assert!(!oturum_gecerli("", "admin", "gizli", simdi));
+        // Çerez başlığından okuma
+        let mut h = HeaderMap::new();
+        h.insert(header::COOKIE, format!("a=b; rs_oturum={d}; c=d").parse().unwrap());
+        assert!(cerez_gecerli(&h, "admin", "gizli", simdi));
+        let mut h2 = HeaderMap::new();
+        h2.insert(header::COOKIE, "rs_oturumx=1".parse().unwrap());
+        assert!(!cerez_gecerli(&h2, "admin", "gizli", simdi));
+    }
+
+    #[test]
+    fn hmac_bilinen_deger() {
+        // RFC 4231, test 2
+        let h = hmac_sha256(b"Jefe", b"what do ya want for nothing?");
+        let hex: String = h.iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(hex, "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
+    }
+
+    #[test]
+    fn girissiz_istek_yaniti() {
+        use axum::http::Method;
+        let mut gez = HeaderMap::new();
+        gez.insert("sec-fetch-mode", "navigate".parse().unwrap());
+        let r = giris_iste(&Method::GET, &gez);
+        assert_eq!(r.status(), StatusCode::SEE_OTHER);
+        assert_eq!(r.headers()[header::LOCATION], "/giris");
+        let mut fetch = HeaderMap::new();
+        fetch.insert("sec-fetch-mode", "cors".parse().unwrap());
+        let r = giris_iste(&Method::GET, &fetch);
+        assert_eq!(r.status(), StatusCode::UNAUTHORIZED);
+        assert!(!r.headers().contains_key(header::WWW_AUTHENTICATE));
+        let r = giris_iste(&Method::GET, &HeaderMap::new());
+        assert_eq!(r.status(), StatusCode::UNAUTHORIZED);
+        assert!(r.headers().contains_key(header::WWW_AUTHENTICATE));
     }
 
     #[test]

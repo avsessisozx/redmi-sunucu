@@ -253,6 +253,7 @@
     <span class="cip sari gizli" id="yeniRozet"><svg class="ik" style="width:14px;height:14px"><use href="#i-simsek"/></svg>Yeni sürüm</span>
     <span class="cip genis" id="ustUzak"><span class="nokta"></span><span>Uzaktan erişim</span></span>
     <span class="cip" id="ustPil"><svg class="ik" style="width:15px;height:15px"><use href="#i-pil"/></svg><span>-</span></span>
+    <a class="cip" href="/cikis" title="Çıkış" style="text-decoration:none;color:inherit">Çıkış</a>
   </div>
 </header>
 
@@ -728,6 +729,7 @@ const yuzdeYaz = y => EN ? y + '%' : '%' + y;
 const gunYaz = n => n + (EN ? (n === 1 ? ' day' : ' days') : ' gün');
 // Sayfadaki sabit HTML metinlerinin İngilizcesi (metin parçası → çeviri).
 const EN_METIN = {
+  'Çıkış': 'Log out',
 "Yeni sürüm": "New version",
 "Uzaktan erişim": "Remote access",
 "Durum": "Status",
@@ -934,6 +936,7 @@ function kalanMetin(s) { if (s == null || !isFinite(s)) return ''; s = Math.roun
 function kacis(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 async function api(u, secenek) {
   const r = await fetch(u, secenek);
+  if (r.status === 401) { location.href = '/giris'; throw new Error(L('Giriş gerekli', 'Login required')); }
   if (!r.ok) { let h = r.status + ''; try { h = (await r.json()).hata || h; } catch (e) {} throw new Error(h); }
   return r;
 }
